@@ -380,13 +380,20 @@ def _validate_recurring(recurring_elements, num_sections: int) -> list[dict]:
     return recurring_elements
 
 
-def _validate_roster(roster, forced_roster_roles: tuple[str, ...]) -> list[dict]:
+def _validate_roster(roster, forced_roster_roles: tuple[str, ...],
+                      min_roster_size: int, max_roster_size: int) -> list[dict]:
     """Same double-JSON-encoding/parameter-tag-leak recovery as _validate/
-    _validate_recurring. The one check unique to this field: every
+    _validate_recurring. Two checks unique to this field: every
     human-forced role_id must actually appear, verbatim -- a silently
     dropped forced role is a real failure (the human set this boundary
     deliberately), not something to soft-default around like a missing
-    prominence value."""
+    prominence value. And (2026-08-01, real user directive: the AI decides
+    WHAT the roster is, but the human still sets hard count bounds -- "it
+    needs hard lower and upper bounds") the roster's SIZE must fall in
+    [min_roster_size, max_roster_size] -- too few and there's no real
+    arrangement (kick+bass+lead already uses 3, zero room for texture);
+    too many and this just reinvents the per-leaf sprawl this feature
+    exists to fix, with extra bookkeeping on top."""
     if isinstance(roster, str):
         candidate = roster
         if candidate.lstrip().startswith("<parameter"):
@@ -418,11 +425,17 @@ def _validate_roster(roster, forced_roster_roles: tuple[str, ...]) -> list[dict]
             f"forced_roster_roles {missing} were required but missing from "
             f"the returned roster (got role_ids: {sorted(seen_ids)})"
         )
+    if not (min_roster_size <= len(roster) <= max_roster_size):
+        raise ValueError(
+            f"roster has {len(roster)} role(s), must be between "
+            f"{min_roster_size} and {max_roster_size} (got role_ids: {sorted(seen_ids)})"
+        )
     return roster
 
 
 def plan_arc_skeleton(brief: str, client, *, retries: int = 2,
-                       forced_roster_roles: tuple[str, ...] = ()) -> dict:
+                       forced_roster_roles: tuple[str, ...] = (),
+                       min_roster_size: int = 4, max_roster_size: int = 7) -> dict:
     """Fable-tier (prototyping on Opus, see MODEL). Pass 1 of 3 (see module
     docstring): the ONE whole-arc decision that genuinely needs one mind
     seeing the whole song at once -- how many sections, order, type,
@@ -435,20 +448,35 @@ def plan_arc_skeleton(brief: str, client, *, retries: int = 2,
     Returns {"tempo_bpm": float, "sections": [...without spec...],
     "recurring_elements": [...], "roster": [...]}.
 
-    forced_roster_roles (2026-08-01, real user directive: "force a few to
-    be here... but this depends on song"): a per-song human-set list of
-    role_ids (e.g. ("kick", "percussion")) that MUST appear in the returned
-    roster verbatim -- the human-set cage boundary from plan §2's "Curated
-    instrument palette" row, now applied to persistent track identity
-    specifically. Empty by default; genuinely varies per song, so this is a
-    caller-supplied input, not a hardcoded constant."""
+    forced_roster_roles (2026-08-01): a per-song human-set list of role_ids
+    that MUST appear in the returned roster verbatim. Empty by default --
+    real user follow-up: the AI should decide the WHOLE roster (names
+    included), the human's actual veto point is the brief itself, not
+    dictating specific instrument names. Kept as a real param for the rare
+    case a human does want to pin something, just not the default path.
+
+    min_roster_size/max_roster_size (2026-08-01, same follow-up: "it needs
+    hard lower and upper bounds"): the human-set cage boundary from plan
+    §2's "Curated instrument palette" row, now applied as a hard COUNT
+    range on persistent track identity rather than specific names --
+    default 4-7 (below 4, no room for a real arrangement; above 7, this
+    just reinvents the per-leaf sprawl this feature exists to fix)."""
     forced_block = (
         f"\n\nThe human running this build REQUIRES these roster roles to "
         f"exist, verbatim: {list(forced_roster_roles)}. You decide how many "
-        f"MORE roles this song needs beyond them."
+        f"MORE roles this song needs beyond them, within the total-count "
+        f"range below."
         if forced_roster_roles else
         "\n\nNo roster roles are human-required this time -- decide the "
-        "whole roster yourself."
+        "whole roster yourself, within the total-count range below."
+    )
+    roster_size_block = (
+        f"The roster must have between {min_roster_size} and "
+        f"{max_roster_size} roles, total -- this is a hard requirement, "
+        f"not a suggestion. Too few and there's no room for a real "
+        f"arrangement; too many and you're back to reinventing a fresh "
+        f"instrument for every part, which is exactly what this roster "
+        f"exists to prevent."
     )
     prompt = f"""You are planning the SKELETON of one song's arc -- the \
 one and only place the whole-song structural decision gets made (plan §6: \
@@ -535,7 +563,7 @@ instrument identity, every time it's used, even though what it plays \
 changes section to section. Real productions build this way: the kick is \
 basically the same track the whole record. Decide how many roles this \
 song needs and what they are -- typically a handful, no hard cap, but \
-don't invent more than the song will actually reuse.{forced_block}"""
+don't invent more than the song will actually reuse. {roster_size_block}{forced_block}"""
 
     last_error: Exception | None = None
     for attempt in range(retries + 1):
@@ -554,7 +582,8 @@ don't invent more than the song will actually reuse.{forced_block}"""
                 block.input.get("recurring_elements", []), len(sections)
             )
             roster = _validate_roster(
-                block.input.get("roster", []), forced_roster_roles
+                block.input.get("roster", []), forced_roster_roles,
+                min_roster_size, max_roster_size,
             )
             return {
                 "tempo_bpm": tempo_bpm,
@@ -788,7 +817,8 @@ that's a separate later step."""
 
 
 def plan_arc(brief: str, client, *, retries: int = 2,
-             forced_roster_roles: tuple[str, ...] = ()) -> dict:
+             forced_roster_roles: tuple[str, ...] = (),
+             min_roster_size: int = 4, max_roster_size: int = 7) -> dict:
     """Full 3-pass arc plan (see module docstring for why 3 passes replaced
     the original single call). External contract from before this rewrite
     is otherwise UNCHANGED: returns {"tempo_bpm": float,
@@ -804,7 +834,9 @@ def plan_arc(brief: str, client, *, retries: int = 2,
     recurring_elements AND roster into each section's decompose() call
     (scripts/song_plan.py does this)."""
     skeleton = plan_arc_skeleton(brief, client, retries=retries,
-                                  forced_roster_roles=forced_roster_roles)
+                                  forced_roster_roles=forced_roster_roles,
+                                  min_roster_size=min_roster_size,
+                                  max_roster_size=max_roster_size)
     abstracts = _plan_section_abstracts(
         brief, skeleton["tempo_bpm"], skeleton["sections"],
         skeleton["recurring_elements"], client, retries=retries,

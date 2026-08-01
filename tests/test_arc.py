@@ -66,7 +66,20 @@ def _role(role_id="kick", description="a persistent kick identity"):
     return {"role_id": role_id, "description": description}
 
 
-def _arc_response(sections, recurring_elements=(), tempo_bpm=120.0, roster=()):
+# Default roster satisfies plan_arc_skeleton's own default min/max (4-7) --
+# tests that don't care about roster contents (tempo, sections, recurring
+# elements) shouldn't have to think about roster sizing too. Tests that DO
+# care pass an explicit `roster=` (even `roster=()`) to override this.
+_DEFAULT_TEST_ROSTER = [_role(f"role_{i}", f"role {i}") for i in range(4)]
+
+
+def _role_list(n: int) -> list[dict]:
+    return [_role(f"role_{i}", f"role {i}") for i in range(n)]
+
+
+def _arc_response(sections, recurring_elements=(), tempo_bpm=120.0, roster=None):
+    if roster is None:
+        roster = _DEFAULT_TEST_ROSTER
     return _FakeResponse([_FakeBlock(
         "tool_use", "plan_arc",
         {
@@ -194,43 +207,67 @@ class TestPlanArcSkeleton(unittest.TestCase):
         sections = [_section()]
         roster = [_role("kick"), _role("lead_arp", "a persistent lead identity")]
         client = _FakeClient([_arc_response(sections, roster=roster)])
-        result = arc.plan_arc_skeleton("a test brief", client)
+        result = arc.plan_arc_skeleton(
+            "a test brief", client, min_roster_size=1, max_roster_size=10,
+        )
         self.assertEqual(result["roster"], roster)
-
-    def test_empty_roster_is_fine_with_no_forced_roles(self):
-        client = _FakeClient([_arc_response([_section()])])
-        result = arc.plan_arc_skeleton("a test brief", client)
-        self.assertEqual(result["roster"], [])
 
     def test_rejects_duplicate_roster_role_id(self):
         bad = _arc_response([_section()], roster=[_role("kick"), _role("kick")])
         client = _FakeClient([bad])
         with self.assertRaises(RuntimeError):
-            arc.plan_arc_skeleton("a test brief", client, retries=0)
+            arc.plan_arc_skeleton("a test brief", client, retries=0,
+                                   min_roster_size=1, max_roster_size=10)
 
     def test_rejects_empty_roster_role_id(self):
         bad = _arc_response([_section()], roster=[_role("")])
         client = _FakeClient([bad])
         with self.assertRaises(RuntimeError):
-            arc.plan_arc_skeleton("a test brief", client, retries=0)
+            arc.plan_arc_skeleton("a test brief", client, retries=0,
+                                   min_roster_size=1, max_roster_size=10)
 
     def test_forced_roster_role_missing_is_rejected_then_retried(self):
-        bad = _arc_response([_section()], roster=[_role("bass")])  # no "kick"
-        good = _arc_response([_section()], roster=[_role("kick"), _role("bass")])
+        bad = _arc_response([_section()], roster=_DEFAULT_TEST_ROSTER)  # no "kick"
+        good = _arc_response([_section()], roster=[_role("kick")] + _DEFAULT_TEST_ROSTER)
         client = _FakeClient([bad, good])
         result = arc.plan_arc_skeleton(
             "a test brief", client, retries=1, forced_roster_roles=("kick",),
+            max_roster_size=10,
         )
-        self.assertEqual({r["role_id"] for r in result["roster"]}, {"kick", "bass"})
+        self.assertIn("kick", {r["role_id"] for r in result["roster"]})
 
     def test_forced_roster_roles_present_passes_immediately(self):
         client = _FakeClient([_arc_response(
-            [_section()], roster=[_role("kick"), _role("percussion", "perc identity")],
+            [_section()], roster=[_role("kick"), _role("percussion", "perc identity")]
+                                  + _DEFAULT_TEST_ROSTER[:2],
         )])
         result = arc.plan_arc_skeleton(
             "a test brief", client, forced_roster_roles=("kick", "percussion"),
         )
-        self.assertEqual({r["role_id"] for r in result["roster"]}, {"kick", "percussion"})
+        self.assertEqual(
+            {"kick", "percussion"} & {r["role_id"] for r in result["roster"]},
+            {"kick", "percussion"},
+        )
+
+    def test_default_roster_size_bounds_are_4_to_7(self):
+        too_small = _arc_response([_section()], roster=_role_list(3))
+        good = _arc_response([_section()], roster=_role_list(4))
+        client = _FakeClient([too_small, good])
+        result = arc.plan_arc_skeleton("a test brief", client, retries=1)
+        self.assertEqual(len(result["roster"]), 4)
+
+    def test_roster_above_max_size_is_rejected(self):
+        too_big = _arc_response([_section()], roster=_role_list(8))
+        client = _FakeClient([too_big])
+        with self.assertRaises(RuntimeError):
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
+
+    def test_roster_size_bounds_are_overridable(self):
+        client = _FakeClient([_arc_response([_section()], roster=_role_list(2))])
+        result = arc.plan_arc_skeleton(
+            "a test brief", client, min_roster_size=2, max_roster_size=2,
+        )
+        self.assertEqual(len(result["roster"]), 2)
 
 
 class TestPlanArcSequentialPasses(unittest.TestCase):
