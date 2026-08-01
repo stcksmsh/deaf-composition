@@ -27,8 +27,11 @@ class _FakeResponse:
 class _FakeMessages:
     def __init__(self, responses):
         self._responses = list(responses)
+        self.calls = []  # every create() kwargs, in order -- lets a test
+                          # inspect what each sequential pass actually saw.
 
     def create(self, **kwargs):
+        self.calls.append(kwargs)
         return self._responses.pop(0)
 
 
@@ -37,11 +40,12 @@ class _FakeClient:
         self.messages = _FakeMessages(responses)
 
 
-def _section(own_purpose="intro layer", spec="a sparse pad", section_type="intro",
+def _section(own_purpose="intro layer", section_type="intro",
              duration_s=32.0, locked_grid=False, grid_justification=""):
+    """Skeleton-shaped section (no `spec` -- that's a later, separate pass
+    since the 2026-07-31 rewrite)."""
     return {
         "own_purpose": own_purpose,
-        "spec": spec,
         "target_section_type": section_type,
         "duration_s": duration_s,
         "locked_grid": locked_grid,
@@ -58,16 +62,23 @@ def _element(element_id="lead_motif", description="a recurring lead line",
     }
 
 
-def _arc_response(sections, recurring_elements=(), tempo_bpm=120.0, time_signature_numerator=4):
+def _arc_response(sections, recurring_elements=(), tempo_bpm=120.0):
     return _FakeResponse([_FakeBlock(
         "tool_use", "plan_arc",
         {
             "sections": sections,
             "recurring_elements": list(recurring_elements),
             "tempo_bpm": tempo_bpm,
-            "time_signature_numerator": time_signature_numerator,
         },
     )])
+
+
+def _abstract_response(text="an abstract sketch of this section"):
+    return _FakeResponse([_FakeBlock("tool_use", "section_abstract", {"abstract": text})])
+
+
+def _spec_response(text="a fully concrete spec for this section"):
+    return _FakeResponse([_FakeBlock("tool_use", "section_spec", {"spec": text})])
 
 
 def _state(lufs, centroid=440.0):
@@ -77,44 +88,41 @@ def _state(lufs, centroid=440.0):
     }
 
 
-class TestPlanArc(unittest.TestCase):
+class TestPlanArcSkeleton(unittest.TestCase):
+    """plan_arc_skeleton() -- pass 1 of 3 (see arc.py's module docstring):
+    the one whole-arc structural call, no `spec`/time-signature involved
+    since the 2026-07-31 rewrite (time signature is locked to 4/4, spec is
+    now written by the later sequential passes tested below)."""
+
     def test_returns_validated_sections(self):
         sections = [_section(), _section(section_type="drop", duration_s=20.0)]
         client = _FakeClient([_arc_response(sections)])
-        result = arc.plan_arc("a test brief", client)
+        result = arc.plan_arc_skeleton("a test brief", client)
         self.assertEqual(result["sections"], sections)
         self.assertEqual(result["recurring_elements"], [])
 
-    def test_returns_validated_tempo_and_time_signature(self):
-        client = _FakeClient([_arc_response([_section()], tempo_bpm=90.0,
-                                             time_signature_numerator=3)])
-        result = arc.plan_arc("a test brief", client)
+    def test_returns_validated_tempo(self):
+        client = _FakeClient([_arc_response([_section()], tempo_bpm=90.0)])
+        result = arc.plan_arc_skeleton("a test brief", client)
         self.assertEqual(result["tempo_bpm"], 90.0)
-        self.assertEqual(result["time_signature_numerator"], 3)
 
     def test_tempo_out_of_range_is_rejected(self):
         bad = _arc_response([_section()], tempo_bpm=300.0)  # over the 220 ceiling
         good = _arc_response([_section()], tempo_bpm=140.0)
         client = _FakeClient([bad, good])
-        result = arc.plan_arc("a test brief", client, retries=1)
+        result = arc.plan_arc_skeleton("a test brief", client, retries=1)
         self.assertEqual(result["tempo_bpm"], 140.0)
-
-    def test_time_signature_out_of_range_is_rejected(self):
-        bad = _arc_response([_section()], time_signature_numerator=12)  # over the 7 ceiling
-        client = _FakeClient([bad, bad])
-        with self.assertRaises(RuntimeError):
-            arc.plan_arc("a test brief", client, retries=1)
 
     def test_stringified_tempo_is_coerced(self):
         client = _FakeClient([_arc_response([_section()], tempo_bpm="128")])
-        result = arc.plan_arc("a test brief", client)
+        result = arc.plan_arc_skeleton("a test brief", client)
         self.assertEqual(result["tempo_bpm"], 128.0)
 
     def test_recovers_json_string_sections(self):
         sections = [_section()]
         import json
         client = _FakeClient([_arc_response(json.dumps({"sections": sections}))])
-        result = arc.plan_arc("a test brief", client)
+        result = arc.plan_arc_skeleton("a test brief", client)
         self.assertEqual(result["sections"], sections)
 
     def test_recovers_leaked_parameter_tag(self):
@@ -122,14 +130,14 @@ class TestPlanArc(unittest.TestCase):
         sections = [_section()]
         leaked = '\n<parameter name="sections">' + json.dumps(sections)
         client = _FakeClient([_arc_response(leaked)])
-        result = arc.plan_arc("a test brief", client)
+        result = arc.plan_arc_skeleton("a test brief", client)
         self.assertEqual(result["sections"], sections)
 
     def test_retries_then_raises(self):
         bad = _arc_response([])  # zero sections is invalid
         client = _FakeClient([bad, bad, bad])
         with self.assertRaises(RuntimeError):
-            arc.plan_arc("a test brief", client, retries=2)
+            arc.plan_arc_skeleton("a test brief", client, retries=2)
         self.assertEqual(len(client.messages._responses), 0)  # all 3 attempts consumed
 
     def test_rejects_locked_grid_without_justification(self):
@@ -137,20 +145,20 @@ class TestPlanArc(unittest.TestCase):
         good_sections = [_section(locked_grid=True, grid_justification="hypnotic groove")]
         good = _arc_response(good_sections)
         client = _FakeClient([bad, good])
-        result = arc.plan_arc("a test brief", client, retries=1)
+        result = arc.plan_arc_skeleton("a test brief", client, retries=1)
         self.assertEqual(result["sections"], good_sections)
 
     def test_rejects_non_positive_duration(self):
         bad = _arc_response([_section(duration_s=0)])
         client = _FakeClient([bad])
         with self.assertRaises(RuntimeError):
-            arc.plan_arc("a test brief", client, retries=0)
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
 
     def test_returns_validated_recurring_elements(self):
         sections = [_section(), _section(section_type="drop", duration_s=20.0)]
         elements = [_element(section_indices=(0, 1))]
         client = _FakeClient([_arc_response(sections, elements)])
-        result = arc.plan_arc("a test brief", client)
+        result = arc.plan_arc_skeleton("a test brief", client)
         self.assertEqual(result["recurring_elements"], elements)
 
     def test_rejects_element_with_only_one_occurrence(self):
@@ -158,14 +166,14 @@ class TestPlanArc(unittest.TestCase):
         bad = _arc_response(sections, [_element(section_indices=(0,))])
         client = _FakeClient([bad])
         with self.assertRaises(RuntimeError):
-            arc.plan_arc("a test brief", client, retries=0)
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
 
     def test_rejects_out_of_range_section_index(self):
         sections = [_section(), _section(section_type="drop", duration_s=20.0)]
         bad = _arc_response(sections, [_element(section_indices=(0, 5))])
         client = _FakeClient([bad])
         with self.assertRaises(RuntimeError):
-            arc.plan_arc("a test brief", client, retries=0)
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
 
     def test_rejects_duplicate_element_id(self):
         sections = [_section(), _section(section_type="drop", duration_s=20.0)]
@@ -174,6 +182,80 @@ class TestPlanArc(unittest.TestCase):
             _element(element_id="a", section_indices=(0, 1)),
         ])
         client = _FakeClient([bad])
+        with self.assertRaises(RuntimeError):
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
+
+
+class TestPlanArcSequentialPasses(unittest.TestCase):
+    """The actual point of the 2026-07-31 rewrite: section i's prompt must
+    genuinely contain section i-1's real output, not just the album brief --
+    that's the concrete fix for "every seam was a coin-flip discontinuity"
+    (real user feedback on the single-call design this replaced)."""
+
+    def _three_section_client(self, abstract_texts=None, spec_texts=None):
+        sections = [_section(own_purpose=f"section {i}", section_type=t, duration_s=30.0)
+                    for i, t in enumerate(("intro", "build", "drop"))]
+        abstract_texts = abstract_texts or ["abstract A", "abstract B", "abstract C"]
+        spec_texts = spec_texts or ["spec A", "spec B", "spec C"]
+        responses = (
+            [_arc_response(sections)]
+            + [_abstract_response(t) for t in abstract_texts]
+            + [_spec_response(t) for t in spec_texts]
+        )
+        return _FakeClient(responses), sections
+
+    def test_full_pipeline_assembles_specs_and_locks_time_signature(self):
+        client, sections = self._three_section_client()
+        result = arc.plan_arc("a test brief", client)
+        self.assertEqual(result["time_signature_numerator"], 4)
+        self.assertEqual([s["spec"] for s in result["sections"]], ["spec A", "spec B", "spec C"])
+        # skeleton fields survive untouched alongside the newly-attached spec
+        self.assertEqual(result["sections"][1]["target_section_type"], "build")
+
+    def test_call_count_is_skeleton_plus_one_pass_per_section_each(self):
+        client, _ = self._three_section_client()
+        arc.plan_arc("a test brief", client)
+        # 1 skeleton call + 3 abstract calls + 3 spec calls
+        self.assertEqual(len(client.messages.calls), 7)
+
+    def test_second_section_abstract_sees_first_sections_real_abstract(self):
+        client, _ = self._three_section_client(
+            abstract_texts=["THE FIRST SECTION'S REAL ABSTRACT", "abstract B", "abstract C"],
+        )
+        arc.plan_arc("a test brief", client)
+        # call 0 = skeleton, call 1 = section 0's abstract, call 2 = section 1's abstract
+        section_1_abstract_prompt = client.messages.calls[2]["messages"][0]["content"]
+        self.assertIn("THE FIRST SECTION'S REAL ABSTRACT", section_1_abstract_prompt)
+
+    def test_spec_pass_sees_next_sections_abstract_and_previous_sections_concrete_spec(self):
+        client, _ = self._three_section_client(
+            abstract_texts=["abstract A", "NEXT SECTION'S REAL ABSTRACT", "abstract C"],
+            spec_texts=["PREVIOUS SECTION'S REAL CONCRETE SPEC", "spec B", "spec C"],
+        )
+        arc.plan_arc("a test brief", client)
+        # calls: 0 skeleton, 1-3 abstracts, 4 = section 0 spec, 5 = section 1 spec
+        section_1_spec_prompt = client.messages.calls[5]["messages"][0]["content"]
+        self.assertIn("NEXT SECTION'S REAL ABSTRACT", section_1_spec_prompt)
+        self.assertIn("PREVIOUS SECTION'S REAL CONCRETE SPEC", section_1_spec_prompt)
+
+    def test_first_section_told_it_has_no_predecessor(self):
+        client, _ = self._three_section_client()
+        arc.plan_arc("a test brief", client)
+        section_0_abstract_prompt = client.messages.calls[1]["messages"][0]["content"]
+        self.assertIn("first section", section_0_abstract_prompt.lower())
+
+    def test_last_section_told_it_has_no_successor(self):
+        client, _ = self._three_section_client()
+        arc.plan_arc("a test brief", client)
+        # call 6 = section 2 (last)'s spec pass
+        section_2_spec_prompt = client.messages.calls[6]["messages"][0]["content"]
+        self.assertIn("last section", section_2_spec_prompt.lower())
+
+    def test_malformed_abstract_raises(self):
+        sections = [_section()]
+        client = _FakeClient([_arc_response(sections), _FakeResponse(
+            [_FakeBlock("tool_use", "section_abstract", {"abstract": "   "})]
+        )])
         with self.assertRaises(RuntimeError):
             arc.plan_arc("a test brief", client, retries=0)
 
