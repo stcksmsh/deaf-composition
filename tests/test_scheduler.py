@@ -357,6 +357,86 @@ class TestRosterRegistryThreading(unittest.TestCase):
         self.assertEqual(riser_leaf.body.implementation["track_index"], 10)
         self.assertEqual(track_counter.next_index, 11)
 
+    def test_within_section_role_collision_gets_a_separate_track_not_shared(self):
+        """2026-08-01: real bug found live on the first real song built with
+        the roster -- 6 SIMULTANEOUS leaves in one section all claimed the
+        same role_id, so 5/6 leaves' real emitted work got silently deleted
+        (execute_section_direct.py's non-fresh-track path deletes the
+        previous item before adding a new one). Two leaves in the SAME
+        section wanting the "same instrument" must never share a track --
+        they're simultaneous by construction, not a real recall."""
+        messages = _FakeMessages()
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "echo mode A", "spec": "x", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "theme_echo"},
+            {"own_purpose": "echo mode B", "spec": "y", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "theme_echo"},
+        ]))
+        for _ in range(2):
+            messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("leaf_emit", _emit_response(preset_path="Plucks/A.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Plucks/B.fxp"))
+        client = _FakeClient(messages)
+
+        roster_registry: dict = {}
+        track_counter = scheduler._Counter(0)
+
+        leaves, _, _, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="drop", duration_s=32.0,
+            track_counter=track_counter, max_depth=1,
+            roster_registry=roster_registry,
+        )
+        self.assertEqual(len(leaves), 2)
+        tracks = {l.body.implementation["track_index"] for l in leaves}
+        self.assertEqual(len(tracks), 2)  # two DISTINCT tracks, never shared
+        # the registry's canonical pointer for "theme_echo" still points at
+        # whichever leaf claimed it FIRST -- later sections reusing
+        # "theme_echo" should land on that one, not the collision leaf.
+        self.assertEqual(roster_registry["theme_echo"]["track_index"],
+                          leaves[0].body.implementation["track_index"])
+
+    def test_role_introduced_earlier_this_section_is_not_reusable_by_a_nested_child(self):
+        """The deeper case from the same live bug: a role claimed by an
+        early sibling must also not be "reusable" by a leaf several levels
+        deeper in the SAME section's recursion -- reusable_roles is frozen
+        once at the top of the section, before any of this section's own
+        leaves run."""
+        messages = _FakeMessages()
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "first claim", "spec": "x", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "theme_echo"},
+            {"own_purpose": "nested branch", "spec": "y", "is_leaf": False,
+             "realizes_element_id": "", "roster_role_id": ""},
+        ]))
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "nested claim of the same role", "spec": "z", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "theme_echo"},
+            {"own_purpose": "something else", "spec": "w", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "something_else"},
+        ]))
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("leaf_emit", _emit_response(preset_path="Plucks/First.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Plucks/Nested.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Plucks/Other.fxp"))
+        client = _FakeClient(messages)
+
+        roster_registry: dict = {}
+        leaves, _, _, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="drop", duration_s=32.0,
+            track_counter=0, max_depth=2,
+            roster_registry=roster_registry,
+        )
+        self.assertEqual(len(leaves), 3)
+        echo_leaves = [l for l in leaves if l.body.implementation["roster_role_id"] == "theme_echo"]
+        self.assertEqual(len(echo_leaves), 2)
+        self.assertNotEqual(echo_leaves[0].body.implementation["track_index"],
+                             echo_leaves[1].body.implementation["track_index"])
+
 
 class TestSiblingContextThreading(unittest.TestCase):
     """2026-07-31: the actual fix this rewrite exists for -- a sibling's
