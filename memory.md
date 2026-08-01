@@ -1,5 +1,55 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-08-01, end of session)
+
+**Just did**: fixed a real backlog of live-pipeline bugs found from real
+runs (test_attack not creating tracks before use, missing
+RETURN_CHANNEL_CLAP_CHECKPOINT env var, transient Anthropic API DNS errors
+now auto-retried in leaf_emit.py, orphaned attack-test tracks from
+crash/resume cycles now understood/cleanable, execute_section_direct.py now
+saves song_plan.json after EVERY leaf not just at section end). Built a new
+song end-to-end ("composure/underneath" brief -- the gap between a
+controlled surface and a destabilized thing underneath it) through the full
+live pipeline: arc (8 sections) -> decompose/emit (34 leaves) ->
+live REAPER build -> gain-staging -> mastering (glue comp + limiter,
+-16.4 -> -9.4 LUFS, no clipping). Rendered and sent to the user as
+`state/song_build/song_mastered_final.mp3`.
+
+**User's real listening feedback, and what it means**: 26/34 leaves had
+been escalated by the reference-review gate (real silences, resonance/
+screech outliers) and were mastered over anyway instead of fixed -- a
+process failure (the gate worked, I just didn't act on it), separate from
+the deeper issue below. The user's actual diagnosis, confirmed by reading
+the code: within one section, `decompose()` invents children in one shot
+(mutually visible as *text*), but each leaf's real notes/pitches are then
+emitted independently and in PARALLEL (`scheduler.py`'s `ThreadPoolExecutor`
+block) -- no leaf ever sees a sibling's *actual* realized audio, only its
+prose description. Same bug shape as the arc->section fix from two sessions
+ago, one level down, never generalized.
+
+**Real next step, planned but NOT yet implemented**: full plan written to
+`/home/stcksmsh/.claude/plans/federated-mixing-puppy.md` (read this in
+full before continuing) -- generalizes `arc.py`'s proven 3-pass pattern
+(skeleton -> sequential abstract -> sequential concretize) to EVERY
+`Split` node in `build_tree`, all the way down to leaf emission itself
+carrying real note/preset data between siblings (reusing
+`_extract_realization`/`_note_summary`/`_augment_spec_for_element`, already
+built for cross-*section* recurring elements, now generalized to every
+cross-*sibling* handoff). Concrete files: `decompose.py` (new
+`plan_sibling_abstracts()`), `scheduler.py` (replace `ThreadPoolExecutor`
+leaf dispatch with a sequential loop, thread a new `sibling_context`
+param through `build_tree`'s recursion, return a trailing-summary value
+from composite subtrees). Real tradeoff: loses within-section leaf
+parallelism (sections already build sequentially relative to each other).
+Verification plan in the plan file: update `tests/test_scheduler.py`'s
+fake-client harness for sequential dispatch, one live single-section proof
+before a full song rebuild.
+
+**Also still open, lower priority**: the 26 escalated leaves on THIS song
+were never individually fixed (worth doing once the above architecture
+change lands, not before -- fixing leaves under the old parallel-emission
+model would likely just be redone once sibling-threading exists).
+
 ## Session checkpoint (2026-07-29, end of session)
 
 **Just did**: full regeneration of a brand-new song from scratch, end to
