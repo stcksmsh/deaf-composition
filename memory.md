@@ -1,5 +1,72 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-08-01, second session, end of session)
+
+**Just did**: implemented the architectural fix planned in the previous
+checkpoint below (`/home/stcksmsh/.claude/plans/federated-mixing-puppy.md`,
+restated and confirmed current in
+`/home/stcksmsh/.claude/plans/can-you-check-the-pure-kahn.md`) -- generalized
+arc.py's proven skeleton -> sequential-abstract -> sequential-concretize
+pattern down from arc->sections to every `Split` node's own children, all
+the way to leaves. `decompose.py` gained `plan_sibling_abstracts()` (one
+small sequential Sonnet call per child, mirrors `arc._plan_section_abstracts`)
+and `decompose()` now accepts an optional `sibling_context` block (own
+abstract/prev realization/next abstract) the same way it already accepts
+`recurring_context`. `scheduler.py`'s `build_tree()` replaced its
+`ThreadPoolExecutor` leaf-dispatch block with a fully sequential loop over
+every child (leaf and composite alike); `_augment_spec_for_element`
+generalized into `_augment_spec_with_sibling_context`; `build_tree()` now
+returns a 4th value, `trailing_summary` (what the subtree's last child
+actually built, real preset/notes, same shape as `_extract_realization`'s
+output) so a composite sibling can hand real audio data to the NEXT sibling
+exactly like a leaf does -- this is the one genuinely new piece of plumbing,
+threaded through `sibling_context` on the recursive call. `MAX_PARALLEL_LEAF_EMISSIONS`
+deleted (dead once dispatch went sequential). All 3 call sites of
+`build_tree()` (`build_section`, `song_plan.py`, `build_tree_proof.py`)
+updated for the new 4-tuple return.
+
+**Verified working, not just unit-tested**: added
+`tests.TestSiblingContextThreading` (new test, asserts a second leaf's own
+`.spec` literally contains the first leaf's real preset path and
+`pitch-intervals-from-first` note summary, not just prose) plus updated the
+5 existing `tests/test_scheduler.py` tests for sequential (not concurrent)
+dispatch -- full suite (168 tests across 12 files) green. Then ran a REAL
+live proof against the Anthropic API
+(`scripts/build_tree_proof.py`, extended to print each leaf's actual note
+pitches) on a fresh drop-section build: real register stratification
+emerged across siblings with zero extra prompting beyond the new mechanism
+-- bass rooted at pitch 36, pad at 50-55, lead spanning 60-84, texture layer
+at 60-65 -- confirmed by reading the actual generated
+`state/leaf_proof/drop_tree_plan.json`: the pad's spec literally quotes the
+lead's real note pattern ("The sibling immediately before you actually
+ended on preset 'Leads/Harsh.fxp' playing this note pattern: 50 notes,
+pitch-intervals-from-first [0, 4, 0, 4, ...]") and its own decided
+relationship-to-siblings abstract, not fabricated/hallucinated register
+awareness. This is real evidence the fix does what the architecture
+diagnosis predicted.
+
+**Also committed this session** (the previous checkpoint's backlog, which
+had been sitting uncommitted in the working tree since the prior session):
+3 commits -- the arc.py 3-pass rewrite + review/reference-gate tolerance for
+novel section types (`755bcbe`), the live-pipeline failure-mode fixes
+(DNS retry, Sonnet leaf-emission fallback, deliberate-stasis bypass, preset
+descriptors) (`97e4356`), and the session checkpoint itself (`a527ad8`).
+Left deliberately uncommitted: `scripts/_review_composition_only.py`,
+`scripts/_review_section.py` (ad-hoc one-off helpers per their own
+docstrings), `scripts/_surge_apply_plan*.json` (regeneratable intermediate
+data, same class as the already-gitignored `manifest.json`/
+`reference_library.json`), `scripts/test_preset_load.lua`/
+`test_surge_scale.lua` (scratch, already flagged as such below).
+
+**Real next step**: a fresh full song build through the live pipeline
+(`song_plan.py` -> `execute_section_direct.py` per section -> gain-staging
+-> mastering) to see whether this fix actually reads as "hangs together"
+on real listening feedback, not just isolated-section proof. The 26
+previously-escalated leaves on the OLD (composure/underneath) song build are
+still not individually fixed -- per the prior checkpoint's own call, that's
+still correctly deferred until after a fresh build under this new
+architecture, not worth doing against the old parallel-emission output.
+
 ## Session checkpoint (2026-08-01, end of session)
 
 **Just did**: fixed a real backlog of live-pipeline bugs found from real

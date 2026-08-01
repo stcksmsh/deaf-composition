@@ -1,15 +1,15 @@
 """Tests for src/planner/scheduler.py's recurring-element registry threading
-and parallelized sibling emission (2026-07-27) -- fake-client style matching
+and sequential sibling-context emission (2026-07-27, rewritten 2026-07-31 for
+the sequential build_tree() design) -- fake-client style matching
 tests/test_arc.py / tests/test_pipeline.py. Real Anthropic calls (decompose,
-emit_leaf_implementation) are faked; the thing under test is build_tree()'s
-own plumbing: spec augmentation, element_realizations collection/merging,
-and that concurrent leaf emission doesn't corrupt deterministic track
-assignment."""
+plan_sibling_abstracts, emit_leaf_implementation) are faked; the thing under
+test is build_tree()'s own plumbing: spec augmentation, element_realizations
+collection/merging, deterministic track assignment, and that real sibling
+data (not just prose) actually flows from one child to the next."""
 
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -31,12 +31,13 @@ class _FakeResponse:
 
 
 class _FakeMessages:
-    """Keyed by tool name, not popped in strict order -- build_tree() fires
-    concurrent emit_leaf_implementation calls (ThreadPoolExecutor), so the
-    real popped-in-order _FakeMessages from test_pipeline.py/test_arc.py
-    isn't safe here: two threads could race for the same response. Each
-    call is matched by which tool_choice/tools it's making, using a
-    per-tool queue instead."""
+    """Keyed by tool name -- build_tree() now dispatches every child
+    sequentially, but decompose/plan_sibling_abstracts/leaf_emit calls are
+    still naturally interleaved (a composite child's own decompose+abstract
+    calls happen in between its parent's other children's leaf_emit calls),
+    so per-tool queues (rather than one single strict pop-in-order list)
+    keep each test's setup readable: queue responses grouped by what
+    they're for, not by exact call order across tools."""
 
     def __init__(self):
         self._queues: dict[str, list] = {}
@@ -66,6 +67,10 @@ class _FakeClient:
 
 def _decompose_response(children):
     return _FakeResponse([_FakeBlock("tool_use", "decompose", {"children": children})])
+
+
+def _sibling_abstract_response(abstract="a short abstract"):
+    return _FakeResponse([_FakeBlock("tool_use", "sibling_abstract", {"abstract": abstract})])
 
 
 def _emit_response(preset_path="Plucks/Metallic.fxp", notes=None):
@@ -102,6 +107,8 @@ class TestElementRealizationThreading(unittest.TestCase):
             {"own_purpose": "texture", "spec": "background pad", "is_leaf": True,
              "realizes_element_id": ""},
         ]))
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("sibling_abstract", _sibling_abstract_response())
         messages.add("leaf_emit", _emit_response(preset_path="Pads/Distant.fxp"))
         messages.add("leaf_emit", _emit_response(preset_path="Plucks/Metallic.fxp"))
         client = _FakeClient(messages)
@@ -110,18 +117,12 @@ class TestElementRealizationThreading(unittest.TestCase):
             "element_id": "lead_motif", "description": "a signature lead line",
             "is_recurrence": False, "prior_realization": None,
         }]
-        # Pin to 1 worker: the two queued leaf_emit responses are order-
-        # sensitive (lead's preset must land on the lead child specifically),
-        # and concurrent dispatch doesn't guarantee submission order pops
-        # responses in that same order. A single worker thread still
-        # exercises the real ThreadPoolExecutor code path, just serialized.
-        with patch.object(scheduler, "MAX_PARALLEL_LEAF_EMISSIONS", 1):
-            leaves, all_nodes, realizations = scheduler.build_tree(
-                make_root(), client, client,
-                target_section_type="intro", duration_s=32.0,
-                track_counter=0, max_depth=2,
-                recurring_context=recurring_context,
-            )
+        leaves, all_nodes, realizations, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="intro", duration_s=32.0,
+            track_counter=0, max_depth=2,
+            recurring_context=recurring_context,
+        )
         self.assertIn("lead_motif", realizations)
         self.assertEqual(realizations["lead_motif"]["preset_path"], "Pads/Distant.fxp")
         self.assertEqual(len(leaves), 2)
@@ -134,6 +135,8 @@ class TestElementRealizationThreading(unittest.TestCase):
             {"own_purpose": "texture", "spec": "background pad", "is_leaf": True,
              "realizes_element_id": ""},
         ]))
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("sibling_abstract", _sibling_abstract_response())
         messages.add("leaf_emit", _emit_response())
         messages.add("leaf_emit", _emit_response())
         client = _FakeClient(messages)
@@ -144,13 +147,12 @@ class TestElementRealizationThreading(unittest.TestCase):
             "prior_realization": {"preset_path": "Plucks/Metallic.fxp",
                                    "note_summary": "3 notes, pitch-intervals-from-first [0, 3, 5]"},
         }]
-        with patch.object(scheduler, "MAX_PARALLEL_LEAF_EMISSIONS", 1):
-            leaves, _, _ = scheduler.build_tree(
-                make_root(), client, client,
-                target_section_type="drop", duration_s=32.0,
-                track_counter=0, max_depth=2,
-                recurring_context=recurring_context,
-            )
+        leaves, _, _, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="drop", duration_s=32.0,
+            track_counter=0, max_depth=2,
+            recurring_context=recurring_context,
+        )
         lead_leaf = next(l for l in leaves if "lead" in l.own_purpose)
         self.assertIn("lead_motif", lead_leaf.spec)
         self.assertIn("Vary it", lead_leaf.spec)
@@ -163,6 +165,8 @@ class TestElementRealizationThreading(unittest.TestCase):
             {"own_purpose": "a", "spec": "x", "is_leaf": True, "realizes_element_id": ""},
             {"own_purpose": "b", "spec": "y", "is_leaf": True, "realizes_element_id": ""},
         ]))
+        messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("sibling_abstract", _sibling_abstract_response())
         messages.add("leaf_emit", _emit_response())
         messages.add("leaf_emit", _emit_response())
         client = _FakeClient(messages)
@@ -171,7 +175,7 @@ class TestElementRealizationThreading(unittest.TestCase):
             "element_id": "never_claimed", "description": "n/a",
             "is_recurrence": False, "prior_realization": None,
         }]
-        leaves, _, realizations = scheduler.build_tree(
+        leaves, _, realizations, _ = scheduler.build_tree(
             make_root(), client, client,
             target_section_type="intro", duration_s=32.0,
             track_counter=0, max_depth=2,
@@ -180,17 +184,19 @@ class TestElementRealizationThreading(unittest.TestCase):
         self.assertEqual(realizations, {})
         self.assertEqual(len(leaves), 2)
 
-    def test_track_indices_are_deterministic_despite_concurrent_emission(self):
+    def test_track_indices_are_deterministic_in_sequential_build(self):
         messages = _FakeMessages()
         messages.add("decompose", _decompose_response([
             {"own_purpose": f"leaf{i}", "spec": "x", "is_leaf": True, "realizes_element_id": ""}
             for i in range(4)
         ]))
         for _ in range(4):
+            messages.add("sibling_abstract", _sibling_abstract_response())
+        for _ in range(4):
             messages.add("leaf_emit", _emit_response())
         client = _FakeClient(messages)
 
-        leaves, _, _ = scheduler.build_tree(
+        leaves, _, _, _ = scheduler.build_tree(
             make_root(), client, client,
             target_section_type="intro", duration_s=32.0,
             track_counter=10, max_depth=2,
@@ -207,16 +213,20 @@ class TestElementRealizationThreading(unittest.TestCase):
             {"own_purpose": "composite", "spec": "needs further split", "is_leaf": False,
              "realizes_element_id": ""},
         ]))
+        messages.add("sibling_abstract", _sibling_abstract_response())  # outer: unrelated
+        messages.add("sibling_abstract", _sibling_abstract_response())  # outer: composite
         messages.add("decompose", _decompose_response([
             {"own_purpose": "nested lead", "spec": "carries it", "is_leaf": True,
              "realizes_element_id": "lead_motif"},
             {"own_purpose": "nested texture", "spec": "background", "is_leaf": True,
              "realizes_element_id": ""},
         ]))
-        # Consumption order: outer level's "unrelated" leaf is built (via
-        # ThreadPoolExecutor) before the outer decompose recurses into the
-        # composite child, so the FIRST queued response goes to "unrelated",
-        # not to the nested leaf that actually claims the element.
+        messages.add("sibling_abstract", _sibling_abstract_response())  # inner: nested lead
+        messages.add("sibling_abstract", _sibling_abstract_response())  # inner: nested texture
+        # Sequential build order: outer's "unrelated" leaf is built before
+        # the outer loop recurses into the composite child, so the FIRST
+        # queued leaf_emit response goes to "unrelated", not to the nested
+        # leaf that actually claims the element.
         messages.add("leaf_emit", _emit_response(preset_path="Pads/Distant.fxp"))  # unrelated
         messages.add("leaf_emit", _emit_response(preset_path="Plucks/Snap.fxp"))  # nested lead
         messages.add("leaf_emit", _emit_response())  # nested texture
@@ -226,16 +236,62 @@ class TestElementRealizationThreading(unittest.TestCase):
             "element_id": "lead_motif", "description": "a signature lead line",
             "is_recurrence": False, "prior_realization": None,
         }]
-        with patch.object(scheduler, "MAX_PARALLEL_LEAF_EMISSIONS", 1):
-            leaves, all_nodes, realizations = scheduler.build_tree(
-                make_root(), client, client,
-                target_section_type="build", duration_s=40.0,
-                track_counter=0, max_depth=3,
-                recurring_context=recurring_context,
-            )
+        leaves, all_nodes, realizations, trailing = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="build", duration_s=40.0,
+            track_counter=0, max_depth=3,
+            recurring_context=recurring_context,
+        )
         self.assertIn("lead_motif", realizations)
         self.assertEqual(realizations["lead_motif"]["preset_path"], "Plucks/Snap.fxp")
         self.assertEqual(len(leaves), 3)
+        # trailing_summary bubbles up from the composite child's LAST leaf
+        # (nested texture), not the outer's own last child's spec alone.
+        self.assertIsNotNone(trailing)
+
+
+class TestSiblingContextThreading(unittest.TestCase):
+    """2026-07-31: the actual fix this rewrite exists for -- a sibling's
+    spec must carry the PREVIOUS sibling's real realized preset/notes and
+    its own decided abstract, not just prose invented in the shared
+    skeleton call."""
+
+    def test_second_leaf_spec_carries_first_leafs_real_realization_and_abstract(self):
+        messages = _FakeMessages()
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "bass", "spec": "a bassline", "is_leaf": True,
+             "realizes_element_id": ""},
+            {"own_purpose": "lead", "spec": "a lead line", "is_leaf": True,
+             "realizes_element_id": ""},
+        ]))
+        messages.add("sibling_abstract", _sibling_abstract_response("sits low, anchors the harmony"))
+        messages.add("sibling_abstract", _sibling_abstract_response("sits a third above the bass, syncopated"))
+        messages.add("leaf_emit", _emit_response(
+            preset_path="Basses/Deep Sub.fxp",
+            notes=[{"pitch": 36, "velocity": 100, "start_beat": 0, "length_beats": 4}],
+        ))
+        messages.add("leaf_emit", _emit_response(preset_path="Plucks/Metallic.fxp"))
+        client = _FakeClient(messages)
+
+        leaves, _, _, trailing = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="intro", duration_s=32.0,
+            track_counter=0, max_depth=2,
+        )
+        bass_leaf = next(l for l in leaves if l.own_purpose == "bass")
+        lead_leaf = next(l for l in leaves if l.own_purpose == "lead")
+
+        # The lead leaf's own spec (what leaf_emit actually reads verbatim)
+        # must name the bass leaf's real preset and note pattern, not just
+        # "a bassline".
+        self.assertIn("Basses/Deep Sub.fxp", lead_leaf.spec)
+        self.assertIn("pitch-intervals-from-first", lead_leaf.spec)
+        # And its own decided relationship-to-siblings abstract.
+        self.assertIn("sits a third above the bass, syncopated", lead_leaf.spec)
+        # The first leaf has no predecessor -- nothing to fabricate.
+        self.assertNotIn("Plucks/Metallic.fxp", bass_leaf.spec)
+        # trailing_summary bubbles up as the LAST leaf's real realization.
+        self.assertEqual(trailing["preset_path"], "Plucks/Metallic.fxp")
 
 
 if __name__ == "__main__":

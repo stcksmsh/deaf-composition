@@ -167,6 +167,7 @@ def _validate(children, force_leaf: bool = False) -> list[dict]:
 def decompose(node: Node, client, *, duration_s: float, tempo_bpm: float = 120.0,
               time_signature_numerator: int = 4, retries: int = 2,
               recurring_context: list[dict] | None = None,
+              sibling_context: dict | None = None,
               force_leaf: bool = False) -> list[dict]:
     """Real Sonnet call. Returns a list of {own_purpose, spec, is_leaf,
     realizes_element_id} dicts -- the caller is responsible for turning each
@@ -182,8 +183,40 @@ def decompose(node: Node, client, *, duration_s: float, tempo_bpm: float = 120.0
     prior_realization (only present when is_recurrence=True) is what an
     earlier section actually built for this element -- preset_path and a
     short note-pattern summary -- so this call can ask for a recognizable
-    variation instead of describing the element only in the abstract."""
+    variation instead of describing the element only in the abstract.
+
+    sibling_context (new 2026-07-31, generalizing arc.py's sequential
+    section-abstract fix down to every Split node's children): only set
+    when THIS node is itself a composite child of another node's
+    concretize pass. Shaped {own_abstract, prev_realization, next_abstract}
+    -- own_abstract is what plan_sibling_abstracts() decided about this
+    node's relationship to ITS OWN siblings one level up; prev_realization
+    is the immediately preceding sibling's real trailing preset/note
+    summary (None if that sibling doesn't exist or wasn't a leaf/subtree
+    that bottomed out in one); next_abstract is the following sibling's
+    abstract. This node's own children should be decomposed with that
+    relationship in mind, not invented in a vacuum."""
     scope_summary = "; ".join(f"{s.level}: {s.summary}" for s in node.scope_chain)
+    sibling_block = ""
+    if sibling_context:
+        prev = sibling_context.get("prev_realization")
+        lines = [f"  Your relationship to your own siblings: {sibling_context.get('own_abstract') or '(none given)'}"]
+        if prev:
+            lines.append(
+                f"  The sibling immediately before you actually ended on preset "
+                f"'{prev.get('preset_path')}' playing this note pattern: "
+                f"{prev.get('note_summary')} -- your own children's opening should "
+                f"feel like it grew out of that, not an unrelated part."
+            )
+        next_abstract = sibling_context.get("next_abstract")
+        if next_abstract:
+            lines.append(f"  The sibling right after you: {next_abstract} -- set up a real handoff into it.")
+        sibling_block = f"""
+
+You are yourself one child within a larger node, with real siblings of \
+your own (not part of what you're deciding below -- this is context about \
+where you sit):
+{chr(10).join(lines)}"""
     recurring_block = ""
     if recurring_context:
         lines = []
@@ -225,6 +258,7 @@ own_purpose: {node.own_purpose}
 spec: {node.spec}
 ancestor context (coarsest to finest): {scope_summary}
 duration: {duration_s} seconds, {tempo_bpm:.0f}bpm, {time_signature_numerator}/4
+{sibling_block}
 {recurring_block}
 
 You are deciding how many independent parts this section needs and what \
@@ -318,3 +352,104 @@ sustained/evolving note that was never going to loop in the first place.{
     raise RuntimeError(
         f"decompose produced a malformed result {retries + 1} times in a row: {last_error}"
     )
+
+
+def _peer_summary_children(children: list[dict], exclude_idx: int) -> str:
+    """Cheap long-range awareness for the sibling-abstract pass, same
+    discipline as arc.py's _peer_summary one level up: one line per OTHER
+    child's skeleton role, not a second full pass over them."""
+    lines = []
+    for j, c in enumerate(children):
+        if j == exclude_idx:
+            continue
+        lines.append(f"  [{j}] {c['own_purpose']}")
+    return "\n".join(lines) if lines else "  (no other children)"
+
+
+SIBLING_ABSTRACT_TOOL = {
+    "name": "sibling_abstract",
+    "description": "Write a short abstract of one child's musical relationship to its siblings.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "abstract": {
+                "type": "string",
+                "description": (
+                    "1-3 sentences: how this child's part actually relates "
+                    "to its siblings musically -- register, rhythm, "
+                    "harmonic relationship (e.g. 'sits a third below the "
+                    "lead, syncopated against its rests'). Not full "
+                    "production detail -- that's decided at emission time."
+                ),
+            },
+        },
+        "required": ["abstract"],
+    },
+}
+
+
+def plan_sibling_abstracts(node: Node, children: list[dict], client, *,
+                            retries: int = 2) -> list[str]:
+    """Pass 2 of the 3-phase build_tree design (mirrors
+    arc._plan_section_abstracts one level down): SEQUENTIAL, one small call
+    per child in skeleton order. Child i sees its own own_purpose/spec from
+    the skeleton, a cheap peer summary of every other child's own_purpose,
+    and child i-1's just-decided abstract -- so the concretize pass in
+    scheduler.py has a real musical-relationship description to bake into
+    each leaf's spec, not just prose neighbors invented in the same
+    simultaneous decompose() call.
+
+    Returns one abstract string per child, same order as `children`."""
+    abstracts: list[str] = []
+    for i, child in enumerate(children):
+        prev = f"\"{abstracts[i - 1]}\"" if i > 0 else "(this is the first child -- nothing precedes it)"
+        prompt = f"""You are sketching child {i + 1} of {len(children)} within \
+one node of a recursive music-composition tree. A skeleton decomposition \
+already exists for all children (below); this is a short pass to describe \
+how THIS child actually relates to its siblings musically, before each \
+child gets built for real.
+
+parent own_purpose: {node.own_purpose}
+parent spec: {node.spec}
+
+this child's own_purpose: {child['own_purpose']}
+this child's spec: {child['spec']}
+
+immediately PRECEDING sibling's abstract (what you should actually relate \
+to -- this child's part should feel like it was written knowing this, not \
+an unrelated part that happens to sit next to it):
+{prev}
+
+other siblings in this node, for awareness only (don't restate these, just \
+avoid redundancy and consider whether this child should contrast or \
+complement them):
+{_peer_summary_children(children, i)}
+
+Write a 1-3 sentence abstract of how this child's part actually relates to \
+its siblings -- register, rhythm, harmonic relationship. Concrete and \
+musical, not vague ("works well together")."""
+
+        last_error: Exception | None = None
+        for _attempt in range(retries + 1):
+            response = client.messages.create(
+                model=MODEL, max_tokens=512,
+                tools=[SIBLING_ABSTRACT_TOOL],
+                tool_choice={"type": "tool", "name": "sibling_abstract"},
+                messages=[{"role": "user", "content": prompt}],
+            )
+            block = next(b for b in response.content if b.type == "tool_use")
+            try:
+                raw = block.input.get("abstract") if isinstance(block.input, dict) else None
+                if isinstance(raw, dict):
+                    raw = raw.get("abstract", raw)
+                if not isinstance(raw, str) or not raw.strip():
+                    raise TypeError(f"'abstract' was not a non-empty string: {raw!r}")
+                abstracts.append(raw.strip())
+                break
+            except TypeError as e:
+                last_error = e
+        else:
+            raise RuntimeError(
+                f"sibling_abstract malformed for child {i} {retries + 1} times in a row: {last_error}"
+            )
+    return abstracts

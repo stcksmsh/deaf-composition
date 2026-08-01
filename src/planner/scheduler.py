@@ -21,7 +21,6 @@ with src/planner/review.py.
 from __future__ import annotations
 
 import sys
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -75,16 +74,6 @@ def _fallback_implementation(track_index: int, duration_s: float, tempo_bpm: flo
     }
 
 
-MAX_PARALLEL_LEAF_EMISSIONS = 4  # sibling leaves at the same decompose level
-                                  # don't depend on each other's emitted plan,
-                                  # so their Anthropic calls run concurrently --
-                                  # real wall-clock win found necessary once a
-                                  # whole song (33+ leaves) was being built in
-                                  # one session (2026-07-27, following the
-                                  # user's "we need a way to speed it up" ask).
-                                  # Capped, not unbounded, to stay a polite
-                                  # API client.
-
 DEFAULT_MAX_DEPTH = 3  # plan §6: "every run needs max_depth... or nodes spin
                         # and credits evaporate" -- never enforced anywhere
                         # before this; a hard cap here is that enforcement.
@@ -106,7 +95,7 @@ def build_section(root: Node, decompose_client, emit_client, *,
     leaf) instead of being recursed into. New code wanting real multi-
     level trees should call build_tree() directly with a higher
     max_depth."""
-    leaves, _, _ = build_tree(
+    leaves, _, _, _ = build_tree(
         root, decompose_client, emit_client,
         target_section_type=target_section_type, duration_s=duration_s,
         track_counter=_Counter(track_start_index), max_depth=1,
@@ -184,27 +173,80 @@ def _augment_spec_for_element(spec_text: str, element: dict) -> str:
     )
 
 
+def _augment_spec_with_sibling_context(spec_text: str, own_abstract: str | None,
+                                        next_abstract: str | None,
+                                        prev_realization: dict | None) -> str:
+    """2026-07-31 generalization of _augment_spec_for_element: every leaf
+    gets this now, not just recurring-element carriers. own_abstract is
+    this child's own musical-relationship abstract from
+    decompose.plan_sibling_abstracts(); next_abstract is the following
+    sibling's abstract (from the same pass); prev_realization is whatever
+    the immediately preceding sibling actually built -- a leaf's own
+    _extract_realization() output, or a composite subtree's bubbled-up
+    trailing summary (same shape), whichever the previous child produced.
+    All three are optional (a node's first/last child, or a node with only
+    one child, legitimately has fewer of these than a middle child does)."""
+    parts = [spec_text]
+    if own_abstract:
+        parts.append(f"Your relationship to your siblings: {own_abstract}")
+    if prev_realization:
+        parts.append(
+            f"The sibling immediately before you actually ended on preset "
+            f"'{prev_realization.get('preset_path')}' playing this note "
+            f"pattern: {prev_realization.get('note_summary')} -- your own "
+            f"opening should feel like it grew out of that, not an "
+            f"unrelated part."
+        )
+    if next_abstract:
+        parts.append(
+            f"The sibling right after you: {next_abstract} -- set up a "
+            f"real handoff into it."
+        )
+    return " ".join(parts)
+
+
 def build_tree(node: Node, decompose_client, emit_client, *,
                 target_section_type: str, duration_s: float,
                 track_counter: _Counter | int, max_depth: int = DEFAULT_MAX_DEPTH,
                 depth: int = 0,
                 recurring_context: list[dict] | None = None,
+                sibling_context: dict | None = None,
                 tempo_bpm: float = 120.0, time_signature_numerator: int = 4,
-                ) -> tuple[list[Node], list[Node], dict]:
+                ) -> tuple[list[Node], list[Node], dict, dict | None]:
     """Recursively decomposes `node` for real, emitting a real
     implementation for every leaf reached along the way -- at whatever
     depth it's actually reached, not assumed to be depth 1.
 
-    Returns (leaves, all_nodes, element_realizations): `leaves` is every
-    Leaf-shaped Node built (implementation populated, ready to execute);
-    `all_nodes` is every node touched including intermediate Split nodes
-    (for persisting the whole tree, not just its leaves); `element_realizations`
-    (new 2026-07-27) maps element_id -> {node_id, preset_path, note_summary}
-    for every recurring element actually realized anywhere in this call's
-    subtree -- the caller (scripts/song_plan.py) merges this into a
-    song-wide registry so a LATER section's recurrence of the same element
-    knows what it's varying from. Mutates `node.body` into a Split
+    Returns (leaves, all_nodes, element_realizations, trailing_summary):
+    `leaves` is every Leaf-shaped Node built (implementation populated,
+    ready to execute); `all_nodes` is every node touched including
+    intermediate Split nodes (for persisting the whole tree, not just its
+    leaves); `element_realizations` (2026-07-27) maps element_id ->
+    {node_id, preset_path, note_summary} for every recurring element
+    actually realized anywhere in this call's subtree -- the caller
+    (scripts/song_plan.py) merges this into a song-wide registry so a
+    LATER section's recurrence of the same element knows what it's
+    varying from. `trailing_summary` (new 2026-07-31) is what this
+    subtree's LAST child actually ended on -- its own realization if that
+    child was a leaf, or that child's own bubbled-up trailing_summary if
+    it was itself composite -- so a sibling one level up can hand real
+    audio data forward exactly the way a plain leaf does (None if this
+    subtree built no leaves at all). Mutates `node.body` into a Split
     referencing its immediate children's node_ids.
+
+    Every child at this level is now built SEQUENTIALLY, in skeleton
+    order (2026-07-31 rewrite, generalizing arc.py's proven 3-pass
+    skeleton -> sequential-abstract -> sequential-concretize design down
+    from arc->sections to every Split node's own children): the original
+    version emitted sibling leaves concurrently via a ThreadPoolExecutor,
+    so no leaf ever saw what a sibling actually played, only its prose
+    description in the shared skeleton call -- real user listening
+    feedback traced unrelated-sounding siblings within one section
+    directly to this. sibling_context (only set when THIS node is itself
+    a composite child of a parent's own concretize pass) is threaded into
+    this call's own decompose() so a nested section's children are
+    written with real knowledge of where their parent sits among ITS
+    siblings, not just the parent's own spec text.
 
     recurring_context propagation is deliberately shallow, not threaded to
     arbitrary depth: elements unclaimed by any leaf child at this level are
@@ -227,6 +269,7 @@ def build_tree(node: Node, decompose_client, emit_client, *,
 
     raw_children = decompose_mod.decompose(
         node, decompose_client, duration_s=duration_s, recurring_context=recurring_context,
+        sibling_context=sibling_context,
         tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
         force_leaf=(depth == max_depth - 1),
     )
@@ -240,79 +283,63 @@ def build_tree(node: Node, decompose_client, emit_client, *,
     claimed_ids = {c["realizes_element_id"] for c in raw_children if c["realizes_element_id"]}
     unclaimed = [e for eid, e in context_by_id.items() if eid not in claimed_ids]
 
-    # Track allocation must stay deterministic and sequential regardless of
-    # emission order, so it happens up front, single-threaded, before any
-    # concurrent dispatch below.
-    leaf_indices = [i for i, spec in enumerate(raw_children) if spec["is_leaf"]]
-    leaf_track_index = {i: track_counter.take() for i in leaf_indices}
-
-    def build_leaf_child(i: int, spec: dict) -> Node:
-        child_id = f"{node.node_id}/child_{i}"
-        track_index = leaf_track_index[i]
-        element_id = spec["realizes_element_id"] or None
-        spec_text = spec["spec"]
-        if element_id and element_id in context_by_id:
-            spec_text = _augment_spec_for_element(spec_text, context_by_id[element_id])
-        child = Node(
-            node_id=child_id,
-            own_purpose=spec["own_purpose"],
-            spec=(
-                f"{spec_text} (track_index={track_index}, fx_index=0, "
-                f"duration {duration_s}s at {tempo_bpm:.0f}bpm/"
-                f"{time_signature_numerator}-4)"
-            ),
-            acceptance_criteria=AcceptanceCriteria(
-                target_section_type=target_section_type,
-                max_measured_distance=4.0,
-                max_embedding_distance=0.85,
-            ),
-            scope_chain=node.scope_chain + (
-                ScopeLink(level="section", summary=node.own_purpose),
-            ),
-            body=Leaf(implementation={}),
-            assigned_model=ModelTier.HAIKU,
-            prominence=spec.get("prominence", "midground"),
-        )
-        try:
-            implementation = emit_leaf_implementation(
-                child, emit_client, duration_s=duration_s,
-                tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
-            )
-        except RuntimeError as e:
-            implementation = _fallback_implementation(track_index, duration_s, tempo_bpm, str(e))
-        child.body.implementation.update(implementation)
-        child.body.implementation["track_index"] = track_index
-        return child
-
-    built_leaves: dict[int, Node] = {}
-    if leaf_indices:
-        workers = min(MAX_PARALLEL_LEAF_EMISSIONS, len(leaf_indices))
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {
-                pool.submit(build_leaf_child, i, raw_children[i]): i for i in leaf_indices
-            }
-            for future in as_completed(futures):
-                i = futures[future]
-                try:
-                    built_leaves[i] = future.result()
-                except Exception as e:
-                    raise RuntimeError(
-                        f"{node.node_id}/child_{i} ({raw_children[i]['own_purpose']!r}) "
-                        f"failed to emit: {e}"
-                    ) from e
+    abstracts = (
+        decompose_mod.plan_sibling_abstracts(node, raw_children, decompose_client)
+        if len(raw_children) > 1 else [""] * len(raw_children)
+    )
 
     consumed_unclaimed = False
+    prev_realization: dict | None = None
     for i, spec in enumerate(raw_children):
         child_id = f"{node.node_id}/child_{i}"
         child_ids.append(child_id)
+        own_abstract = abstracts[i] if i < len(abstracts) else None
+        next_abstract = abstracts[i + 1] if i + 1 < len(abstracts) else None
 
         if spec["is_leaf"]:
-            child = built_leaves[i]
+            track_index = track_counter.take()
+            element_id = spec["realizes_element_id"] or None
+            spec_text = spec["spec"]
+            if element_id and element_id in context_by_id:
+                spec_text = _augment_spec_for_element(spec_text, context_by_id[element_id])
+            spec_text = _augment_spec_with_sibling_context(
+                spec_text, own_abstract, next_abstract, prev_realization,
+            )
+            child = Node(
+                node_id=child_id,
+                own_purpose=spec["own_purpose"],
+                spec=(
+                    f"{spec_text} (track_index={track_index}, fx_index=0, "
+                    f"duration {duration_s}s at {tempo_bpm:.0f}bpm/"
+                    f"{time_signature_numerator}-4)"
+                ),
+                acceptance_criteria=AcceptanceCriteria(
+                    target_section_type=target_section_type,
+                    max_measured_distance=4.0,
+                    max_embedding_distance=0.85,
+                ),
+                scope_chain=node.scope_chain + (
+                    ScopeLink(level="section", summary=node.own_purpose),
+                ),
+                body=Leaf(implementation={}),
+                assigned_model=ModelTier.HAIKU,
+                prominence=spec.get("prominence", "midground"),
+            )
+            try:
+                implementation = emit_leaf_implementation(
+                    child, emit_client, duration_s=duration_s,
+                    tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
+                )
+            except RuntimeError as e:
+                implementation = _fallback_implementation(track_index, duration_s, tempo_bpm, str(e))
+            child.body.implementation.update(implementation)
+            child.body.implementation["track_index"] = track_index
+
             leaves.append(child)
             all_nodes.append(child)
-            element_id = spec["realizes_element_id"] or None
+            realization = _extract_realization(child)
+            prev_realization = realization
             if element_id and element_id in context_by_id:
-                realization = _extract_realization(child)
                 element_realizations[element_id] = {"node_id": child.node_id, **realization}
                 element = context_by_id[element_id]
                 prior = element.get("prior_realization")
@@ -343,17 +370,24 @@ def build_tree(node: Node, decompose_client, emit_client, *,
             if unclaimed and not consumed_unclaimed:
                 child_recurring = unclaimed
                 consumed_unclaimed = True  # hand unclaimed elements down at most once
-            sub_leaves, sub_all, sub_realizations = build_tree(
+            child_sibling_context = {
+                "own_abstract": own_abstract,
+                "prev_realization": prev_realization,
+                "next_abstract": next_abstract,
+            }
+            sub_leaves, sub_all, sub_realizations, sub_trailing = build_tree(
                 child, decompose_client, emit_client,
                 target_section_type=target_section_type, duration_s=duration_s,
                 track_counter=track_counter, max_depth=max_depth, depth=depth + 1,
                 recurring_context=child_recurring,
+                sibling_context=child_sibling_context,
                 tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
             )
             leaves += sub_leaves
             all_nodes.append(child)
             all_nodes += sub_all
             element_realizations.update(sub_realizations)
+            prev_realization = sub_trailing
 
     if unclaimed and not consumed_unclaimed:
         for e in unclaimed:
@@ -364,4 +398,4 @@ def build_tree(node: Node, decompose_client, emit_client, *,
             )
 
     node.body = Split(children=tuple(child_ids))
-    return leaves, all_nodes, element_realizations
+    return leaves, all_nodes, element_realizations, prev_realization

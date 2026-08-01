@@ -142,7 +142,7 @@ def main() -> int:
                 entry["is_recurrence"] = False
 
         try:
-            leaves, section_nodes, element_realizations = build_tree(
+            leaves, section_nodes, element_realizations, _ = build_tree(
                 root, decompose_client, emit_client,
                 target_section_type=sec["target_section_type"],
                 duration_s=sec["duration_s"],

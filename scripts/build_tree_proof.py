@@ -67,7 +67,7 @@ def main() -> int:
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
     root = build_root()
 
-    leaves, all_nodes, _ = build_tree(
+    leaves, all_nodes, _, _ = build_tree(
         root, decompose_client=client, emit_client=client,
         target_section_type="drop", duration_s=DURATION_S,
         track_counter=TRACK_START_INDEX, max_depth=MAX_DEPTH,
@@ -80,8 +80,11 @@ def main() -> int:
         kind = "leaf" if n.is_leaf else "split"
         print(f"{'  ' * indent}{node_id} [{kind}]: {n.own_purpose}")
         if n.is_leaf:
+            ops = n.body.implementation["ops"]
+            notes_op = next((op for op in ops if op["tool"] == "add_midi_notes_batch"), None)
+            pitches = [nn["pitch"] for nn in notes_op["args"]["notes"]] if notes_op else []
             print(f"{'  ' * indent}  track_index={n.body.implementation['track_index']}, "
-                  f"preset={n.body.implementation['ops'][0]['args']['preset_path']}")
+                  f"preset={ops[0]['args']['preset_path']}, pitches={pitches}")
         else:
             for child_id in n.body.children:
                 describe(child_id, node_by_id, indent + 1)
