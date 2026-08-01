@@ -324,6 +324,59 @@ class TestRosterRegistryThreading(unittest.TestCase):
         self.assertIn("Percussion/Kick.fxp", kick2.spec)
         self.assertIn("IS the song's persistent", kick1.spec)
 
+    def test_cross_section_reusable_role_claimed_twice_in_one_later_section_still_collides(self):
+        """2026-08-01, the SECOND real bug found on the same live plan: a
+        role legitimately established in an earlier section is genuinely
+        reusable -- but nothing stopped it being "reused" by TWO
+        simultaneous leaves in a LATER section, since reusable_roles alone
+        never gets consumed. The very first fix (this test's sibling above)
+        wasn't sufficient by itself; claimed_this_section closes this."""
+        messages = _FakeMessages()
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "kick section 1", "spec": "x", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "kick"},
+            {"own_purpose": "other section 1", "spec": "x2", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "other"},
+        ]))
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "kick echo A", "spec": "y", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "kick"},
+            {"own_purpose": "kick echo B", "spec": "z", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "kick"},
+        ]))
+        for _ in range(4):
+            messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Kick.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Other/Thing.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Kick.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Kick.fxp"))
+        client = _FakeClient(messages)
+
+        roster_registry = {"kick": {"description": "the kick", "track_index": None,
+                                     "last_realization": None}}
+        track_counter = scheduler._Counter(0)
+
+        leaves1, _, _, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="intro", duration_s=32.0,
+            track_counter=track_counter, max_depth=1,
+            roster_registry=roster_registry,
+        )
+        root2 = Node(
+            node_id="song/section_1", own_purpose="a later section", spec="x",
+            acceptance_criteria=AcceptanceCriteria(structural_facts={}),
+            scope_chain=(ScopeLink(level="album", summary="x"),), body=Split(children=()),
+        )
+        leaves2, _, _, _ = scheduler.build_tree(
+            root2, client, client,
+            target_section_type="build", duration_s=32.0,
+            track_counter=track_counter, max_depth=1,
+            roster_registry=roster_registry,
+        )
+        self.assertEqual(len(leaves2), 2)
+        tracks2 = {l.body.implementation["track_index"] for l in leaves2}
+        self.assertEqual(len(tracks2), 2)  # never both land on section 1's kick track
+
     def test_new_role_mid_song_gets_a_fresh_track(self):
         messages = _FakeMessages()
         messages.add("decompose", _decompose_response([

@@ -242,6 +242,7 @@ def build_tree(node: Node, decompose_client, emit_client, *,
                 sibling_context: dict | None = None,
                 roster_registry: dict[str, dict] | None = None,
                 reusable_roles: frozenset[str] | None = None,
+                claimed_this_section: set[str] | None = None,
                 tempo_bpm: float = 120.0, time_signature_numerator: int = 4,
                 ) -> tuple[list[Node], list[Node], dict, dict | None]:
     """Recursively decomposes `node` for real, emitting a real
@@ -305,17 +306,28 @@ def build_tree(node: Node, decompose_client, emit_client, *,
     built with the roster feature: 6 leaves within ONE section all claimed
     role_id 'theme_echo', each deleting the previous one's MIDI item off
     the shared track since every leaf within a section is simultaneous by
-    construction -- 5 of 6 leaves' real API-paid-for work silently lost).
+    construction -- 5 of 6 leaves' real API-paid-for work silently lost.
+    Fixed once already with reusable_roles below -- and STILL reproduced a
+    second way on the same live plan: a role already legitimately
+    established in an EARLIER section is correctly "reusable," but nothing
+    stopped it from being reused more than once WITHIN the current
+    section, e.g. two leaves 40s apart in track-allocation history but
+    simultaneous in this section both correctly finding it "reusable" and
+    colliding anyway).
+
     A role can only be safely REUSED (same track, no new allocation) if it
-    was already realized in an EARLIER, already-built section -- reusing a
-    role introduced by a SIBLING earlier in this SAME section's own
-    recursion is a collision, not a reuse (both want to sound at the same
-    time). Computed automatically (frozen at whatever roster_registry
-    already contains) the first time build_tree() is entered for a given
-    section -- i.e. only at depth 0/the top-level call -- and threaded
-    unchanged through every recursive call within that same section, so
-    nested composite children can't mistake an earlier sibling's
-    just-introduced role for something safe to reuse.
+    was already realized in an EARLIER, already-built section, AND this is
+    the FIRST leaf to claim it within the CURRENT section -- a role, once
+    claimed by any leaf in this section (whether that claim was a genuine
+    reuse or a brand-new mint), is unconditionally off-limits to every
+    other leaf in this same section; a second claim always gets its own
+    fresh track, no exceptions. reusable_roles is frozen (whatever
+    roster_registry already contains) once, at depth 0 for a given
+    section, and threaded unchanged through that section's own recursion.
+    claimed_this_section is a plain mutable set doing the actual per-
+    section consumption -- also created fresh only at depth 0, then
+    threaded and mutated in place through the whole section's recursion,
+    same shared-object pattern as roster_registry itself.
     """
     if isinstance(track_counter, int):
         track_counter = _Counter(track_counter)
@@ -331,6 +343,8 @@ def build_tree(node: Node, decompose_client, emit_client, *,
             rid for rid, entry in roster_registry.items()
             if entry.get("track_index") is not None
         )
+    if claimed_this_section is None:
+        claimed_this_section = set()
     if depth >= max_depth:
         raise MaxDepthExceeded(
             f"{node.node_id} needs to split at depth {depth}, but max_depth="
@@ -373,40 +387,43 @@ def build_tree(node: Node, decompose_client, emit_client, *,
 
         if spec["is_leaf"]:
             role_id = spec["roster_role_id"]
-            role_entry = roster_registry.get(role_id)
-            can_reuse = (
-                role_id in reusable_roles and role_entry is not None
-                and role_entry["track_index"] is not None
-            )
-            owns_registry_slot = True
-            if can_reuse:
-                track_index = role_entry["track_index"]
-                is_new_role_realization = False
-            else:
+            if role_id in claimed_this_section:
+                # Unconditional collision -- this role was ALREADY claimed
+                # by some other leaf earlier in this same section (whether
+                # that claim was itself a genuine cross-section reuse or a
+                # brand-new mint doesn't matter here): every leaf within one
+                # section is simultaneous by construction, so a second claim
+                # can never share that track, full stop.
                 track_index = track_counter.take()
                 is_new_role_realization = True
-                if role_entry is None:
-                    role_entry = {"description": spec["own_purpose"], "track_index": None,
-                                  "last_realization": None}
-                    roster_registry[role_id] = role_entry
-                if role_entry["track_index"] is None:
-                    role_entry["track_index"] = track_index
+                owns_registry_slot = False
+                role_entry = roster_registry.get(role_id, {})
+                prior_track = role_entry.get("track_index")
+                print(
+                    f"  [roster collision] {child_id} claimed {role_id!r}, "
+                    f"already claimed by another leaf earlier in this same "
+                    f"section (track {prior_track}) -- gave it its own track "
+                    f"({track_index}) instead of colliding."
+                )
+            else:
+                role_entry = roster_registry.get(role_id)
+                can_reuse = (
+                    role_id in reusable_roles and role_entry is not None
+                    and role_entry["track_index"] is not None
+                )
+                owns_registry_slot = True
+                if can_reuse:
+                    track_index = role_entry["track_index"]
+                    is_new_role_realization = False
                 else:
-                    # Within-section collision (see reusable_roles' own
-                    # docstring above) -- role_id already has a DIFFERENT
-                    # track claimed earlier in this same section. Never
-                    # silently share it (the earlier leaf's real, already-
-                    # emitted MIDI item would just get deleted); give this
-                    # leaf its own track instead, and don't let it corrupt
-                    # the registry's canonical pointer for later sections'
-                    # legitimate reuse.
-                    owns_registry_slot = False
-                    print(
-                        f"  [roster collision] {child_id} claimed {role_id!r}, "
-                        f"already claimed by another leaf earlier in this same "
-                        f"section (track {role_entry['track_index']}) -- gave it "
-                        f"its own track ({track_index}) instead of colliding."
-                    )
+                    track_index = track_counter.take()
+                    is_new_role_realization = True
+                    if role_entry is None:
+                        role_entry = {"description": spec["own_purpose"], "track_index": None,
+                                      "last_realization": None}
+                        roster_registry[role_id] = role_entry
+                    role_entry["track_index"] = track_index
+                claimed_this_section.add(role_id)
 
             element_id = spec["realizes_element_id"] or None
             spec_text = spec["spec"]
@@ -416,7 +433,7 @@ def build_tree(node: Node, decompose_client, emit_client, *,
                 spec_text, own_abstract, next_abstract, prev_realization,
             )
             spec_text = _augment_spec_for_roster_role(
-                spec_text, role_id, is_new_role_realization, role_entry["last_realization"],
+                spec_text, role_id, is_new_role_realization, role_entry.get("last_realization"),
             )
             child = Node(
                 node_id=child_id,
@@ -498,6 +515,7 @@ def build_tree(node: Node, decompose_client, emit_client, *,
                 recurring_context=child_recurring,
                 sibling_context=child_sibling_context,
                 roster_registry=roster_registry, reusable_roles=reusable_roles,
+                claimed_this_section=claimed_this_section,
                 tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
             )
             leaves += sub_leaves
