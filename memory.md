@@ -1,5 +1,109 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-08-02, fifth session, PAUSED mid-build — usage limit hit)
+
+**Read this first if resuming**: this session is paused mid-way through
+actually executing the new song live, not at a natural stopping point.
+Real, uncommitted-to-JSON REAPER state exists (see "Live REAPER state"
+below) — check it before running anything.
+
+**What this session did, in order**:
+1. Reviewed the whole pipeline against the project's own stated goals
+   (real music > concept-grounding > technical novelty, per
+   `deaf-composition-plan.md` §0's own priority, which contradicts its own
+   §1 requirement ordering — a real tension in the founding doc, not
+   drift). Landed on: fix the human-signoff gate (done, see the
+   `0407a78`/prior-session checkpoint above) and fix per-leaf track sprawl
+   with a persistent instrument roster.
+2. **Built the persistent instrument roster** (commits `05abc5c`, `c90957b`
+   — see that checkpoint section below for the full design). Human forces
+   zero specific role names by default (AI decides the whole roster); hard
+   count bounds min=4/max=7 enforced in `arc.py`.
+3. **Found and fixed TWO real roster-collision bugs**, both on the actual
+   first live song plan (commits `1d0a43a`, `83971e0`) — caught before any
+   REAPER execution, but only because I checked the planned tree by hand
+   after `song_plan.py` ran; nothing in the pipeline itself would have
+   caught this automatically:
+   - Bug 1: a role introduced fresh WITHIN one section got reused by
+     multiple simultaneous sibling leaves in that same section (6 leaves
+     sharing 1 track). Fixed with `reusable_roles`, a frozen snapshot of
+     "roles already realized before this section started."
+   - Bug 2 (deeper, found immediately after "fixing" bug 1): a role
+     already legitimately established in an EARLIER section is genuinely
+     reusable, but `reusable_roles` alone never gets consumed, so it could
+     STILL be claimed by two simultaneous leaves in a LATER section. Fixed
+     with `claimed_this_section`, a mutable per-section set consumed on
+     first claim, checked before the reuse logic, unconditional collision
+     on any second claim.
+   - **Real lesson for next time**: a "role can be reused" check needs to
+     mean "reused between sections," never "reused within a section" —
+     get the invariant right structurally (a role claimed once per
+     section, full stop) rather than patching individual observed
+     collision shapes one at a time; the second bug was the same root
+     mistake wearing a different hat.
+   - `scripts/repair_roster_collisions.py` mechanically fixed the 7
+     already-colliding leaves in the real plan (2 sections) with zero LLM
+     calls, replaying the corrected logic over the already-decided tree.
+
+**The actual new song, real content, already decided (costs already
+paid)**: `state/song_plan/arc.json` + `state/song_plan/song_plan.json` are
+real and final for the PLANNING side. Concept (mine, not seeded from
+either prior song or MAXIMAVELIANISM): the system's own actual condition
+— it can't hear what it makes, every self-judgment is a proxy measurement
+it never gets to verify. 7 sections, 104bpm, 304s total. Recurring
+elements: `calibration_ping` (probe/answer motif), `drifting_theme`
+(4-note descending shape, detuned a little more each recurrence),
+`readout_ticks` (metering click layer). Roster (7 canonical roles, a
+handful of legitimate one-offs beyond that from the repair):
+`probe_tone`, `drift_lead`, `proxy_pad`, `sub_bass`, `kick`, `tick_perc`,
+`grit_noise`. 44 leaves total across 17 distinct tracks (real reuse
+happening, down from 34 tracks for a comparably-sized song pre-roster).
+**Old song's live REAPER project (`composure/underneath`, 34 tracks +
+master chain) was deleted** to start clean — its own final render already
+safely saved separately in `state/song_build/`; full plan/build state
+archived to `state/checkpoints/composure_underneath_<timestamp>/` first.
+
+**Live REAPER state RIGHT NOW, mid-crash**: 1 track exists in the live
+project (track 0, Surge XT loaded, the `probe_tone` role's first leaf --
+`song/section_0/child_0`) — preset applied and a MIDI item created, but
+`execute_section_direct.py 0` crashed on THIS leaf's review step before
+completing, so `song_plan.json` was never updated for it (execute writes
+back only after each leaf's full cycle succeeds). This one track is
+half-built, real but unconfirmed/unreviewed state.
+
+**The crash, and the actual fix needed before resuming**: `RETURN_CHANNEL_CLAP_CHECKPOINT`
+is not set in `.env` at all (confirmed — `grep` found zero matches) and
+wasn't exported in the shell that ran `execute_section_direct.py`, so
+`analyze.embed()` refused to guess a checkpoint (deliberate, by design --
+see `analyze.py`'s own `_resolve_checkpoint`) and raised. The real
+checkpoint file already exists on disk:
+`experiments/exp1/music_audioset_epoch_15_esc_90.14.pt`. **Fix before
+resuming**: add `RETURN_CHANNEL_CLAP_CHECKPOINT=experiments/exp1/music_audioset_epoch_15_esc_90.14.pt`
+to `.env` (this project's own `set -a; source .env; set +a` convention
+will then pick it up automatically for every script, not just this one)
+-- this is a real, previously-hit-and-fixed-once-before gap that
+apparently regressed or was never durably fixed in `.env` itself, only
+worked around ad hoc in past sessions.
+
+**Real next steps, in order, once resumed**:
+1. Fix `.env` (above) -- one line, no code changes needed.
+2. Re-run `set -a; source .env; set +a && .venv/bin/python
+   scripts/execute_section_direct.py 0` -- the half-built track 0 will be
+   safely overwritten in place (`_apply_ops`'s non-fresh-track path
+   deletes-and-reapplies), not duplicated.
+3. Resume the established per-section workflow: after each section, send
+   the user the combined render (+ any escalated leaf) before moving to
+   the next section index, resolve/regen as needed via
+   `scripts/resolve_escalation.py`/`scripts/section_signoff.py`, only
+   `approve` after the user actually says so.
+4. After all 7 sections: `scripts/check_song_ready.py`, then
+   `scripts/apply_gain_staging.py`, then mastering.
+5. This is genuinely the first time this song's roster/collision fixes
+   and the human-signoff gate are both being exercised live end-to-end --
+   watch for anything else the unit tests wouldn't have caught (same
+   pattern as the two roster bugs above: real execution kept finding real
+   gaps the tests, however thorough, didn't anticipate).
+
 ## Session checkpoint (2026-08-01, fourth session, end of session)
 
 **Built the persistent instrument roster** (plan:
