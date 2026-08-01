@@ -80,7 +80,8 @@ ATTACK_CHECK_MAX_RETRIES = 2
 
 def run_leaf_cycle(node: Node, client, executor: Executor, library,
                     max_attempts: int = escalation.DEFAULT_MAX_ATTEMPTS,
-                    initial_ops: list[dict] | None = None) -> LeafCycleResult:
+                    initial_ops: list[dict] | None = None,
+                    human_feedback: str | None = None) -> LeafCycleResult:
     """One leaf's full lifecycle: emit -> (attack-check gate, if the pattern
     needs it) -> execute -> review -> escalation.decide() -> retry with
     feedback, or stop. Mirrors exactly the manual sequence run by hand for
@@ -91,7 +92,18 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
     instead of calling emit_leaf_implementation again -- avoids a redundant
     model call for the common case where the first draft simply passes.
     Only attempt 1 gets this treatment; every retry after a real FAIL always
-    re-emits with feedback, same as before."""
+    re-emits with feedback, same as before.
+
+    human_feedback (2026-08-01, the escalation-gate fix): seeds attempt 1's
+    feedback with a real human's listening note instead of None -- the
+    mechanism scripts/resolve_escalation.py's `regen` action uses to turn
+    "I don't like this leaf" into an actual re-emission, reusing the exact
+    same retry/escalate machinery a FAILED automated review already uses,
+    rather than a separate one-off code path. Mutually exclusive with
+    initial_ops in practice (a human regen request wants a fresh emission,
+    not the reused first draft) -- if both are somehow given, initial_ops
+    wins on attempt 1 and human_feedback is simply unused, same as passing
+    it with no effect."""
     from leaf_emit import (  # noqa: E402 -- see scripts/leaf_emit.py's own
         emit_leaf_implementation,   # docstring for why this lives in scripts/,
         feedback_for_attack_failure,  # not src/planner/: no standalone REAPER
@@ -100,7 +112,7 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
     )                                  # package module, before this pipeline
                                        # existed to import it from.
 
-    feedback: str | None = None
+    feedback: str | None = human_feedback
     attempt = 0
     attack_retries = 0
 

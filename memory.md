@@ -1,5 +1,80 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-08-01, third session, end of session)
+
+**Context**: user asked to step back and re-rank the project's own goals
+before building anything else. Confirmed against `deaf-composition-plan.md`
+§0/§1 directly: the record is the primary product, concept is grounding
+(not the goal), engineering novelty is secondary/promotional -- but §1's
+own requirement list contradicts §0 by listing engineering novelty first
+and "it sounds good" third, which is a real tension in the founding doc
+itself, not just drift. Led to identifying the single confirmed real
+failure against goal 1 ("actual music, not a collection of sounds"): the
+prior song had 26/34 leaves escalated by the reference-review gate and
+got mastered over anyway, because escalations.json was a log file nothing
+downstream ever had to consult.
+
+**Built the fix** ("less than every prompt, more than just at the end," per
+the user's own framing): a real, code-enforced human-signoff gate, not
+just a workflow reminder.
+- `src/planner/pipeline.run_leaf_cycle` gained a `human_feedback` param --
+  seeds attempt 1's feedback with a real listening note instead of None,
+  reusing the exact retry/escalate machinery a failed automated review
+  already uses.
+- `src/planner/signoff.py` (new): `check_ready(plan, escalations)` -- pure,
+  unit-tested logic. Fails unless every section has
+  `plan["human_signoff"][str(i)] == True` AND every escalations.json entry
+  has a `resolved` field.
+- `scripts/resolve_escalation.py` (new): `list` / `accept <node_id>` /
+  `regen <node_id> "<feedback>"` -- regen re-runs ONE leaf live via
+  `pipeline.run_leaf_cycle(human_feedback=...)` against the real REAPER
+  bridge (reusing `execute_section_direct.py`'s `SectionExecutor`, which
+  gained a `mark_track_built()` method for this exact reuse), re-renders
+  its solo + the section combined, and marks the escalation resolved (or
+  re-escalates with a fresh entry if it still doesn't pass).
+- `scripts/section_signoff.py` (new): `status` / `approve <section_idx>`
+  (blocked if that section has any unresolved escalation) /
+  `regen-section <section_idx> "<feedback>"`. Deliberately scoped: regen-
+  section re-emits every EXISTING leaf with the human's note folded in,
+  same track indices/structure -- does NOT re-decompose the section's
+  instrumentation, because track indices are allocated once, sequentially,
+  across the whole song by song_plan.py's shared counter, and a structural
+  reshuffle of one already-built section would desync every later
+  section's already-built tracks. Real scope limit, flagged rather than
+  silently half-built.
+- `scripts/check_song_ready.py` (new) + wired into
+  `scripts/apply_gain_staging.py`: gain-staging (the mandatory step before
+  mastering) now REFUSES to run (before touching a single REAPER call)
+  unless `signoff.check_ready()` passes, `--force` bypasses for deliberate
+  non-final test runs only.
+- **Verified against the real old song's actual `song_plan.json`/
+  `escalations.json`** (not just unit tests): `check_song_ready.py`
+  correctly reports all 8 sections unsigned and lists every one of the
+  real historical unresolved escalations (the exact 26+ leaves from the
+  known prior failure); `apply_gain_staging.py` refuses immediately with
+  the same list, before any REAPER call. This is live confirmation the
+  gate would have actually caught the real failure, not just a plausible-
+  looking check.
+- Full suite green: 13 test files, including new `tests/test_signoff.py`
+  and 2 new `tests/test_pipeline.py` cases for `human_feedback`.
+
+**My own new workflow going forward** (not code, a commitment): after each
+`execute_section_direct.py <i>` run, send the user that section's combined
+render (+ any escalated leaf's solo) before moving to the next section,
+rather than batching everything to the end. Only call
+`section_signoff.py approve <i>` after the user has actually said so.
+
+**Real next step**: start the actual next song build with this gate live
+from section 0 -- `song_plan.py` (arc + per-section decompose, already
+using the sibling-context fix from the prior session) -> per section:
+`execute_section_direct.py <i>` -> send render to user -> resolve any
+escalations / regen if asked -> `section_signoff.py approve <i>` -> next
+section -> once all signed off, `check_song_ready.py` -> gain-staging ->
+mastering. The 26 escalated leaves on the OLD (composure/underneath) song
+are still correctly left alone -- not worth fixing under either the old
+parallel-emission architecture or as a test subject for the new gate; the
+gate's real proof is the NEXT song.
+
 ## Session checkpoint (2026-08-01, second session, end of session)
 
 **Just did**: implemented the architectural fix planned in the previous

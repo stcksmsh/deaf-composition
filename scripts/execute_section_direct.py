@@ -255,6 +255,15 @@ class SectionExecutor:
         self.tempo_bpm = tempo_bpm
         self._track_built: set[int] = set()
 
+    def mark_track_built(self, track_index: int) -> None:
+        """For a callers reconstructing a SectionExecutor against a track
+        that already exists live (e.g. scripts/resolve_escalation.py's
+        `regen`, run against one already-built leaf outside the section's
+        own original build loop) -- without this, execute_leaf would treat
+        it as fresh_track=True and try to InsertTrackAtIndex a track that's
+        already there."""
+        self._track_built.add(track_index)
+
     def test_attack(self, track_index: int, fx_index: int, preset_path: str) -> AttackMeasurement:
         # Real bug found live (2026-07-31): run_leaf_cycle calls test_attack
         # BEFORE execute_leaf has ever created this leaf's track/FX (attack-

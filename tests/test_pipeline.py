@@ -36,8 +36,10 @@ class _FakeResponse:
 class _FakeMessages:
     def __init__(self, responses):
         self._responses = list(responses)
+        self.calls = []
 
     def create(self, **kwargs):
+        self.calls.append(kwargs)
         return self._responses.pop(0)
 
 
@@ -172,6 +174,54 @@ class TestRunLeafCycle(unittest.TestCase):
         self.assertEqual(result.attempts, 2)
         self.assertTrue(result.escalated)
         self.assertIsNotNone(result.escalation_payload)
+
+    def test_human_feedback_seeds_the_first_emission_prompt(self):
+        """2026-08-01 escalation-gate fix: scripts/resolve_escalation.py's
+        `regen` action passes a real human's listening note in as
+        human_feedback -- it must actually reach the first
+        emit_leaf_implementation call's prompt, not just be silently
+        accepted and ignored."""
+        node, _ = make_node()
+        client = _FakeClient([_emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            result = pipeline.run_leaf_cycle(
+                node, client, executor, library={},
+                human_feedback="too screechy in the high end, pick something warmer",
+            )
+        self.assertFalse(result.escalated)
+        self.assertEqual(len(client.messages.calls), 1)
+        prompt = client.messages.calls[0]["messages"][0]["content"]
+        self.assertIn("too screechy in the high end, pick something warmer", prompt)
+
+    def test_initial_ops_wins_over_human_feedback_on_attempt_one(self):
+        """If both are given, the reused first draft takes attempt 1 (no
+        emission call happens at all) -- human_feedback is meant for a
+        fresh re-emission, so this documents that combining them is a
+        no-op for the feedback, not a silent conflict."""
+        node, _ = make_node()
+        client = _FakeClient([])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        initial_ops = [
+            {"tool": "apply_surge_preset",
+             "args": {"track_index": 7, "fx_index": 0, "preset_path": "Plucks/Metallic.fxp"}},
+            {"tool": "create_midi_item", "args": {"track_index": 7, "position": 0, "length": 16}},
+            {"tool": "add_midi_notes_batch", "args": {"track_index": 7, "item_index": 0, "notes": [
+                {"pitch": 60, "velocity": 100, "start_beat": 0, "length_beats": 8}]}},
+        ]
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            result = pipeline.run_leaf_cycle(
+                node, client, executor, library={},
+                initial_ops=initial_ops, human_feedback="ignored on attempt 1",
+            )
+        self.assertFalse(result.escalated)
+        self.assertEqual(len(client.messages.calls), 0)
 
 
 class TestRunCompositionFixCycle(unittest.TestCase):
