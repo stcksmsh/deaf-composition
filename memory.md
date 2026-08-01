@@ -1,5 +1,78 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-08-01, fourth session, end of session)
+
+**Built the persistent instrument roster** (plan:
+`/home/stcksmsh/.claude/plans/can-you-check-the-pure-kahn.md`), the fix for
+real per-leaf track sprawl (17+ tracks/song, one per event, nothing
+recognizable persisting) that also closes the §2 cage-table regression
+(human-set "~5 tracks" budget). Real user framing this landed on: force a
+few baseline roles per-song (human-set, varies per song, not hardcoded),
+AI decides how many more, and reusing a sound MUST go through the existing
+track, not a new one.
+
+- `src/planner/arc.py`: `plan_arc()`/`plan_arc_skeleton()` gain
+  `forced_roster_roles`; `ARC_TOOL` gains a `roster` field
+  (`{role_id, description}`); `_validate_roster()` hard-fails (retries with
+  feedback) if a human-forced role_id goes missing.
+- `src/planner/decompose.py`: every leaf-sized child now requires
+  `roster_role_id` (reuse an existing one verbatim, or invent a new
+  slug); `roster_context` threads the roster-so-far into the prompt, same
+  slot as `recurring_context`/`sibling_context`. `force_leaf`-converted
+  children that never got a role get a synthetic `oneoff_<slug>` rather
+  than crashing the section build.
+- `src/planner/scheduler.py`: `build_tree()` threads a `roster_registry`
+  dict through the whole recursion exactly like `track_counter` already
+  does -- reusing a role looks up its existing `track_index` and skips
+  `track_counter.take()` entirely; a new/not-yet-realized role mints one.
+  New `_augment_spec_for_roster_role()` (a DIFFERENT axis from
+  `_augment_spec_for_element` -- that one lets a motif migrate
+  instruments, this one guarantees the same track/identity every reuse).
+- `scripts/song_plan.py`: seeds `roster_registry` from `arc.json`'s
+  roster, threads the SAME object across every section in the per-section
+  loop (this is what makes reuse cross-section, not just within one), and
+  persists it into `song_plan.json`.
+- `scripts/execute_section_direct.py`: **real correctness bug found and
+  fixed during planning, before it could bite live** -- each section runs
+  as its own fresh process, so a role's track created in an earlier
+  section looked "not yet built" to a later section's fresh
+  `SectionExecutor`. Fixed by `mark_track_built()`-ing every earlier
+  section's leaves at the top of `main()`. Also: a freshly-created track
+  now gets named by its `roster_role_id` ("kick") instead of whichever
+  leaf's `node_id` happened to create it first.
+- `src/planner/pipeline.py`: `Executor.execute_leaf` gained an optional
+  `roster_role_id` param; `run_leaf_cycle` reads it off
+  `node.body.implementation` (a plan-time fact, doesn't change across
+  retries) and forwards it.
+- **Not touched, deliberately**: `node.py` (no schema change needed --
+  `Leaf.implementation` is already an opaque round-tripping dict, same
+  trick `track_index` already used), `recurring_elements`/sibling-context
+  (orthogonal axes of coherence, kept exactly as-is and composable on one
+  leaf's spec alongside the new roster augmentation).
+
+**Verified cost-consciously, per this session's explicit directive**: all
+new logic covered by fake-client unit tests first (zero API cost) --
+`tests/test_arc.py` (forced-role enforcement/uniqueness),
+`tests/test_decompose.py` (`roster_role_id` required-iff-leaf + synthetic
+one-off fallback), `tests/test_scheduler.py`
+(`TestRosterRegistryThreading` -- two sequential `build_tree()` calls
+sharing one registry, asserts identical `track_index` for a reused role
+and that `track_counter` only advances once, not twice), `tests/
+test_pipeline.py` (`execute_leaf`'s new param forwarded correctly). Full
+suite: 13 files, all green. Then exactly ONE minimal live proof
+(`scripts/roster_reuse_proof.py`, new, kept permanently as a real proof
+script matching this project's convention) -- two tiny hand-built
+sections, `max_depth=1` to minimize calls: **confirmed live against the
+real API** that a `kick` role reused the identical track (0) and even the
+identical preset across both sections, with `track_counter` advancing
+only twice total for two real leaves.
+
+**Real next step**: the actual next full song build (arc -> per-section
+build -> execute -> gain-stage -> master), now with both this session's
+fixes live from section 0 -- the human-signoff gate (previous session) and
+the instrument roster (this session). This is what both were built to
+unblock; no further architecture work is queued ahead of it.
+
 ## Session checkpoint (2026-08-01, third session, end of session)
 
 **Context**: user asked to step back and re-rank the project's own goals

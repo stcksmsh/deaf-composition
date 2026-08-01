@@ -91,11 +91,13 @@ class FakeExecutor:
         self.remeasure_states = dict(remeasure_states or {})
         self.applied_fixes = []
         self.gains_set = []
+        self.execute_leaf_calls = []  # (node_id, ops, roster_role_id) per call
 
     def test_attack(self, track_index, fx_index, preset_path):
         return self.attack_measurements.pop(0)
 
-    def execute_leaf(self, node_id, ops):
+    def execute_leaf(self, node_id, ops, roster_role_id=None):
+        self.execute_leaf_calls.append((node_id, ops, roster_role_id))
         return self.leaf_states.pop(0)
 
     def apply_fix(self, fix):
@@ -174,6 +176,36 @@ class TestRunLeafCycle(unittest.TestCase):
         self.assertEqual(result.attempts, 2)
         self.assertTrue(result.escalated)
         self.assertIsNotNone(result.escalation_payload)
+
+    def test_roster_role_id_is_forwarded_to_execute_leaf(self):
+        """2026-08-01: scheduler.py's build_tree() stamps roster_role_id
+        onto a leaf's implementation at plan time -- run_leaf_cycle must
+        read it back off the node and pass it through to execute_leaf so
+        SectionExecutor can name a fresh track by role instead of node_id."""
+        node, _ = make_node()
+        node.body.implementation["roster_role_id"] = "kick"
+        client = _FakeClient([_emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            pipeline.run_leaf_cycle(node, client, executor, library={})
+        self.assertEqual(len(executor.execute_leaf_calls), 1)
+        _, _, roster_role_id = executor.execute_leaf_calls[0]
+        self.assertEqual(roster_role_id, "kick")
+
+    def test_no_roster_role_id_forwards_none(self):
+        node, _ = make_node()
+        client = _FakeClient([_emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            pipeline.run_leaf_cycle(node, client, executor, library={})
+        _, _, roster_role_id = executor.execute_leaf_calls[0]
+        self.assertIsNone(roster_role_id)
 
     def test_human_feedback_seeds_the_first_emission_prompt(self):
         """2026-08-01 escalation-gate fix: scripts/resolve_escalation.py's

@@ -221,8 +221,46 @@ ARC_TOOL = {
                     "required": ["element_id", "description", "section_indices"],
                 },
             },
+            "roster": {
+                "type": "array",
+                "description": (
+                    "The song's persistent instrument roster (2026-08-01): "
+                    "a small set of named identities, each realized as ONE "
+                    "REAPER track reused throughout the whole song, instead "
+                    "of every section inventing fresh instruments. This is "
+                    "a DIFFERENT concern from recurring_elements above -- "
+                    "recurring_elements is about the same MOTIF recurring, "
+                    "even on a different instrument; roster is about the "
+                    "same INSTRUMENT/TRACK persisting, even playing "
+                    "different notes each time. Any human-required roles "
+                    "given below MUST appear here verbatim; add as many "
+                    "more as this song's concept genuinely needs (typically "
+                    "a handful) -- no hard cap, but a roster bloated with "
+                    "roles that only ever appear once defeats the point."
+                ),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "role_id": {
+                            "type": "string",
+                            "description": "Short unique slug, e.g. 'kick', 'sub_bass', 'lead_arp'.",
+                        },
+                        "description": {
+                            "type": "string",
+                            "description": (
+                                "What this persistent identity IS, "
+                                "musically/timbrally -- specific enough "
+                                "that a later section-level decompose call, "
+                                "seeing only this text, can recognize when "
+                                "its own part should bind to this role."
+                            ),
+                        },
+                    },
+                    "required": ["role_id", "description"],
+                },
+            },
         },
-        "required": ["tempo_bpm", "sections", "recurring_elements"],
+        "required": ["tempo_bpm", "sections", "recurring_elements", "roster"],
     },
 }
 
@@ -342,7 +380,49 @@ def _validate_recurring(recurring_elements, num_sections: int) -> list[dict]:
     return recurring_elements
 
 
-def plan_arc_skeleton(brief: str, client, *, retries: int = 2) -> dict:
+def _validate_roster(roster, forced_roster_roles: tuple[str, ...]) -> list[dict]:
+    """Same double-JSON-encoding/parameter-tag-leak recovery as _validate/
+    _validate_recurring. The one check unique to this field: every
+    human-forced role_id must actually appear, verbatim -- a silently
+    dropped forced role is a real failure (the human set this boundary
+    deliberately), not something to soft-default around like a missing
+    prominence value."""
+    if isinstance(roster, str):
+        candidate = roster
+        if candidate.lstrip().startswith("<parameter"):
+            bracket = candidate.find("[")
+            if bracket != -1:
+                candidate = candidate[bracket:]
+        try:
+            parsed = json.loads(candidate)
+            roster = parsed.get("roster", parsed) if isinstance(parsed, dict) else parsed
+        except json.JSONDecodeError:
+            pass
+    if not isinstance(roster, list):
+        raise TypeError(f"'roster' was {type(roster).__name__}, not a list")
+    seen_ids = set()
+    for r in roster:
+        if not isinstance(r, dict):
+            raise TypeError(f"malformed roster entry: {r!r}")
+        for key in ("role_id", "description"):
+            if key not in r:
+                raise TypeError(f"roster entry missing {key!r}: {r!r}")
+        if not str(r["role_id"]).strip():
+            raise ValueError(f"roster entry has empty role_id: {r!r}")
+        if r["role_id"] in seen_ids:
+            raise ValueError(f"duplicate roster role_id {r['role_id']!r}")
+        seen_ids.add(r["role_id"])
+    missing = [rid for rid in forced_roster_roles if rid not in seen_ids]
+    if missing:
+        raise ValueError(
+            f"forced_roster_roles {missing} were required but missing from "
+            f"the returned roster (got role_ids: {sorted(seen_ids)})"
+        )
+    return roster
+
+
+def plan_arc_skeleton(brief: str, client, *, retries: int = 2,
+                       forced_roster_roles: tuple[str, ...] = ()) -> dict:
     """Fable-tier (prototyping on Opus, see MODEL). Pass 1 of 3 (see module
     docstring): the ONE whole-arc decision that genuinely needs one mind
     seeing the whole song at once -- how many sections, order, type,
@@ -353,7 +433,23 @@ def plan_arc_skeleton(brief: str, client, *, retries: int = 2) -> dict:
     being invented simultaneously in this one call.
 
     Returns {"tempo_bpm": float, "sections": [...without spec...],
-    "recurring_elements": [...]}."""
+    "recurring_elements": [...], "roster": [...]}.
+
+    forced_roster_roles (2026-08-01, real user directive: "force a few to
+    be here... but this depends on song"): a per-song human-set list of
+    role_ids (e.g. ("kick", "percussion")) that MUST appear in the returned
+    roster verbatim -- the human-set cage boundary from plan §2's "Curated
+    instrument palette" row, now applied to persistent track identity
+    specifically. Empty by default; genuinely varies per song, so this is a
+    caller-supplied input, not a hardcoded constant."""
+    forced_block = (
+        f"\n\nThe human running this build REQUIRES these roster roles to "
+        f"exist, verbatim: {list(forced_roster_roles)}. You decide how many "
+        f"MORE roles this song needs beyond them."
+        if forced_roster_roles else
+        "\n\nNo roster roles are human-required this time -- decide the "
+        "whole roster yourself."
+    )
     prompt = f"""You are planning the SKELETON of one song's arc -- the \
 one and only place the whole-song structural decision gets made (plan §6: \
 "only the top thinking node has the whole-album view"). Every section's \
@@ -426,7 +522,20 @@ what makes it recurring, not incidental) spread across sections that \
 aren't all adjacent -- a callback lands better with distance since the \
 last occurrence. Empty is a legitimate answer if the composition genuinely \
 doesn't call for it, but for most songs in this idiom, 2-3 real recurring \
-elements make it feel like one piece instead of several."""
+elements make it feel like one piece instead of several.
+
+roster -- a DIFFERENT, separate concern from recurring_elements: a small \
+set of named persistent INSTRUMENT identities (e.g. "kick", "sub_bass", \
+"lead_arp"), each realized as ONE real track reused throughout the whole \
+song wherever a section's music calls for that instrument, instead of \
+every section inventing a fresh one-off sound. A recurring_element can \
+legitimately migrate to a different instrument on each occurrence; a \
+roster role is the opposite guarantee -- the SAME track, the same \
+instrument identity, every time it's used, even though what it plays \
+changes section to section. Real productions build this way: the kick is \
+basically the same track the whole record. Decide how many roles this \
+song needs and what they are -- typically a handful, no hard cap, but \
+don't invent more than the song will actually reuse.{forced_block}"""
 
     last_error: Exception | None = None
     for attempt in range(retries + 1):
@@ -444,10 +553,14 @@ elements make it feel like one piece instead of several."""
             recurring = _validate_recurring(
                 block.input.get("recurring_elements", []), len(sections)
             )
+            roster = _validate_roster(
+                block.input.get("roster", []), forced_roster_roles
+            )
             return {
                 "tempo_bpm": tempo_bpm,
                 "sections": sections,
                 "recurring_elements": recurring,
+                "roster": roster,
             }
         except (TypeError, ValueError) as e:
             last_error = e
@@ -674,19 +787,24 @@ that's a separate later step."""
     return specs
 
 
-def plan_arc(brief: str, client, *, retries: int = 2) -> dict:
+def plan_arc(brief: str, client, *, retries: int = 2,
+             forced_roster_roles: tuple[str, ...] = ()) -> dict:
     """Full 3-pass arc plan (see module docstring for why 3 passes replaced
-    the original single call). External contract UNCHANGED from before this
-    rewrite: returns {"tempo_bpm": float, "time_signature_numerator": int
-    (always 4 now), "sections": [...with spec...], "recurring_elements":
-    [...]}, so callers (song_plan.py, arc_proof.py) don't need to change.
+    the original single call). External contract from before this rewrite
+    is otherwise UNCHANGED: returns {"tempo_bpm": float,
+    "time_signature_numerator": int (always 4 now), "sections": [...with
+    spec...], "recurring_elements": [...], "roster": [...]} (2026-08-01:
+    "roster" is new -- see plan_arc_skeleton's docstring), so callers
+    (song_plan.py, arc_proof.py) reading the pre-existing keys don't need
+    to change.
 
     The caller is responsible for turning each section into a real Node
     (node_id, track allocation, scope_chain -- structural/plumbing
     decisions, same division of labor as decompose()) and for threading
-    recurring_elements into each section's decompose() call
+    recurring_elements AND roster into each section's decompose() call
     (scripts/song_plan.py does this)."""
-    skeleton = plan_arc_skeleton(brief, client, retries=retries)
+    skeleton = plan_arc_skeleton(brief, client, retries=retries,
+                                  forced_roster_roles=forced_roster_roles)
     abstracts = _plan_section_abstracts(
         brief, skeleton["tempo_bpm"], skeleton["sections"],
         skeleton["recurring_elements"], client, retries=retries,
@@ -701,4 +819,5 @@ def plan_arc(brief: str, client, *, retries: int = 2) -> dict:
         "time_signature_numerator": TIME_SIGNATURE_NUMERATOR,
         "sections": sections,
         "recurring_elements": skeleton["recurring_elements"],
+        "roster": skeleton["roster"],
     }

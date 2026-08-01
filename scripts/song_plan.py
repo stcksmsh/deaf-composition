@@ -52,6 +52,7 @@ def _set_timeline_start(node: Node, start_s: float, by_id: dict[str, Node]) -> N
 
 def _write(out_path: Path, brief: str, total_s: float, section_roots: list[Node],
            all_nodes: list[Node], registry: dict, complete: bool,
+           roster_registry: dict | None = None,
            tempo_bpm: float = 120.0, time_signature_numerator: int = 4) -> None:
     """Writes progress incrementally, after every section -- not just once
     at the end. A leaf-emission failure (e.g. a real, if rare, empty-notes
@@ -68,6 +69,7 @@ def _write(out_path: Path, brief: str, total_s: float, section_roots: list[Node]
         "section_root_ids": [r.node_id for r in section_roots],
         "nodes": [n.to_dict() for n in all_nodes],
         "recurring_elements_registry": registry,
+        "roster_registry": roster_registry or {},
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n")
@@ -101,6 +103,20 @@ def main() -> int:
     registry: dict[str, dict] = {
         e["element_id"]: {"description": e["description"], "realization": None}
         for e in recurring_elements
+    }
+
+    # role_id -> {description, track_index, last_realization} -- the
+    # persistent instrument roster (2026-08-01), seeded from arc.json's
+    # roster (older arc.json files pre-date this key, same backward-compat
+    # default as recurring_elements/tempo_bpm above). Threaded as the SAME
+    # object into every section's build_tree() call so a role introduced
+    # in section 1 gets its real track REUSED in section 5, not
+    # reallocated -- this is what actually makes "the kick is one track
+    # all song" true, not just per-section.
+    roster_registry: dict[str, dict] = {
+        r["role_id"]: {"description": r["description"], "track_index": None,
+                        "last_realization": None}
+        for r in arc.get("roster", [])
     }
 
     all_nodes: list[Node] = []
@@ -149,6 +165,7 @@ def main() -> int:
                 track_counter=track_counter,
                 max_depth=4,
                 recurring_context=section_context or None,
+                roster_registry=roster_registry,
                 tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
             )
         except Exception:
@@ -156,7 +173,7 @@ def main() -> int:
                   f"build -- writing the {len(section_roots)} section(s) already "
                   f"completed before re-raising, so that work isn't lost.")
             _write(OUT_PATH, brief, timeline_start_s, section_roots, all_nodes,
-                   registry, complete=False,
+                   registry, complete=False, roster_registry=roster_registry,
                    tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator)
             raise
         by_id = {n.node_id: n for n in [root] + section_nodes}
@@ -177,7 +194,7 @@ def main() -> int:
         timeline_start_s += sec["duration_s"]
 
         _write(OUT_PATH, brief, timeline_start_s, section_roots, all_nodes,
-               registry, complete=(i == len(sections) - 1),
+               registry, complete=(i == len(sections) - 1), roster_registry=roster_registry,
                tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator)
 
     total_s = timeline_start_s

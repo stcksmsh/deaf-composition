@@ -39,10 +39,19 @@ class Executor(Protocol):
         for the exact live steps)."""
         ...
 
-    def execute_leaf(self, node_id: str, ops: list[dict]) -> dict:
+    def execute_leaf(self, node_id: str, ops: list[dict],
+                      roster_role_id: str | None = None) -> dict:
         """Run ops (apply_surge_preset/create_midi_item/add_midi_notes_batch
         + render) against the real project, return the built `state` dict
-        (measured + embedding) for the resulting render."""
+        (measured + embedding) for the resulting render.
+
+        roster_role_id (2026-08-01): the leaf's persistent instrument-roster
+        binding (scheduler.py's build_tree() stamps this onto every leaf's
+        implementation), passed through so a fresh track can be NAMED by
+        its role ("kick", "lead_arp") instead of the deepest leaf's node_id
+        -- clearer once a track is reused across several sections' worth of
+        leaves. Optional/backward-compatible: None for any caller not using
+        the roster feature (falls back to node_id-based naming)."""
         ...
 
     def apply_fix(self, fix: dict) -> None:
@@ -144,7 +153,8 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
                     continue
 
         node.body.implementation.update(impl)
-        state = executor.execute_leaf(node.node_id, ops)
+        roster_role_id = node.body.implementation.get("roster_role_id")
+        state = executor.execute_leaf(node.node_id, ops, roster_role_id=roster_role_id)
         review, score = review_leaf(node, state, library)
         decision = escalation.decide(node, review, attempt=attempt, score=score,
                                       max_attempts=max_attempts)

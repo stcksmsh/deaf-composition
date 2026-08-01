@@ -205,12 +205,42 @@ def _augment_spec_with_sibling_context(spec_text: str, own_abstract: str | None,
     return " ".join(parts)
 
 
+def _augment_spec_for_roster_role(spec_text: str, role_id: str, is_new: bool,
+                                   prior_realization: dict | None) -> str:
+    """2026-08-01: the instrument-roster fix (real user finding: every leaf
+    got a brand-new track, so nothing recognizable persisted across a song
+    the way a real record's kick is basically the same track throughout).
+    A DIFFERENT axis from _augment_spec_for_element above -- that one
+    explicitly allows a motif to migrate to a different instrument; this
+    one guarantees the opposite: same track, same instrument identity,
+    every time role_id is reused, even though what it plays changes."""
+    if is_new or not prior_realization:
+        return (
+            f"{spec_text} This leaf IS the song's persistent {role_id!r} "
+            f"instrument -- its FIRST appearance. This exact track/preset "
+            f"identity will be reused by later sections whenever they need "
+            f"this same instrument, so make its identity clear and "
+            f"consistent, not a one-off choice."
+        )
+    return (
+        f"{spec_text} This leaf REUSES the song's persistent {role_id!r} "
+        f"instrument -- the SAME track, same instrument identity as "
+        f"before (previously played preset "
+        f"'{prior_realization.get('preset_path')}' with note pattern "
+        f"{prior_realization.get('note_summary')}). Keep that same core "
+        f"identity/preset; only change what it plays here (notes/rhythm) "
+        f"to fit this section, unless the spec above explicitly calls for "
+        f"the instrument itself to evolve."
+    )
+
+
 def build_tree(node: Node, decompose_client, emit_client, *,
                 target_section_type: str, duration_s: float,
                 track_counter: _Counter | int, max_depth: int = DEFAULT_MAX_DEPTH,
                 depth: int = 0,
                 recurring_context: list[dict] | None = None,
                 sibling_context: dict | None = None,
+                roster_registry: dict[str, dict] | None = None,
                 tempo_bpm: float = 120.0, time_signature_numerator: int = 4,
                 ) -> tuple[list[Node], list[Node], dict, dict | None]:
     """Recursively decomposes `node` for real, emitting a real
@@ -257,9 +287,23 @@ def build_tree(node: Node, decompose_client, emit_client, *,
     would add real complexity for a case that hasn't come up -- flagged
     here rather than silently building it out further than it's been
     needed.
+
+    roster_registry (new 2026-08-01): {role_id: {description, track_index,
+    last_realization}}, threaded through the recursion EXACTLY like
+    track_counter -- one shared mutable dict across the whole song (the
+    caller, scripts/song_plan.py, passes the same object into every
+    section's build_tree() call), not per-call state. Unlike
+    recurring_context, this is never "consumed" or scoped down -- every
+    leaf at any depth sees and can add to the same registry, since a
+    persistent instrument can legitimately be introduced or reused at any
+    point in the tree. Defaults to a fresh empty dict when not given, so
+    existing callers (build_section(), any proof script not using the
+    roster feature) are unaffected -- they simply get no cross-call reuse.
     """
     if isinstance(track_counter, int):
         track_counter = _Counter(track_counter)
+    if roster_registry is None:
+        roster_registry = {}
     if depth >= max_depth:
         raise MaxDepthExceeded(
             f"{node.node_id} needs to split at depth {depth}, but max_depth="
@@ -267,9 +311,13 @@ def build_tree(node: Node, decompose_client, emit_client, *,
             f"run's budget (plan §6), or decompose is over-splitting"
         )
 
+    roster_context = [
+        {"role_id": rid, "description": r["description"]}
+        for rid, r in roster_registry.items()
+    ]
     raw_children = decompose_mod.decompose(
         node, decompose_client, duration_s=duration_s, recurring_context=recurring_context,
-        sibling_context=sibling_context,
+        sibling_context=sibling_context, roster_context=roster_context,
         tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
         force_leaf=(depth == max_depth - 1),
     )
@@ -297,13 +345,27 @@ def build_tree(node: Node, decompose_client, emit_client, *,
         next_abstract = abstracts[i + 1] if i + 1 < len(abstracts) else None
 
         if spec["is_leaf"]:
-            track_index = track_counter.take()
+            role_id = spec["roster_role_id"]
+            role_entry = roster_registry.setdefault(
+                role_id, {"description": spec["own_purpose"], "track_index": None,
+                          "last_realization": None},
+            )
+            is_new_role_realization = role_entry["track_index"] is None
+            if is_new_role_realization:
+                track_index = track_counter.take()
+                role_entry["track_index"] = track_index
+            else:
+                track_index = role_entry["track_index"]
+
             element_id = spec["realizes_element_id"] or None
             spec_text = spec["spec"]
             if element_id and element_id in context_by_id:
                 spec_text = _augment_spec_for_element(spec_text, context_by_id[element_id])
             spec_text = _augment_spec_with_sibling_context(
                 spec_text, own_abstract, next_abstract, prev_realization,
+            )
+            spec_text = _augment_spec_for_roster_role(
+                spec_text, role_id, is_new_role_realization, role_entry["last_realization"],
             )
             child = Node(
                 node_id=child_id,
@@ -334,10 +396,12 @@ def build_tree(node: Node, decompose_client, emit_client, *,
                 implementation = _fallback_implementation(track_index, duration_s, tempo_bpm, str(e))
             child.body.implementation.update(implementation)
             child.body.implementation["track_index"] = track_index
+            child.body.implementation["roster_role_id"] = role_id
 
             leaves.append(child)
             all_nodes.append(child)
             realization = _extract_realization(child)
+            role_entry["last_realization"] = realization
             prev_realization = realization
             if element_id and element_id in context_by_id:
                 element_realizations[element_id] = {"node_id": child.node_id, **realization}
@@ -381,6 +445,7 @@ def build_tree(node: Node, decompose_client, emit_client, *,
                 track_counter=track_counter, max_depth=max_depth, depth=depth + 1,
                 recurring_context=child_recurring,
                 sibling_context=child_sibling_context,
+                roster_registry=roster_registry,
                 tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
             )
             leaves += sub_leaves

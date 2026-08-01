@@ -62,13 +62,18 @@ def _element(element_id="lead_motif", description="a recurring lead line",
     }
 
 
-def _arc_response(sections, recurring_elements=(), tempo_bpm=120.0):
+def _role(role_id="kick", description="a persistent kick identity"):
+    return {"role_id": role_id, "description": description}
+
+
+def _arc_response(sections, recurring_elements=(), tempo_bpm=120.0, roster=()):
     return _FakeResponse([_FakeBlock(
         "tool_use", "plan_arc",
         {
             "sections": sections,
             "recurring_elements": list(recurring_elements),
             "tempo_bpm": tempo_bpm,
+            "roster": list(roster),
         },
     )])
 
@@ -184,6 +189,48 @@ class TestPlanArcSkeleton(unittest.TestCase):
         client = _FakeClient([bad])
         with self.assertRaises(RuntimeError):
             arc.plan_arc_skeleton("a test brief", client, retries=0)
+
+    def test_returns_validated_roster(self):
+        sections = [_section()]
+        roster = [_role("kick"), _role("lead_arp", "a persistent lead identity")]
+        client = _FakeClient([_arc_response(sections, roster=roster)])
+        result = arc.plan_arc_skeleton("a test brief", client)
+        self.assertEqual(result["roster"], roster)
+
+    def test_empty_roster_is_fine_with_no_forced_roles(self):
+        client = _FakeClient([_arc_response([_section()])])
+        result = arc.plan_arc_skeleton("a test brief", client)
+        self.assertEqual(result["roster"], [])
+
+    def test_rejects_duplicate_roster_role_id(self):
+        bad = _arc_response([_section()], roster=[_role("kick"), _role("kick")])
+        client = _FakeClient([bad])
+        with self.assertRaises(RuntimeError):
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
+
+    def test_rejects_empty_roster_role_id(self):
+        bad = _arc_response([_section()], roster=[_role("")])
+        client = _FakeClient([bad])
+        with self.assertRaises(RuntimeError):
+            arc.plan_arc_skeleton("a test brief", client, retries=0)
+
+    def test_forced_roster_role_missing_is_rejected_then_retried(self):
+        bad = _arc_response([_section()], roster=[_role("bass")])  # no "kick"
+        good = _arc_response([_section()], roster=[_role("kick"), _role("bass")])
+        client = _FakeClient([bad, good])
+        result = arc.plan_arc_skeleton(
+            "a test brief", client, retries=1, forced_roster_roles=("kick",),
+        )
+        self.assertEqual({r["role_id"] for r in result["roster"]}, {"kick", "bass"})
+
+    def test_forced_roster_roles_present_passes_immediately(self):
+        client = _FakeClient([_arc_response(
+            [_section()], roster=[_role("kick"), _role("percussion", "perc identity")],
+        )])
+        result = arc.plan_arc_skeleton(
+            "a test brief", client, forced_roster_roles=("kick", "percussion"),
+        )
+        self.assertEqual({r["role_id"] for r in result["roster"]}, {"kick", "percussion"})
 
 
 class TestPlanArcSequentialPasses(unittest.TestCase):

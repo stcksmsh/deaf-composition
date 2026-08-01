@@ -250,6 +250,114 @@ class TestElementRealizationThreading(unittest.TestCase):
         self.assertIsNotNone(trailing)
 
 
+class TestRosterRegistryThreading(unittest.TestCase):
+    """2026-08-01: the actual point of the instrument-roster fix -- a role
+    reused across separate build_tree() calls (i.e. separate sections in
+    song_plan.py's real per-section loop) must land on the SAME track,
+    minted only once, not a fresh one every time."""
+
+    def test_reused_role_gets_same_track_across_two_build_tree_calls(self):
+        messages = _FakeMessages()
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "kick section 1", "spec": "x", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "kick"},
+            {"own_purpose": "hats section 1", "spec": "y", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "hats"},
+        ]))
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "kick section 2", "spec": "z", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "kick"},
+            {"own_purpose": "hats section 2", "spec": "w", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "hats"},
+        ]))
+        for _ in range(4):
+            messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Kick.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Hats.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Kick.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Hats.fxp"))
+        client = _FakeClient(messages)
+
+        roster_registry = {
+            "kick": {"description": "the kick", "track_index": None, "last_realization": None},
+            "hats": {"description": "the hats", "track_index": None, "last_realization": None},
+        }
+        track_counter = scheduler._Counter(0)
+
+        leaves1, _, _, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="intro", duration_s=32.0,
+            track_counter=track_counter, max_depth=1,
+            roster_registry=roster_registry,
+        )
+        root2 = Node(
+            node_id="song/section_1", own_purpose="a second section", spec="x",
+            acceptance_criteria=AcceptanceCriteria(structural_facts={}),
+            scope_chain=(ScopeLink(level="album", summary="x"),), body=Split(children=()),
+        )
+        leaves2, _, _, _ = scheduler.build_tree(
+            root2, client, client,
+            target_section_type="build", duration_s=32.0,
+            track_counter=track_counter, max_depth=1,
+            roster_registry=roster_registry,
+        )
+
+        kick1 = next(l for l in leaves1 if l.body.implementation["roster_role_id"] == "kick")
+        kick2 = next(l for l in leaves2 if l.body.implementation["roster_role_id"] == "kick")
+        hats1 = next(l for l in leaves1 if l.body.implementation["roster_role_id"] == "hats")
+        hats2 = next(l for l in leaves2 if l.body.implementation["roster_role_id"] == "hats")
+
+        self.assertEqual(kick1.body.implementation["track_index"],
+                          kick2.body.implementation["track_index"])
+        self.assertEqual(hats1.body.implementation["track_index"],
+                          hats2.body.implementation["track_index"])
+        self.assertNotEqual(kick1.body.implementation["track_index"],
+                             hats1.body.implementation["track_index"])
+        # only 2 real tracks ever minted (kick, hats), not 4 -- track_counter
+        # started at 0, so its next value proves it only advanced twice.
+        self.assertEqual(track_counter.next_index, 2)
+
+        # The reusing leaf's spec must say it's a continuation, not a fresh
+        # introduction -- reusing the SAME instrument identity, not just a
+        # recognizably-similar one.
+        self.assertIn("REUSES", kick2.spec)
+        self.assertIn("Percussion/Kick.fxp", kick2.spec)
+        self.assertIn("IS the song's persistent", kick1.spec)
+
+    def test_new_role_mid_song_gets_a_fresh_track(self):
+        messages = _FakeMessages()
+        messages.add("decompose", _decompose_response([
+            {"own_purpose": "kick", "spec": "x", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "kick"},
+            {"own_purpose": "a one-time riser", "spec": "y", "is_leaf": True,
+             "realizes_element_id": "", "roster_role_id": "riser_fx"},
+        ]))
+        for _ in range(2):
+            messages.add("sibling_abstract", _sibling_abstract_response())
+        messages.add("leaf_emit", _emit_response(preset_path="Percussion/Kick.fxp"))
+        messages.add("leaf_emit", _emit_response(preset_path="FX/Riser.fxp"))
+        client = _FakeClient(messages)
+
+        roster_registry = {"kick": {"description": "the kick", "track_index": 5,
+                                     "last_realization": {"preset_path": "Percussion/Kick.fxp",
+                                                           "note_summary": "1 notes, pitch-intervals-from-first [0]"}}}
+        track_counter = scheduler._Counter(10)
+
+        leaves, _, _, _ = scheduler.build_tree(
+            make_root(), client, client,
+            target_section_type="intro", duration_s=32.0,
+            track_counter=track_counter, max_depth=1,
+            roster_registry=roster_registry,
+        )
+        kick_leaf = next(l for l in leaves if l.body.implementation["roster_role_id"] == "kick")
+        riser_leaf = next(l for l in leaves if l.body.implementation["roster_role_id"] == "riser_fx")
+        # kick already had track 5 -- reused, track_counter never touched for it.
+        self.assertEqual(kick_leaf.body.implementation["track_index"], 5)
+        # riser_fx is brand new -- gets the counter's next value.
+        self.assertEqual(riser_leaf.body.implementation["track_index"], 10)
+        self.assertEqual(track_counter.next_index, 11)
+
+
 class TestSiblingContextThreading(unittest.TestCase):
     """2026-07-31: the actual fix this rewrite exists for -- a sibling's
     spec must carry the PREVIOUS sibling's real realized preset/notes and

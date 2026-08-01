@@ -21,6 +21,7 @@ of this prompt did exactly that, which is why nothing ever recursed).
 from __future__ import annotations
 
 import json
+import re
 
 from planner.node import Node, PROMINENCE_LEVELS
 
@@ -82,6 +83,26 @@ DECOMPOSE_TOOL = {
                                 "element_id here verbatim. Empty string "
                                 "otherwise (most children won't realize a "
                                 "recurring element -- that's normal)."
+                            ),
+                        },
+                        "roster_role_id": {
+                            "type": "string",
+                            "description": (
+                                "REQUIRED when is_leaf is true (every leaf "
+                                "needs a persistent track binding); leave "
+                                "empty when is_leaf is false (this child's "
+                                "own eventual leaf descendants will each "
+                                "declare their own). If a roster_context "
+                                "list was given below and this child IS the "
+                                "same instrument/sound as one of those "
+                                "existing roles, copy that role's role_id "
+                                "here VERBATIM to reuse its track -- do not "
+                                "invent a new track for something that's "
+                                "already the same sound. Only invent a NEW "
+                                "role_id (short slug, e.g. 'hi_hats') for a "
+                                "genuinely new persistent identity, or a "
+                                "rare one-off texture that has no business "
+                                "recurring."
                             ),
                         },
                         "prominence": {
@@ -161,19 +182,53 @@ def _validate(children, force_leaf: bool = False) -> list[dict]:
             c["prominence"] = "midground"
         if force_leaf:
             c["is_leaf"] = True
+        # roster_role_id (2026-08-01): required iff is_leaf, checked AFTER
+        # any force_leaf override above so a child hard-converted to a leaf
+        # (recursion budget exhausted) is judged by its FINAL is_leaf value,
+        # not what the model original guessed.
+        c["roster_role_id"] = str(c.get("roster_role_id") or "").strip()
+        if c["is_leaf"] and not c["roster_role_id"]:
+            # Edge case from planning, not a hypothetical: force_leaf can
+            # convert a child the model expected to stay composite (and so
+            # never bothered giving a roster_role_id) into a leaf. A hard
+            # failure here would kill the whole section build over one
+            # missing slug -- generate a synthetic one-off role instead,
+            # same philosophy as scheduler.py's FALLBACK_PRESET path
+            # (surface a real gap without blocking everything else).
+            c["roster_role_id"] = _slugify_one_off(c["own_purpose"])
     return children
+
+
+def _slugify_one_off(own_purpose: str) -> str:
+    """Synthetic role_id for a leaf that needed one but never got one from
+    the model (see force_leaf handling above) -- deliberately namespaced
+    ('oneoff_') so it can never collide with a real model-chosen or
+    human-forced role_id, and short enough to stay readable as a track
+    name."""
+    slug = re.sub(r"[^a-z0-9]+", "_", own_purpose.lower()).strip("_")[:40] or "leaf"
+    return f"oneoff_{slug}"
 
 
 def decompose(node: Node, client, *, duration_s: float, tempo_bpm: float = 120.0,
               time_signature_numerator: int = 4, retries: int = 2,
               recurring_context: list[dict] | None = None,
               sibling_context: dict | None = None,
+              roster_context: list[dict] | None = None,
               force_leaf: bool = False) -> list[dict]:
     """Real Sonnet call. Returns a list of {own_purpose, spec, is_leaf,
-    realizes_element_id} dicts -- the caller is responsible for turning each
-    into a real Node (assigning node_id, acceptance_criteria, scope_chain, a
-    track) since those are structural/plumbing decisions, not part of what
-    the model is deciding.
+    realizes_element_id, roster_role_id} dicts -- the caller is responsible
+    for turning each into a real Node (assigning node_id, acceptance_criteria,
+    scope_chain, a track) since those are structural/plumbing decisions, not
+    part of what the model is deciding.
+
+    roster_context (new 2026-08-01, a DIFFERENT concern from
+    recurring_context -- see ARC_TOOL's own roster field docstring in
+    arc.py for the distinction): the song's persistent instrument roster
+    so far, each dict shaped {role_id, description}. Every leaf child MUST
+    set roster_role_id to one of these (to reuse that track) or a new slug
+    (to introduce one) -- scheduler.py's build_tree() is what actually
+    resolves that into a real track_index, reusing an existing one or
+    minting a fresh one.
 
     recurring_context (new 2026-07-27, following real user feedback that a
     song built section-by-section with zero cross-section memory reads as
@@ -247,6 +302,30 @@ passing). This is strongly encouraged, not mandatory: skip an element only \
 if nothing in this section could carry it without feeling forced.
 {chr(10).join(lines)}"""
 
+    roster_block = ""
+    if roster_context:
+        role_lines = "\n".join(
+            f"  - [{r['role_id']}] {r['description']}" for r in roster_context
+        )
+        roster_block = f"""
+
+This song's persistent instrument roster so far (each one is ONE real \
+track reused across the whole song, not just this section):
+{role_lines}
+For every child you mark is_leaf=true, set roster_role_id: if this leaf IS \
+one of the instruments above, copy its role_id VERBATIM to reuse that same \
+track -- do not invent a new one for the same sound. Only invent a new \
+role_id (short slug) if this is genuinely a new persistent identity, or a \
+rare one-off that has no business recurring."""
+    else:
+        roster_block = """
+
+No roster exists yet -- if any child you create is meant to be a real, \
+reusable instrument identity (most leaves should be, in a song built this \
+way), give it a short new role_id; later sections will be told about it \
+and can reuse it. For every child you mark is_leaf=true, roster_role_id is \
+required."""
+
     prompt = f"""You are decomposing one node in a recursive music-\
 composition tree (plan §3: recursive descent on the way down, a fold on \
 the way up). A node either splits into child problems or is a leaf that \
@@ -260,6 +339,7 @@ ancestor context (coarsest to finest): {scope_summary}
 duration: {duration_s} seconds, {tempo_bpm:.0f}bpm, {time_signature_numerator}/4
 {sibling_block}
 {recurring_block}
+{roster_block}
 
 You are deciding how many independent parts this section needs and what \
 each one's job is -- not the notes or preset for any of them (that's a \

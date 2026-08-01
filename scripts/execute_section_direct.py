@@ -297,11 +297,19 @@ class SectionExecutor:
         return measure_attack_time(wav, note_start_s=self.timeline_start_s,
                                     note_dur_s=beats_to_seconds(TEST_NOTE_BEATS))
 
-    def execute_leaf(self, node_id: str, ops: list[dict]) -> dict:
+    def execute_leaf(self, node_id: str, ops: list[dict],
+                      roster_role_id: str | None = None) -> dict:
         track_index = ops[0]["args"]["track_index"]
         fresh = track_index not in self._track_built
+        # 2026-08-01: name a freshly-created track by its persistent roster
+        # role ("kick", "lead_arp") when it has one -- a track that gets
+        # reused across several later sections' worth of leaves is
+        # confusing if it's stuck with whichever leaf's node_id happened to
+        # create it first. Falls back to node_id for any leaf with no
+        # roster binding (shouldn't happen post-roster, but stay
+        # backward-compatible with older plans).
         _apply_ops(ops, track_index, self.timeline_start_s, fresh_track=fresh,
-                   track_name=node_id)
+                   track_name=roster_role_id or node_id)
         self._track_built.add(track_index)
 
         call("Main_SaveProject", [0, False])
@@ -349,6 +357,18 @@ def main() -> int:
     library = reference.load_library(LIBRARY_PATH)
     client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
     executor = SectionExecutor(start_s, end_s, TEMPO)
+
+    # 2026-08-01 roster fix: each section runs as its OWN fresh process, so
+    # a fresh SectionExecutor's _track_built starts empty every time -- but
+    # the instrument roster means a track created in an EARLIER section can
+    # be REUSED here. Without this, a reused role's track looks "not yet
+    # built" to this process and gets wrongly InsertTrackAtIndex'd again.
+    # Sections are always executed in order, so every earlier section's
+    # leaves are guaranteed already-live.
+    for earlier_idx in range(section_idx):
+        _, earlier_leaves = leaves_for_section(plan, earlier_idx)
+        for leaf in earlier_leaves:
+            executor.mark_track_built(leaf["body"]["implementation"]["track_index"])
 
     resume_from = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     results = []
