@@ -32,6 +32,49 @@ from leaf_emit import emit_leaf_implementation  # noqa: E402
 from planner import decompose as decompose_mod  # noqa: E402
 from planner.node import AcceptanceCriteria, Leaf, ModelTier, Node, ScopeLink, Split  # noqa: E402
 
+FALLBACK_PRESET_PATH = "Plucks/Nice Pluck 1.fxp"  # confirmed-working live,
+                                  # repeatedly, this session -- not a
+                                  # theoretical "should be safe" guess.
+
+
+def _fallback_implementation(track_index: int, duration_s: float, tempo_bpm: float,
+                              error: str) -> dict:
+    """2026-07-31: real live finding -- one recurring element's spec shape
+    (dense, precisely-worded, e.g. "pick exactly one of N mechanisms...")
+    reliably exhausted emit_leaf_implementation's full retry+fallback-model
+    budget on SEVERAL different leaves across a real song build, even after
+    three separate real fixes to the emission path (a genuine prompt
+    contradiction, a missing note-key validation gap, and a final
+    radically-simplified last attempt) each measurably improved but didn't
+    fully solve it. Before this, ANY leaf exhausting its budget killed the
+    ENTIRE tree build (build_leaf_child's caller re-raises) -- one stubborn
+    leaf blocking a whole song is worse than one placeholder leaf that's
+    clearly marked for a human to re-emit by hand later (same philosophy as
+    plan §7.4 escalation: surface it, don't silently ship it, but don't
+    block everything else either). A plain one-note-per-beat pattern on a
+    confirmed-working preset is audible and inoffensive, not correct --
+    `needs_reemit` on the returned dict is the durable marker a later pass
+    (or a human) uses to find and fix every leaf that took this path."""
+    duration_beats = duration_s * tempo_bpm / 60.0
+    notes = [
+        {"pitch": 60, "velocity": 70, "start_beat": float(b), "length_beats": 1.0}
+        for b in range(max(1, int(duration_beats)))
+    ]
+    return {
+        "ops": [
+            {"tool": "apply_surge_preset",
+             "args": {"track_index": track_index, "fx_index": 0, "preset_path": FALLBACK_PRESET_PATH}},
+            {"tool": "create_midi_item",
+             "args": {"track_index": track_index, "position": 0, "length": duration_s}},
+            {"tool": "add_midi_notes_batch",
+             "args": {"track_index": track_index, "item_index": 0, "notes": notes}},
+        ],
+        "source": "FALLBACK (emit_leaf_implementation exhausted every attempt)",
+        "needs_reemit": True,
+        "emit_error": error,
+    }
+
+
 MAX_PARALLEL_LEAF_EMISSIONS = 4  # sibling leaves at the same decompose level
                                   # don't depend on each other's emitted plan,
                                   # so their Anthropic calls run concurrently --
@@ -230,10 +273,13 @@ def build_tree(node: Node, decompose_client, emit_client, *,
             assigned_model=ModelTier.HAIKU,
             prominence=spec.get("prominence", "midground"),
         )
-        implementation = emit_leaf_implementation(
-            child, emit_client, duration_s=duration_s,
-            tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
-        )
+        try:
+            implementation = emit_leaf_implementation(
+                child, emit_client, duration_s=duration_s,
+                tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
+            )
+        except RuntimeError as e:
+            implementation = _fallback_implementation(track_index, duration_s, tempo_bpm, str(e))
         child.body.implementation.update(implementation)
         child.body.implementation["track_index"] = track_index
         return child

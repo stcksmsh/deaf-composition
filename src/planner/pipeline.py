@@ -79,11 +79,19 @@ ATTACK_CHECK_MAX_RETRIES = 2
 
 
 def run_leaf_cycle(node: Node, client, executor: Executor, library,
-                    max_attempts: int = escalation.DEFAULT_MAX_ATTEMPTS) -> LeafCycleResult:
+                    max_attempts: int = escalation.DEFAULT_MAX_ATTEMPTS,
+                    initial_ops: list[dict] | None = None) -> LeafCycleResult:
     """One leaf's full lifecycle: emit -> (attack-check gate, if the pattern
     needs it) -> execute -> review -> escalation.decide() -> retry with
     feedback, or stop. Mirrors exactly the manual sequence run by hand for
-    the noise leaf and the percussion leaf this session, as reusable code."""
+    the noise leaf and the percussion leaf this session, as reusable code.
+
+    initial_ops: reuse an already-emitted first draft (e.g. scheduler.py's
+    plan-time emit_leaf_implementation call, already paid for) on attempt 1
+    instead of calling emit_leaf_implementation again -- avoids a redundant
+    model call for the common case where the first draft simply passes.
+    Only attempt 1 gets this treatment; every retry after a real FAIL always
+    re-emits with feedback, same as before."""
     from leaf_emit import (  # noqa: E402 -- see scripts/leaf_emit.py's own
         emit_leaf_implementation,   # docstring for why this lives in scripts/,
         feedback_for_attack_failure,  # not src/planner/: no standalone REAPER
@@ -98,8 +106,12 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
 
     while True:
         attempt += 1
-        impl = emit_leaf_implementation(node, client, feedback=feedback)
-        ops = impl["ops"]
+        if attempt == 1 and initial_ops is not None:
+            ops = initial_ops
+            impl = {"ops": ops, "source": "reused-plan-time-draft"}
+        else:
+            impl = emit_leaf_implementation(node, client, feedback=feedback)
+            ops = impl["ops"]
 
         if needs_attack_check(ops):
             preset_path = ops[0]["args"]["preset_path"]

@@ -4,7 +4,9 @@ optional trailing ops), which existing coverage never had a dedicated test
 module for (this project validated leaf_emit.py via live proof scripts
 until now; these are pure-function checks, no API key needed)."""
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -342,6 +344,16 @@ class TestBaseSequenceStillEnforced(unittest.TestCase):
         with self.assertRaises(ValueError):
             leaf_emit._validate_ops(_base_ops(notes=[]))
 
+    def test_note_missing_length_beats_rejected(self):
+        ops = _base_ops(notes=[{"pitch": 60, "velocity": 100, "start_beat": 0}])
+        with self.assertRaises(ValueError):
+            leaf_emit._validate_ops(ops)
+
+    def test_note_missing_pitch_rejected(self):
+        ops = _base_ops(notes=[{"velocity": 100, "start_beat": 0, "length_beats": 1}])
+        with self.assertRaises(ValueError):
+            leaf_emit._validate_ops(ops)
+
 
 class TestExcludedPresetRejected(unittest.TestCase):
     def test_excluded_preset_path_raises(self):
@@ -414,6 +426,52 @@ class TestAutomationOpsOptional(unittest.TestCase):
                        "points": [{"time": 0, "value": -60}, {"time": 8, "value": 70}]}},
         ]
         leaf_emit._validate_ops(ops, valid_overrides={"A Filter 1 Cutoff"})
+
+
+class TestPresetCatalogText(unittest.TestCase):
+    """2026-07-31: _preset_catalog_text() annotates each preset with its
+    real measured attack/brightness when scripts/build_preset_descriptors.py
+    has been run, and must degrade cleanly to bare names when it hasn't."""
+
+    def setUp(self):
+        self._orig_path = leaf_emit.PRESET_DESCRIPTORS_PATH
+        self._tmpdir = tempfile.TemporaryDirectory()
+        leaf_emit.PRESET_DESCRIPTORS_PATH = Path(self._tmpdir.name) / "descriptors.json"
+
+    def tearDown(self):
+        leaf_emit.PRESET_DESCRIPTORS_PATH = self._orig_path
+        self._tmpdir.cleanup()
+
+    def test_falls_back_to_bare_json_list_when_scan_never_run(self):
+        text = leaf_emit._preset_catalog_text(["Plucks/Metallic.fxp"])
+        self.assertEqual(text, json.dumps(["Plucks/Metallic.fxp"], indent=2))
+
+    def test_annotates_scanned_preset_with_measured_labels(self):
+        leaf_emit.PRESET_DESCRIPTORS_PATH.write_text(json.dumps({
+            "Plucks/Metallic.fxp": {"attack_label": "fast", "brightness_label": "bright"},
+        }))
+        text = leaf_emit._preset_catalog_text(["Plucks/Metallic.fxp"])
+        self.assertIn("fast attack", text)
+        self.assertIn("bright", text)
+
+    def test_marks_unscanned_preset_within_a_populated_cache(self):
+        leaf_emit.PRESET_DESCRIPTORS_PATH.write_text(json.dumps({
+            "Plucks/Metallic.fxp": {"attack_label": "fast", "brightness_label": "bright"},
+        }))
+        text = leaf_emit._preset_catalog_text(["Plucks/Metallic.fxp", "Pads/NewOne.fxp"])
+        self.assertIn("(unscanned)", text)
+
+    def test_scan_error_entry_treated_as_unscanned(self):
+        leaf_emit.PRESET_DESCRIPTORS_PATH.write_text(json.dumps({
+            "Percussion/Broken.fxp": {"preset_path": "Percussion/Broken.fxp", "error": "render failed"},
+        }))
+        text = leaf_emit._preset_catalog_text(["Percussion/Broken.fxp"])
+        self.assertIn("(unscanned)", text)
+
+    def test_corrupt_cache_file_falls_back_to_bare_names(self):
+        leaf_emit.PRESET_DESCRIPTORS_PATH.write_text("{not valid json")
+        text = leaf_emit._preset_catalog_text(["Plucks/Metallic.fxp"])
+        self.assertEqual(text, json.dumps(["Plucks/Metallic.fxp"], indent=2))
 
 
 if __name__ == "__main__":

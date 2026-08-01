@@ -643,6 +643,46 @@ local function SetTrackPan(track_index, pan)
     return {ok = true}
 end
 
+-- 2026-07-31: apply_surge_preset_live.py's apply_preset() sets ~500-700
+-- individual FX params one TrackFX_SetParam call at a time -- confirmed
+-- live (scripts/build_preset_descriptors.py) at ~3.5-4 minutes per preset,
+-- almost entirely file-round-trip latency, not REAPER work (measured CPU
+-- time was seconds, not minutes, across a 7-minute wall-clock stretch).
+-- This is one round-trip for however many (index, normalized_value) pairs
+-- the caller has, instead of one per param -- the actual fix, not a
+-- workaround, since REAPER doesn't need per-call latency between two
+-- SetParam calls on the same FX instance.
+local function TrackFX_SetParamsBatch(track_index, fx_index, param_pairs)
+    local track = reaper.GetTrack(0, track_index)
+    if not track then
+        return {ok = false, error = "Track not found"}
+    end
+    local n = 0
+    for _, pair in ipairs(param_pairs) do
+        reaper.TrackFX_SetParam(track, fx_index, pair[1], pair[2])
+        n = n + 1
+    end
+    return {ok = true, count = n}
+end
+
+-- Same fix applied to apply_surge_preset_live.py's probe_enum_size(), which
+-- calls TrackFX_FormatParamValueNormalized 61 times (one per scan point)
+-- PER state-dependent enum param, to work out how many distinct values it
+-- has -- that's 61 round-trips that can collapse into 1.
+local function TrackFX_FormatParamValuesBatch(track_index, fx_index, param_index, normalized_values)
+    local track = reaper.GetTrack(0, track_index)
+    if not track then
+        return {ok = false, error = "Track not found"}
+    end
+    local results = {}
+    for i, norm in ipairs(normalized_values) do
+        local retval, buf = reaper.TrackFX_FormatParamValueNormalized(
+            track, fx_index, param_index, norm, "")
+        results[i] = buf
+    end
+    return {ok = true, ret = results}
+end
+
 local function SetTrackMute(track_index, mute)
     local track = reaper.GetTrack(0, track_index)
     if not track then
@@ -1003,6 +1043,10 @@ DSL_FUNCTIONS = {
     SetTrackPan = SetTrackPan,
     SetTrackMute = SetTrackMute,
     SetTrackSolo = SetTrackSolo,
+
+    -- FX param batching (2026-07-31, see definitions above)
+    TrackFX_SetParamsBatch = TrackFX_SetParamsBatch,
+    TrackFX_FormatParamValuesBatch = TrackFX_FormatParamValuesBatch,
     
     -- Transport
     Play = Play,
