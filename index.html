@@ -3,15 +3,249 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>deaf-composition</title>
+    <title>Deaf Composition: an album by an AI that never hears it</title>
+    <meta name="description" content="An album directed by an AI with full creative authority and zero access to the audio it produces. It steers only by measurement." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <main>
-      <h1>deaf-composition</h1>
-      <p>This site is built and deployed from the <code>website</code> branch of its own repository.</p>
-      <p id="built"></p>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a class="home" href="https://kostavukicevic.com/">kostavukicevic.com</a>
+      <nav aria-label="Sections">
+        <a href="#blind">Try it</a>
+        <a href="#tree">Tree</a>
+        <a href="#arc">A song</a>
+        <a href="#heard">Failures</a>
+        <a href="#checks">Kill checks</a>
+        <a href="https://github.com/stcksmsh/deaf-composition">Source</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="title">
+        <canvas id="hero-canvas" aria-hidden="true"></canvas>
+        <div class="hero-text">
+          <p class="eyebrow"><span class="mute" aria-hidden="true"></span> audio output: none</p>
+          <h1 id="title">Deaf Composition</h1>
+          <p class="lede">
+            An album directed by an AI that has full creative authority (concept, structure, notes, sound design,
+            arrangement) but <strong>zero access to the audio it produces</strong>. It steers by measurement alone:
+            render, extract features and embeddings, compare against grounded reference targets, adjust.
+          </p>
+          <p class="lede small">
+            A human owns the system, sets a few hard outer constraints and acts as the final taste gate. The human
+            never composes.
+          </p>
+          <dl class="readout" id="hero-readout" aria-label="What the composer gets instead of sound">
+            <div><dt>integrated</dt><dd data-k="lufs">−16.8 LUFS</dd></div>
+            <div><dt>true peak</dt><dd data-k="peak">−1.2 dBTP</dd></div>
+            <div><dt>centroid</dt><dd data-k="cent">2.31 kHz</dd></div>
+            <div><dt>crest</dt><dd data-k="crest">11.4 dB</dd></div>
+            <div><dt>CLAP cos</dt><dd data-k="clap">0.83</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="quote" aria-label="Thesis">
+        <blockquote>
+          <p>The sensory constraint is not a limitation to engineer away. <em>The deafness is the art.</em></p>
+          <footer>from <a href="https://github.com/stcksmsh/deaf-composition/blob/master/deaf-composition-plan.md">the design plan</a>, §0</footer>
+        </blockquote>
+      </section>
+
+      <section id="blind" class="panel" aria-labelledby="blind-h">
+        <p class="eyebrow">01 · try it</p>
+        <h2 id="blind-h">Compose one leaf without hearing it</h2>
+        <p class="intro">
+          You get a spec and a synth. Pressing <em>render</em> builds the audio in your browser, but you don't get to
+          hear it. You get only what the composer gets: loudness, peak, spectral centroid, crest factor and a coarse
+          spectral fingerprint, checked against the leaf's targets. The <em>listen</em> button stays locked until the
+          leaf passes review or you've escalated to the human.
+        </p>
+
+        <div class="lab">
+          <div class="spec">
+            <h3>Spec · <code>song/section_3/child_2</code></h3>
+            <p>A <strong>foreground percussion part</strong> for a drop. Short, dense, bright, punchy.</p>
+            <ul class="criteria" id="criteria"></ul>
+            <p class="fine">
+              The starting patch reproduces a real failure from the project's log: a percussion part given a pad
+              preset whose attack is far slower than its notes. It rendered at −52 LUFS.
+            </p>
+          </div>
+
+          <form class="controls" id="controls" aria-label="Leaf parameters">
+            <fieldset>
+              <legend>Preset</legend>
+              <div class="seg" role="radiogroup" aria-label="Preset">
+                <label><input type="radio" name="preset" value="pad" checked /> Pad</label>
+                <label><input type="radio" name="preset" value="pluck" /> Pluck</label>
+                <label><input type="radio" name="preset" value="bass" /> Bass</label>
+                <label><input type="radio" name="preset" value="noise" /> Noise</label>
+              </div>
+            </fieldset>
+            <label class="slider">Register <output id="o-oct">C4</output>
+              <input type="range" id="oct" min="1" max="7" step="1" value="4" />
+            </label>
+            <label class="slider">Note length <output id="o-len">90 ms</output>
+              <input type="range" id="len" min="30" max="600" step="10" value="90" />
+            </label>
+            <label class="slider">Filter cutoff <output id="o-cut">2.4 kHz</output>
+              <input type="range" id="cut" min="0" max="100" step="1" value="55" />
+            </label>
+            <label class="slider">Track fader <output id="o-gain">+0.0 dB</output>
+              <input type="range" id="gain" min="-24" max="18" step="0.5" value="0" />
+            </label>
+            <div class="buttons">
+              <button type="submit" class="primary" id="render-btn">Render &amp; measure</button>
+              <button type="button" id="listen-btn" disabled aria-describedby="listen-why">Listen (taste gate)</button>
+            </div>
+            <p class="fine" id="listen-why">Locked: the composer can't hear. Pass review, or fail three times and escalate.</p>
+          </form>
+
+          <div class="result" aria-live="polite">
+            <div class="meters" id="meters">
+              <p class="placeholder">Nothing rendered yet.</p>
+            </div>
+            <figure class="fp">
+              <canvas id="fp" width="480" height="120" aria-label="Spectral fingerprint of the last render against the reference band"></canvas>
+              <figcaption>Fingerprint: 24 log-spaced bands (bars) against the reference envelope (shaded).</figcaption>
+            </figure>
+            <ol class="log" id="log" aria-label="Attempt log"></ol>
+          </div>
+        </div>
+        <p class="fine caption">
+          An illustration that runs in your browser. The real system emits a DSL plan to REAPER with Surge XT,
+          renders headless, measures with real BS.1770 loudness and a CLAP embedding, and scores against a reference
+          library built from real records. The loudness here is K-weighted and gated, like the real thing, but the
+          synth and targets are toys.
+        </p>
+      </section>
+
+      <section id="tree" class="panel" aria-labelledby="tree-h">
+        <p class="eyebrow">02 · how it works</p>
+        <h2 id="tree-h">Compiled like a program: descend, then fold</h2>
+        <p class="intro">
+          Each song is a tree. A <strong>song</strong> splits into <strong>sections</strong>, sections into
+          <strong>leaves</strong>. A leaf has no creative sub-decision left: it's a bounded list of DSL commands
+          (a preset, notes, automation) that renders to audio. Leaves are measured and reviewed, then folded back
+          into their section and the section into the song, with fix or re-emission at every level when a node's
+          measured result misses its target.
+        </p>
+        <div class="treeview">
+          <svg id="tree-svg" viewBox="0 0 900 300" role="img" aria-labelledby="tree-svg-t">
+            <title id="tree-svg-t">Tree diagram: a song node splits into sections, which split into leaves; results fold back up.</title>
+          </svg>
+          <ol class="steps" id="tree-steps">
+            <li data-step="0"><b>Arc.</b> One model call plans the song's sections and lengths. Freedom over form: no required drop, ~40 s cells as a soft default.</li>
+            <li data-step="1"><b>Decompose.</b> Each section splits into parts until every part is pure translation.</li>
+            <li data-step="2"><b>Emit + render.</b> Each leaf becomes DSL ops; REAPER renders it headless.</li>
+            <li data-step="3"><b>Measure.</b> LUFS, true peak, crest, spectral features and CLAP embedding go into <code>state.json</code>, the only thing the loop may read.</li>
+            <li data-step="4"><b>Fold + review.</b> Leaves are mixed and checked together (masking, balance), then sections against each other (seams, contrast).</li>
+            <li data-step="5"><b>Fix or escalate.</b> Retry a leaf, fix the mix, or bring it to the human.</li>
+          </ol>
+        </div>
+        <div class="buttons">
+          <button type="button" id="tree-play">Run the pipeline</button>
+        </div>
+      </section>
+
+      <section id="arc" class="panel" aria-labelledby="arc-h">
+        <p class="eyebrow">03 · a real build</p>
+        <h2 id="arc-h"><em>Tidewater Clock</em>: seven sections, reviewed by measurement</h2>
+        <p class="intro">
+          The first song built end to end in one session (2026-07-27): Dm9-rooted, moving Dm9 → B♭maj7♯11 → Gm11 →
+          Csus2/A, 320 s. The arc planner chose the sections; the system built them; then the reviews ran on the
+          rendered audio. Select a seam to see what the composer was told.
+        </p>
+        <div class="arc" id="arc-strip" role="group" aria-label="Section timeline"></div>
+        <div class="arc-axis" aria-hidden="true"><span>0 s</span><span>160 s</span><span>320 s</span></div>
+        <div class="arc-detail" id="arc-detail" aria-live="polite"></div>
+        <div class="facts">
+          <div><b>11 / 11</b><span>section pairs pass <code>review_arc_contrast</code> (N vs N−1 and N−2)</span></div>
+          <div><b>4 / 6</b><span>seams pass <code>review_seam</code>; two flagged, left for the human</span></div>
+          <div><b>0</b><span>clipped samples in the final mix, after a −8 dB master trim</span></div>
+        </div>
+        <p class="intro">
+          The song after it was a fresh build, not a reskin: <strong>88 bpm, 5/4, C minor, six sections, 33
+          leaves</strong>, with a recurring five-note "germ cell" motif. Tempo and meter are the model's per-song
+          decisions now. Nine leaves came out silent on the first pass, from three distinct causes, and each was
+          fixed and checked live. Then gain staging across all 33 leaves and a mastering pass.
+        </p>
+      </section>
+
+      <section id="heard" class="panel" aria-labelledby="heard-h">
+        <p class="eyebrow">04 · what it couldn't hear</p>
+        <h2 id="heard-h">Failures a listener would have caught in a second</h2>
+        <p class="intro">Each one was found by measurement, written down, then fixed or deliberately left alone.</p>
+        <div class="cards" id="cards"></div>
+      </section>
+
+      <section id="checks" class="panel" aria-labelledby="checks-h">
+        <p class="eyebrow">05 · before any system code</p>
+        <h2 id="checks-h">Two kill checks</h2>
+        <div class="two">
+          <article>
+            <h3>Does "good = close to the references" carry signal?</h3>
+            <p>
+              CLAP embeddings of a machine-native reference set against a warm, performed off-target set. If they
+              don't separate, the whole premise has nothing to steer by.
+            </p>
+            <table>
+              <thead><tr><th scope="col">Checkpoint</th><th scope="col">Cohesion gap</th><th scope="col">Silhouette</th><th scope="col">NN purity</th></tr></thead>
+              <tbody>
+                <tr><td>stock (HTSAT-tiny)</td><td>+0.158</td><td>+0.214</td><td>0.995</td></tr>
+                <tr class="win"><td>music (HTSAT-base) ✓</td><td>+0.178</td><td>+0.250</td><td>0.991</td></tr>
+              </tbody>
+            </table>
+            <p class="fine">
+              The music-trained checkpoint won both separation metrics and became canonical; every leaf and reference
+              embedding uses it, since vectors from different checkpoints aren't comparable.
+            </p>
+          </article>
+          <article>
+            <h3>Is headless rendering cheap enough to generate and select?</h3>
+            <p>Rendering N regions in one REAPER invocation costs a fixed ~7.6–7.9 s plus ~0.15 s per extra cheap leaf.</p>
+            <div class="bars" id="batch-bars" role="img" aria-label="Render time: N separate renders versus one batched invocation. N=1: 7.89 s both. N=5: 39.5 s versus 8.39 s. N=20: 157.8 s versus 10.64 s."></div>
+            <p class="fine">
+              Medians from <code>exp2b_results_v2.md</code>; "separate" is N × the single-leaf median. The first run
+              also measured headless xvfb at 9.01 s against 24.09 s on a real display (~2.7×); the second run found
+              them level (7.89 s vs 7.79 s), so batching is the lever that held up.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="run-h">
+        <p class="eyebrow">06 · run it</p>
+        <h2 id="run-h">Setup</h2>
+        <p class="intro">
+          Requires <strong>Python 3.11</strong> exactly and a local REAPER install with Surge XT. REAPER is driven
+          through <a href="https://github.com/TwelveTake-Studios/reaper-mcp">TwelveTake-Studios/reaper-mcp</a>. The
+          reference audio library is user-sourced and not redistributed.
+        </p>
+        <pre><code>uv venv --python 3.11
+uv pip install -r requirements.txt
+scripts/start_reaper_mcp_bridge.sh start
+# renders always go through xvfb, never a real display
+xvfb-run -a reaper -renderproject &lt;path&gt;
+# tests
+.venv/bin/python -m unittest discover tests</code></pre>
+        <div class="layout">
+          <div><code>src/return_channel/</code><span>.RPP parsing, headless render, LUFS / peaks / spectral / CLAP analysis, reference scoring</span></div>
+          <div><code>src/planner/</code><span>node schema, arc, decompose, emit, fold and review, fix and escalation, gain staging, mastering, orchestration</span></div>
+          <div><code>experiments/</code><span>the two kill checks, plus ground-truth REAPER projects used as fixtures</span></div>
+          <div><code>memory.md</code><span>the running session log: what's built, what's broken, what's next</span></div>
+        </div>
+        <p class="status"><span class="dot" aria-hidden="true"></span> Active. The record is the point; the engineering is the means.</p>
+      </section>
     </main>
+
+    <footer class="foot">
+      <a href="https://github.com/stcksmsh/deaf-composition">github.com/stcksmsh/deaf-composition</a>
+      <a href="https://kostavukicevic.com/projects/deaf-composition/">Build log</a>
+      <a href="https://kostavukicevic.com/">Kosta Vukićević</a>
+    </footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
