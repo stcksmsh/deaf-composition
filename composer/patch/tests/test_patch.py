@@ -221,6 +221,14 @@ class Cues(unittest.TestCase):
         self.assertEqual([(d.line, d.field) for d in diags], [(3, "tempo"), (10, "level"), (11, "rate")])
         self.assertEqual(str(diags[0]), "line 3, field 'tempo': 121 does not match the cue score's tempo 120")
 
+    def test_meta_without_tempo_is_an_error(self):
+        meta = json.loads(score_meta("mini_120"))
+        del meta["tempo_bpm"]
+        diags = []
+        self.assertIsNone(compile_source(mini(), json.dumps(meta), KABL, PIN, diags))
+        self.assertEqual([(d.line, d.field) for d in diags], [(3, "tempo")])
+        self.assertIn("no tempo_bpm", diags[0].reason)
+
 
 class Invalid(unittest.TestCase):
     EXPECTED = {
