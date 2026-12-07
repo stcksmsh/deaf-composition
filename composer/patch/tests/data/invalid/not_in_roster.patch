@@ -1,0 +1,12 @@
+# The score's roster is kick and bass; 'snare' is not in it.
+track mini
+tempo 120
+
+voice kick drum-kit row kick
+  A x . . . x . . .
+
+voice bass analog-voice
+  A 0 . 3 . 7 . 5 .
+
+voice snare drum-kit row snare
+  A . . x . . . x .

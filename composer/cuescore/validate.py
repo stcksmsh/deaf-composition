@@ -10,6 +10,7 @@ from .parse import HEADER, Diagnostic, parse
 MIN_RAMP_DELTA = Decimal("0.2")
 MIN_RAMP_BARS = 2
 MIN_MORPH_BEATS = 8
+MAX_MORPH_BEATS = 16  # kabl_core::composite::MAX_MORPH_BEATS
 STAGED_WINDOW = 8
 MAX_HARD_CUTS = 2
 WINDOW_BARS = 16
@@ -104,6 +105,8 @@ def validate(score):
             err("S09", e.line, f"ramp runs past the last bar ({total})", "over")
         if e.kind == "morph" and e.bar * 4 + e.beats > total * 4:
             err("S09", e.line, f"morph runs past the last bar ({total})", "over")
+        if e.kind == "morph" and e.beats > MAX_MORPH_BEATS:
+            err("S12", e.line, f"morph lasts {e.beats} beats; kabl morphs over at most {MAX_MORPH_BEATS}", "over")
 
     ramps = sorted((e for e in inside if e.kind == "macro"), key=lambda e: (e.macro, e.bar, e.line))
     for a, b in pairwise(ramps):

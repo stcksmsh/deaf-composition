@@ -631,6 +631,7 @@
       ]
     }
   ],
+  "first_cue": 1,
   "hard_cuts": [
     {
       "bar": 64,
@@ -671,5 +672,6 @@
       "name": "outro",
       "start_bar": 64
     }
-  ]
+  ],
+  "tempo_bpm": 132.0
 }

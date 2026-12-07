@@ -93,7 +93,7 @@
     },
     {
       "bar": 96,
-      "beats": 32,
+      "beats": 16,
       "composite": "lead-1",
       "snapshot": "lead-1/open",
       "type": "morph"

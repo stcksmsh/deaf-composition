@@ -1,0 +1,9 @@
+# Bank A of the bass has 7 steps; a pattern has 8 or 16.
+track mini
+tempo 120
+
+voice kick drum-kit row kick
+  A x . . . x . . .
+
+voice bass analog-voice
+  A 0 . 3 . 7 . 5

@@ -20,8 +20,8 @@
       "type": "macro"
     },
     {
-      "bar": 24,
-      "beats": 32,
+      "bar": 28,
+      "beats": 16,
       "composite": "pad-1",
       "snapshot": "pad-1/bright",
       "type": "morph"
