@@ -52,3 +52,18 @@ Beat tracker: madmom (RNN downbeat activations + DBN tracker, 3/4 or 4/4).
 All-in-one (`allin1` 1.1.0) was tried first, but it needs the old natten
 `natten1dav` API (natten < 0.17.4); there is no CPU wheel of it for current
 torch and the natten 0.17.3 source build fails, so allin1 does not run here.
+
+## K0 cut detector
+
+```sh
+$V/bin/python critic/k0_detect.py --seed 0   # --data-root, --jobs, --n-test
+$V/bin/python critic/k0_plots.py --seed 0    # critic/plots/k0_*.png
+```
+
+Flags splices and unprepared jumps (Foote novelty with no ramp before it, plus
+a beat-timing stumble), freezes (runs of beats matching the beat one loop
+later) and dropouts (a level drop that comes back). It tracks beats on each
+faulted file itself (cached in `<data-root>/k0/beats/`), splits the source
+tracks by seed, tunes thresholds on the training tracks and scores the
+held-out ones. Writes `<data-root>/k0/flags.json` and `summary.json`; features
+are cached in `<data-root>/k0/frames/`. Results: `critic/K0_REPORT.md`.
