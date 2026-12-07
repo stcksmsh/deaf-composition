@@ -1,7 +1,8 @@
 """Hard gate on a render: automatic reject before the critic report.
 
-Checks: render failure (nonzero exit, missing or unreadable mix or roster stem), silent mix,
-silent roster stem, true peak above -0.5 dBTP, runtime more than 10 % off the score.
+Checks: render failure (nonzero exit, missing or unreadable mix or roster stem), NaN or inf
+samples, silent mix, silent roster stem, true peak above -0.5 dBTP, runtime more than 10 %
+off the score.
 `check()` returns a list of failures {check, detail}; an empty list passes.
 """
 import struct
@@ -94,11 +95,18 @@ def expected_seconds(score):
 
 
 def _load(path, what, failures):
+    """(samples, sample rate, frames), or None if unreadable. Samples are empty if any is
+    NaN or inf, so only the runtime check reads that file."""
     try:
-        return read_wav(path)
+        got = read_wav(path)
     except (OSError, ValueError, struct.error) as e:
-        failures.append({"check": "render_failure", "detail": f"{what} unreadable: {path} ({e})"})
+        reason = e.strerror if isinstance(e, OSError) and e.strerror else str(e)
+        failures.append({"check": "render_failure", "detail": f"{what} unreadable ({reason})"})
         return None
+    if not np.isfinite(got[0]).all():
+        failures.append({"check": "invalid_samples", "detail": f"{what} has NaN or inf samples"})
+        return got[0][:0], got[1], len(got[0])
+    return got[0], got[1], len(got[0])
 
 
 def check(mix, stems, score, roster, exit_code=0):
@@ -110,9 +118,11 @@ def check(mix, stems, score, roster, exit_code=0):
         failures.append({"check": "render_failure", "detail": f"renderer exited with status {exit_code}"})
     got = _load(mix, "mix", failures)
     if got is not None:
-        x, sr = got
-        peak = sample_peak_db(x)
-        if peak < SILENT_DBFS:
+        x, sr, frames = got
+        peak = sample_peak_db(x) if x.size else None  # None: invalid samples, already reported
+        if peak is None:
+            pass
+        elif peak < SILENT_DBFS:
             failures.append({"check": "silent_mix",
                              "detail": f"mix peak {peak:.1f} dBFS is below {SILENT_DBFS:g} dBFS"})
         else:
@@ -122,7 +132,7 @@ def check(mix, stems, score, roster, exit_code=0):
                                  "detail": f"mix true peak {tp:.2f} dBTP is above {TRUE_PEAK_MAX_DBTP:g} dBTP "
                                            f"(sample peak {peak:.2f} dBFS)"})
         want = expected_seconds(score)
-        have = len(x) / sr
+        have = frames / sr
         if abs(have - want) > RUNTIME_TOL * want:
             failures.append({"check": "runtime",
                              "detail": f"mix runs {have:.1f} s, the score's {score['total_bars']} bars at "
@@ -133,7 +143,7 @@ def check(mix, stems, score, roster, exit_code=0):
             failures.append({"check": "render_failure", "detail": f"no stem for roster voice '{voice}'"})
             continue
         got = _load(stems[voice], f"stem '{voice}'", failures)
-        if got is not None:
+        if got is not None and got[0].size:
             peak = sample_peak_db(got[0])
             if peak < SILENT_DBFS:
                 failures.append({"check": "silent_stem",

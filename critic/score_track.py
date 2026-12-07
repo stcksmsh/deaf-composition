@@ -39,7 +39,9 @@ K2_FINAL = Path("/secondary/deaf-composition-data/k2/final")
 K2_SEED = 0
 SILENT_DBFS = -60.0     # a mix whose peak is below this is silent (same threshold as composer/gate.py)
 BPB = k2.BEATS_PER_BAR  # 4/4 only: K2 was trained on 4-beat bars
-# K2 jump threshold on the 9-beat spike score (robust z of IC). Derived by `--validate`
+# K2 jump threshold on a beat's IC, robust-z'd by the file's own median and MAD: a jump event
+# is a local peak of that z at or above this value, at least one bar from a higher peak,
+# whose 9-beat window lies past the warm-up and inside the file. Derived by `--validate`
 # from the clean originals of the K0 training tracks only (out-of-fold Phase 0 seed-0
 # models): the lowest z on K2_Z_GRID whose jump events stay within k0.TRAIN_FA_BUDGET
 # false alarms per minute. No faulted file was used to set it.
@@ -211,11 +213,8 @@ def to_events(raw, downbeats, n_bars):
     return sorted(ev, key=lambda e: (e["bar"], e["type"], -e["strength"]))
 
 
-def score_track(path, beats, k2_model, jump_z=None):
+def score_track(path, beats, k2_model, jump_z=K2_JUMP_Z):
     """The events.json object for one WAV on the given beat grid."""
-    jump_z = K2_JUMP_Z if jump_z is None else jump_z
-    if jump_z is None:
-        raise SystemExit("K2_JUMP_Z is not set; run --validate")
     raw, summary, notes = analyse(path, beats, k2_model, jump_z)
     downbeats = np.array([t for t, pos in beats if pos == 1])
     events = to_events(raw, downbeats, summary["bars"])
@@ -262,7 +261,7 @@ def validate(data_root, jobs=6):
     tr = [r for r in clean if r["track"] in train]
     jump_z = next(float(t) for t in K2_Z_GRID if fa_jumps(tr, t)[1] <= budget)
     out = {"k2_jump_z_derived": jump_z, "train_fa_budget": budget, "k0_test_tracks": sorted(test)}
-    jz = K2_JUMP_Z if K2_JUMP_Z is not None else jump_z
+    jz = K2_JUMP_Z
     out["k2_jump_z_used"] = jz
 
     def hit(times, bars_s, t):
@@ -282,11 +281,9 @@ def validate(data_root, jobs=6):
                 if flt["type"] not in ("freeze", "dropout", "jump"):
                     continue
                 t = k0.scoring_points(flt)[0]
-                d = rec.setdefault(flt["type"], {"n": 0, "hits": 0, "hits_any_event": 0})
-                d["n"] += 1
+                d = rec.setdefault(flt["type"], {"n": 0, "hits": 0})
+                d["n"] += 1  # a hit: an event of the fault's own type within +-1 bar
                 d["hits"] += hit(by_type(r, flt["type"]), f[4]["bars_s"], t)
-                d["hits_any_event"] += hit([u for ty in ("freeze", "dropout", "jump")
-                                            for u in by_type(r, ty)], f[4]["bars_s"], t)
         for d in rec.values():
             d["recall"] = round(d["hits"] / d["n"], 4)
         cl = [r for r in clean if r["track"] in tracks]

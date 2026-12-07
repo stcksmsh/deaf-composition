@@ -52,6 +52,27 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Gate: FAIL", txt)
         self.assertIn("freeze at bar", txt)
 
+    def test_many_failures_stay_within_budget(self):
+        root = "/data/run2026-12-07/take 3/0042"
+        failures = [{"check": "render_failure", "detail": "renderer exited with status 137"}]
+        failures += [{"check": "render_failure",
+                      "detail": f"stem 'v{i}' unreadable: {root}/v{i}_48000_32.wav ({root}/v{i}_48000_32.wav "
+                                f"truncated at 1234 of 5678 bytes)"} for i in range(10)]
+        ev = busy_events()
+        ev["notes"] = [f"note {i}: {root}/x{i}.wav has 1 2 3 4 5 6 7 8 9 10" for i in range(6)]
+        rep, txt = report.build(failures, ev)
+        self.assertLessEqual(report.count_numbers(rep), 40)
+        self.assertLessEqual(report.count_numbers(txt), 40)
+        self.assertNotIn("/data", txt)
+        self.assertNotIn("/data", json.dumps(rep))
+        self.assertIn("renderer exited with status 137", txt)
+        shown = rep["gate"]["failures"]
+        self.assertLessEqual(len(shown), report.MAX_FAILURES)
+        self.assertEqual(len(shown) + rep["gate"]["failures_not_shown"], len(failures))
+        self.assertIn(f"+{rep['gate']['failures_not_shown']} more failures", txt)
+        self.assertEqual(len(rep["notes"]) + rep["notes_not_shown"], len(ev["notes"]))
+        self.assertEqual(len(rep["events"]) + rep["events_not_shown"], len(ev["events"]))
+
     def test_count_numbers(self):
         self.assertEqual(report.count_numbers({"a": 1, "b": [2.5, True, "pad2 at -3.5 dB, bar 12"]}), 4)
 

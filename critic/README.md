@@ -105,6 +105,12 @@ and MAD. K0 thresholds are Phase 0's `k0_detect.PARAMS`; `K2_JUMP_Z` was derived
 `--validate` from clean originals of the K0 training tracks only (lowest z with at
 most `TRAIN_FA_BUDGET` = 0.8 jump events per minute).
 
+`--validate` counts a fault as found only by an event of its own type within +-1 bar.
+On the Phase 0 held-out tracks that gives freeze 23/26 and dropout 18/23 = 78 %. The
+dropout figure equals Phase 0's own dropout detector (18/23 dropout flags in
+`flags_no_glitch.json`). Phase 0's 87 % dropout headline was type-agnostic and
+included 2 hits from cut flags; Phase 1 does not report cuts, so it does not claim them.
+
 A silent mix (peak under -60 dBFS) gives one dropout over the whole track; a track
 shorter than the K2 context (41 beats) gives no jump events and a note. Same WAV and
 score give a byte-identical `events.json`.

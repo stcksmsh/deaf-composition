@@ -88,6 +88,26 @@ class GateTest(unittest.TestCase):
         self.assertEqual(self.checks(gate.check(mix, stems, SCORE, ROSTER)), ["render_failure"])
         self.assertEqual(self.checks(gate.check(self.dir / "none.wav", stems, SCORE, ROSTER)), ["render_failure"])
 
+    def test_unreadable_detail_has_no_path(self):
+        _, stems = self.render()
+        f = gate.check(self.dir / "none.wav", stems, SCORE, ROSTER)
+        self.assertNotIn(str(self.dir), f[0]["detail"])
+        self.assertNotIn("none.wav", f[0]["detail"])
+
+    def test_nan_or_inf_samples(self):
+        x = tone()
+        x[1000] = np.nan
+        y = tone(amp=0.2)
+        y[5] = np.inf
+        mix, stems = self.render(mix=x, stems={"pad": y})
+        f = gate.check(mix, stems, SCORE, ROSTER)
+        self.assertEqual(self.checks(f), ["invalid_samples", "invalid_samples"])
+        self.assertIn("mix", f[0]["detail"])
+        self.assertIn("'pad'", f[1]["detail"])
+        # runtime is still checked on a file with invalid samples
+        mix, stems = self.render(mix=np.full(int(8.0 * 1.12 * SR), np.nan))
+        self.assertEqual(self.checks(gate.check(mix, stems, SCORE, ROSTER)), ["invalid_samples", "runtime"])
+
     def test_float_clipping_is_measured_not_clamped(self):
         x = tone(amp=2.0)
         mix, _ = self.render(mix=x)
