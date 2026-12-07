@@ -81,7 +81,7 @@ class TestLedger(Base):
     def test_api_error_still_logs_reported_usage(self):
         exc = RuntimeError("boom")
         exc.usage = NS(input_tokens=10, output_tokens=20)
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(llm.CallFailed):
             self.call(FakeSdk(exc=exc))
         (row,) = self.rows()
         self.assertEqual((row["input_tokens"], row["output_tokens"]), (10, 20))
@@ -121,6 +121,14 @@ class TestBudget(Base):
         self.assertEqual(sdk.requests, [])
         self.assertFalse(self.ledger.exists())
 
+    def test_bad_budget_refuses(self):
+        for bad in ("nan", "-1", "0", "inf", "abc"):
+            sdk = FakeSdk()
+            with mock.patch.dict(os.environ, {"DC_BUDGET_USD": bad}):
+                with self.assertRaises(llm.BudgetExceeded, msg=bad):
+                    self.call(sdk)
+            self.assertEqual(sdk.requests, [])
+
     def test_malformed_ledger_line_names_line_number(self):
         good = json.dumps({"phase": "phase1", "usd": 0.1})
         self.ledger.write_text(good + "\n" + good + "\nnot json\n")
@@ -136,10 +144,23 @@ class TestBudget(Base):
 
 
 class TestKey(Base):
+    def test_reraised_error_has_no_key(self):
+        with self.assertRaises(llm.CallFailed) as cm:
+            self.call(FakeSdk(exc=RuntimeError(f"bad key {FAKE_KEY}")))
+        self.assertNotIn(FAKE_KEY, str(cm.exception))
+        self.assertIsNone(cm.exception.__cause__)
+        self.assertTrue(cm.exception.__suppress_context__)
+
+    def test_response_write_failure_keeps_ledger_line(self):
+        (self.tmp / "responses").write_text("a file, not a directory")
+        with self.assertRaises(OSError):
+            self.call(FakeSdk())
+        self.assertEqual(len(self.rows()), 1)
+
     def test_key_never_written(self):
         # The key appears in an SDK exception message; it must not reach the ledger.
         self.call(FakeSdk(), user="hello")
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(llm.CallFailed):
             self.call(FakeSdk(exc=RuntimeError(f"auth failed for {FAKE_KEY}")), user="again")
         files = [self.ledger, *(self.tmp / "responses").iterdir()]
         self.assertEqual(len(files), 2)

@@ -38,3 +38,8 @@ source are in `composer/pricing.py`.
 - The system block is marked `cache_control: ephemeral` (5-minute cache); it must be at
   least 512 tokens on these models to be cached. No retries: a failed call still
   writes a line (with the usage the error reported, if any) and re-raises.
+
+## Known limits
+
+- The budget check and the ledger append are not atomic across processes: concurrent callers can overshoot by their in-flight calls.
+- If an API call fails, usage is recovered only from `exc.usage`, which the SDK normally does not set, so a failed call that was billed may be logged at $0.

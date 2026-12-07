@@ -13,6 +13,7 @@ No retries: a caller that retries gets one ledger line per attempt.
 import fcntl
 import hashlib
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -26,6 +27,10 @@ ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 class BudgetExceeded(Exception):
     pass
+
+
+class CallFailed(Exception):
+    """An API call failed; the message is the original error with the key redacted."""
 
 
 def api_key():
@@ -44,7 +49,13 @@ def budget_usd():
     raw = os.environ.get("DC_BUDGET_USD")
     if not raw:
         raise BudgetExceeded("DC_BUDGET_USD is not set: refusing to call without a budget")
-    return float(raw)
+    try:
+        value = float(raw)
+    except ValueError:
+        value = float("nan")
+    if not math.isfinite(value) or value <= 0:
+        raise BudgetExceeded(f"DC_BUDGET_USD={raw!r} is not a positive finite number")
+    return value
 
 
 def ledger_spend(path, phase):
@@ -53,6 +64,7 @@ def ledger_spend(path, phase):
     if not Path(path).exists():
         return total
     with open(path) as f:
+        fcntl.flock(f, fcntl.LOCK_SH)
         for n, line in enumerate(f, 1):
             try:
                 row = json.loads(line)
@@ -133,12 +145,13 @@ class Client:
         row["usd"] = cost_usd(model, u["input_tokens"], u["output_tokens"],
                               u["cache_creation_input_tokens"], u["cache_read_input_tokens"])
         row["response_path"] = None
+        path = self.ledger.parent / "responses" / f"{sha}.json"
         if text is not None:
-            path = self.ledger.parent / "responses" / f"{sha}.json"
+            row["response_path"] = str(path)
+        _append(self.ledger, row)  # ledger first: a billed call is never left off it
+        if text is not None:
             path.parent.mkdir(exist_ok=True)
             path.write_text(json.dumps({"text": text, "stop_reason": resp.stop_reason}))
-            row["response_path"] = str(path)
-        _append(self.ledger, row)
         if error:
-            raise error
+            raise CallFailed(row["error"]) from None
         return text
