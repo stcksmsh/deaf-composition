@@ -111,7 +111,7 @@ def train_k2(data_root, out_dir, seed=K2_SEED, jobs=4):
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "model.pt").write_bytes(buf.getvalue())
     commit = subprocess.run(["git", "-C", str(Path(__file__).parent), "describe", "--always", "--dirty",
-                             "--abbrev=40"], capture_output=True, text=True).stdout.strip()
+                             "--abbrev=40"], capture_output=True, text=True, check=False).stdout.strip()
     man = {"seed": seed, "epochs": k2.EPOCHS, "context_beats": k2.CONTEXT, "hidden": k2.HIDDEN,
            "threads": k2.THREADS, "grid": "bars", "commit": commit, "train_seconds": round(secs, 1),
            "data": {"manifest": str(data_root / "manifest.json"),
@@ -158,7 +158,7 @@ def k2_spikes(x, sr, beat_times, model, mean, std):
     ic = k2.information_content(model, (feats - mean) / std)
     med = np.nanmedian(ic)
     mad = 1.4826 * np.nanmedian(np.abs(ic - med))
-    if not mad > 0:
+    if not mad > 0:  # IC without spread (e.g. near-silence): no usable z
         return beat_times, None
     return beat_times, (ic - med) / mad
 
@@ -182,7 +182,7 @@ def analyse(path, beats, k2_model, jump_z):
     dur = len(x) / sr
     notes = []
     peak = float(np.max(np.abs(x))) if x.size else 0.0
-    if peak <= 10 ** (SILENT_DBFS / 20):
+    if peak < 10 ** (SILENT_DBFS / 20):
         n_bars = len(downbeats)
         notes.append(f"silent mix (peak under {SILENT_DBFS:g} dBFS): detectors not run")
         return [("dropout", 0.0, None, 1.0)], {"bars": n_bars, "k2_ran": False}, notes
@@ -193,8 +193,8 @@ def analyse(path, beats, k2_model, jump_z):
         notes.append("track shorter than 2 bars: no K0 events")
     _, z = k2_spikes(x.mean(axis=1), sr, [t for t, _ in beats], *k2_model)
     if z is None:
-        notes.append(f"track shorter than the K2 context ({k2.CONTEXT + 2 * k2.HALF_WIN + 1} beats): "
-                     "no jump events")
+        notes.append(f"no jump events: track shorter than the K2 context ({k2.CONTEXT + 2 * k2.HALF_WIN + 1}"
+                     " beats) or its IC has no spread")
     else:
         for i in jump_peaks(z, jump_z):
             raw.append(("jump", float(tb[i]), float(tb[i]), _strength(z[i] / (2 * jump_z))))
@@ -307,7 +307,7 @@ def validate(data_root, jobs=6):
 
 
 def _validate_job(args):
-    (kind, track, path, beats_path, v), data_root = args
+    (_, track, path, beats_path, _), data_root = args
     beats = beats_file_grid(beats_path)
     fold = _fold_model(Path(data_root), track)
     x, sr = sf.read(path, dtype="float32", always_2d=True)

@@ -82,3 +82,38 @@ A small GRU predicts the next beat's features (log-mel, RMS, flux) from the last
 beats tracked on each file itself (`k0/beats/`) by default. Features, models, IC
 curves and `metrics_seed<k>_<grid>.json` go under `/secondary/deaf-composition-data/critic/k2/`.
 Needs torch (CPU wheel, see `requirements.txt`). Results: `critic/K2_REPORT.md`.
+
+## Phase 1: scoring one render
+
+```sh
+$V/bin/python critic/score_track.py mix.wav --score score.json --out events.json
+$V/bin/python critic/score_track.py --validate          # Phase 0 corpus check, prints JSON
+$V/bin/python -m unittest critic/tests/test_score_track.py
+```
+
+Runs the detectors that passed Phase 0 on one WAV and writes `events.json`
+(`critic-events/1`): events `{type, bar, duration_bars, strength}` for K0 freeze,
+K0 dropout and K2 jump, a summary of counts and bars, notes, and the thresholds.
+The bar grid comes from the score (`tempo_bpm`, 4/4, bar 0 at sample 0); `--beats`
+takes a madmom beats JSON instead, for corpus checks. K0 splice/jump, K2 freeze and
+K2 splice are not reported (they failed or were marginal in Phase 0).
+
+Strength is 0..1, 0.5 at the detector's threshold and 1 at twice as far past it:
+freeze `fz_dist / (2 x median loop distance)`, dropout `level step / (2 x drop_db)`,
+jump `z / (2 x K2_JUMP_Z)` with z the beat's IC robust-z'd by the file's own median
+and MAD. K0 thresholds are Phase 0's `k0_detect.PARAMS`; `K2_JUMP_Z` was derived by
+`--validate` from clean originals of the K0 training tracks only (lowest z with at
+most `TRAIN_FA_BUDGET` = 0.8 jump events per minute).
+
+A silent mix (peak under -60 dBFS) gives one dropout over the whole track; a track
+shorter than the K2 context (41 beats) gives no jump events and a note. Same WAV and
+score give a byte-identical `events.json`.
+
+K2 uses one final model trained on all 25 clean originals (seed 0, bars grid), in
+`/secondary/deaf-composition-data/k2/final/` (`model.pt`, `manifest.json` with seed,
+data, commit and the weights' sha256, checked on load). `--train-k2` made it and
+refuses to overwrite; `--train-k2 --k2-dir <dir>` retrains elsewhere, and the same
+seed gives the same sha256.
+
+The composer calls this through a subprocess in this venv (`composer/report.py`
+`run_critic`), never by import.
