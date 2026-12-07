@@ -1,0 +1,513 @@
+[
+  {
+    "index": 14,
+    "name": "Scene Mode",
+    "id": "scenemode",
+    "raw": 0,
+    "ctrltype": "ct_scenemode"
+  },
+  {
+    "index": 18,
+    "name": "FX Chain Bypass",
+    "id": "fx_bypass",
+    "raw": 0,
+    "ctrltype": "ct_fxbypass"
+  },
+  {
+    "index": 71,
+    "name": "FX S1 FX Type",
+    "id": "fx5_type",
+    "raw": 1,
+    "ctrltype": "ct_fxtype"
+  },
+  {
+    "index": 231,
+    "name": "A Play Mode",
+    "id": "a_polymode",
+    "raw": 4,
+    "ctrltype": "ct_polymode"
+  },
+  {
+    "index": 232,
+    "name": "A FM Routing",
+    "id": "a_fm_switch",
+    "raw": 0,
+    "ctrltype": "ct_fmconfig"
+  },
+  {
+    "index": 249,
+    "name": "A Filter Configuration",
+    "id": "a_fb_config",
+    "raw": 1,
+    "ctrltype": "ct_fbconfig"
+  },
+  {
+    "index": 252,
+    "name": "A Waveshaper Type",
+    "id": "a_ws_type",
+    "raw": 3,
+    "ctrltype": "ct_wstype"
+  },
+  {
+    "index": 256,
+    "name": "A Osc 1 Type",
+    "id": "a_osc1_type",
+    "raw": 2,
+    "ctrltype": "ct_osctype"
+  },
+  {
+    "index": 268,
+    "name": "A Osc 2 Type",
+    "id": "a_osc2_type",
+    "raw": 0,
+    "ctrltype": "ct_osctype"
+  },
+  {
+    "index": 280,
+    "name": "A Osc 3 Type",
+    "id": "a_osc3_type",
+    "raw": 0,
+    "ctrltype": "ct_osctype"
+  },
+  {
+    "index": 317,
+    "name": "A Filter 1 Type",
+    "id": "a_filter1_type",
+    "raw": 5,
+    "ctrltype": "ct_filtertype"
+  },
+  {
+    "index": 318,
+    "name": "A Filter 1 Subtype",
+    "id": "a_filter1_subtype",
+    "raw": 1,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 323,
+    "name": "A Filter 2 Type",
+    "id": "a_filter2_type",
+    "raw": 2,
+    "ctrltype": "ct_filtertype"
+  },
+  {
+    "index": 324,
+    "name": "A Filter 2 Subtype",
+    "id": "a_filter2_subtype",
+    "raw": 1,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 345,
+    "name": "A LFO 1 Type",
+    "id": "a_lfo0_shape",
+    "raw": 6,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 350,
+    "name": "A LFO 1 Trigger Mode",
+    "id": "a_lfo0_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 358,
+    "name": "A LFO 2 Type",
+    "id": "a_lfo1_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 363,
+    "name": "A LFO 2 Trigger Mode",
+    "id": "a_lfo1_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 371,
+    "name": "A LFO 3 Type",
+    "id": "a_lfo2_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 376,
+    "name": "A LFO 3 Trigger Mode",
+    "id": "a_lfo2_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 384,
+    "name": "A LFO 4 Type",
+    "id": "a_lfo3_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 389,
+    "name": "A LFO 4 Trigger Mode",
+    "id": "a_lfo3_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 397,
+    "name": "A LFO 5 Type",
+    "id": "a_lfo4_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 402,
+    "name": "A LFO 5 Trigger Mode",
+    "id": "a_lfo4_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 410,
+    "name": "A LFO 6 Type",
+    "id": "a_lfo5_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 415,
+    "name": "A LFO 6 Trigger Mode",
+    "id": "a_lfo5_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 423,
+    "name": "A Scene LFO 1 Type",
+    "id": "a_lfo6_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 428,
+    "name": "A Scene LFO 1 Trigger Mode",
+    "id": "a_lfo6_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 436,
+    "name": "A Scene LFO 2 Type",
+    "id": "a_lfo7_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 441,
+    "name": "A Scene LFO 2 Trigger Mode",
+    "id": "a_lfo7_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 449,
+    "name": "A Scene LFO 3 Type",
+    "id": "a_lfo8_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 454,
+    "name": "A Scene LFO 3 Trigger Mode",
+    "id": "a_lfo8_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 462,
+    "name": "A Scene LFO 4 Type",
+    "id": "a_lfo9_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 467,
+    "name": "A Scene LFO 4 Trigger Mode",
+    "id": "a_lfo9_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 475,
+    "name": "A Scene LFO 5 Type",
+    "id": "a_lfo10_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 480,
+    "name": "A Scene LFO 5 Trigger Mode",
+    "id": "a_lfo10_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 488,
+    "name": "A Scene LFO 6 Type",
+    "id": "a_lfo11_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 493,
+    "name": "A Scene LFO 6 Trigger Mode",
+    "id": "a_lfo11_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 504,
+    "name": "B Play Mode",
+    "id": "b_polymode",
+    "raw": 0,
+    "ctrltype": "ct_polymode"
+  },
+  {
+    "index": 505,
+    "name": "B FM Routing",
+    "id": "b_fm_switch",
+    "raw": 0,
+    "ctrltype": "ct_fmconfig"
+  },
+  {
+    "index": 522,
+    "name": "B Filter Configuration",
+    "id": "b_fb_config",
+    "raw": 0,
+    "ctrltype": "ct_fbconfig"
+  },
+  {
+    "index": 525,
+    "name": "B Waveshaper Type",
+    "id": "b_ws_type",
+    "raw": 0,
+    "ctrltype": "ct_wstype"
+  },
+  {
+    "index": 529,
+    "name": "B Osc 1 Type",
+    "id": "b_osc1_type",
+    "raw": 0,
+    "ctrltype": "ct_osctype"
+  },
+  {
+    "index": 541,
+    "name": "B Osc 2 Type",
+    "id": "b_osc2_type",
+    "raw": 0,
+    "ctrltype": "ct_osctype"
+  },
+  {
+    "index": 553,
+    "name": "B Osc 3 Type",
+    "id": "b_osc3_type",
+    "raw": 0,
+    "ctrltype": "ct_osctype"
+  },
+  {
+    "index": 590,
+    "name": "B Filter 1 Type",
+    "id": "b_filter1_type",
+    "raw": 0,
+    "ctrltype": "ct_filtertype"
+  },
+  {
+    "index": 591,
+    "name": "B Filter 1 Subtype",
+    "id": "b_filter1_subtype",
+    "raw": 0,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 596,
+    "name": "B Filter 2 Type",
+    "id": "b_filter2_type",
+    "raw": 0,
+    "ctrltype": "ct_filtertype"
+  },
+  {
+    "index": 597,
+    "name": "B Filter 2 Subtype",
+    "id": "b_filter2_subtype",
+    "raw": 0,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 618,
+    "name": "B LFO 1 Type",
+    "id": "b_lfo0_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 623,
+    "name": "B LFO 1 Trigger Mode",
+    "id": "b_lfo0_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 631,
+    "name": "B LFO 2 Type",
+    "id": "b_lfo1_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 636,
+    "name": "B LFO 2 Trigger Mode",
+    "id": "b_lfo1_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 644,
+    "name": "B LFO 3 Type",
+    "id": "b_lfo2_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 649,
+    "name": "B LFO 3 Trigger Mode",
+    "id": "b_lfo2_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 657,
+    "name": "B LFO 4 Type",
+    "id": "b_lfo3_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 662,
+    "name": "B LFO 4 Trigger Mode",
+    "id": "b_lfo3_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 670,
+    "name": "B LFO 5 Type",
+    "id": "b_lfo4_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 675,
+    "name": "B LFO 5 Trigger Mode",
+    "id": "b_lfo4_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 683,
+    "name": "B LFO 6 Type",
+    "id": "b_lfo5_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 688,
+    "name": "B LFO 6 Trigger Mode",
+    "id": "b_lfo5_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 696,
+    "name": "B Scene LFO 1 Type",
+    "id": "b_lfo6_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 701,
+    "name": "B Scene LFO 1 Trigger Mode",
+    "id": "b_lfo6_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 709,
+    "name": "B Scene LFO 2 Type",
+    "id": "b_lfo7_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 714,
+    "name": "B Scene LFO 2 Trigger Mode",
+    "id": "b_lfo7_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 722,
+    "name": "B Scene LFO 3 Type",
+    "id": "b_lfo8_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 727,
+    "name": "B Scene LFO 3 Trigger Mode",
+    "id": "b_lfo8_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 735,
+    "name": "B Scene LFO 4 Type",
+    "id": "b_lfo9_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 740,
+    "name": "B Scene LFO 4 Trigger Mode",
+    "id": "b_lfo9_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 748,
+    "name": "B Scene LFO 5 Type",
+    "id": "b_lfo10_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 753,
+    "name": "B Scene LFO 5 Trigger Mode",
+    "id": "b_lfo10_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  },
+  {
+    "index": 761,
+    "name": "B Scene LFO 6 Type",
+    "id": "b_lfo11_shape",
+    "raw": 0,
+    "ctrltype": "ct_lfotype"
+  },
+  {
+    "index": 766,
+    "name": "B Scene LFO 6 Trigger Mode",
+    "id": "b_lfo11_trigmode",
+    "raw": 1,
+    "ctrltype": "ct_lfotrigmode"
+  }
+]

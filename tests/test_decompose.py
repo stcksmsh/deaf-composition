@@ -40,10 +40,13 @@ class _FakeClient:
         self.messages = _FakeMessages(responses)
 
 
-def _child(own_purpose="a layer", spec="do something", is_leaf=True, realizes_element_id=None):
+def _child(own_purpose="a layer", spec="do something", is_leaf=True, realizes_element_id=None,
+           roster_role_id=None):
     d = {"own_purpose": own_purpose, "spec": spec, "is_leaf": is_leaf}
     if realizes_element_id is not None:
         d["realizes_element_id"] = realizes_element_id
+    if roster_role_id is not None:
+        d["roster_role_id"] = roster_role_id
     return d
 
 
@@ -190,6 +193,60 @@ class TestRecurringContextPrompt(unittest.TestCase):
         self.assertIn("RECURRENCE", prompt)
         self.assertIn("Plucks/Metallic.fxp", prompt)
         self.assertIn("Vary it", prompt)
+
+
+class TestRosterRoleId(unittest.TestCase):
+    def test_leaf_missing_roster_role_id_gets_a_synthetic_one_off(self):
+        children = [_child(own_purpose="a metallic clank texture"), _child(is_leaf=False)]
+        client = _FakeClient([_decompose_response(children)])
+        result = decompose.decompose(make_node(), client, duration_s=40.0)
+        self.assertTrue(result[0]["roster_role_id"].startswith("oneoff_"))
+        self.assertIn("metallic_clank", result[0]["roster_role_id"])
+
+    def test_composite_child_does_not_need_roster_role_id(self):
+        children = [_child(), _child(is_leaf=False)]
+        client = _FakeClient([_decompose_response(children)])
+        result = decompose.decompose(make_node(), client, duration_s=40.0)
+        # composite child (index 1) got no synthetic role -- it's not a leaf
+        self.assertFalse(result[1].get("roster_role_id"))
+
+    def test_preserves_a_real_roster_role_id(self):
+        children = [_child(roster_role_id="kick"), _child(is_leaf=False)]
+        client = _FakeClient([_decompose_response(children)])
+        result = decompose.decompose(make_node(), client, duration_s=40.0)
+        self.assertEqual(result[0]["roster_role_id"], "kick")
+
+    def test_force_leaf_child_with_no_role_still_gets_a_synthetic_one(self):
+        """The edge case this fallback exists for: force_leaf converts a
+        child the model expected to stay composite (so it never bothered
+        with roster_role_id) into a leaf -- must not crash the whole
+        section build over one missing slug."""
+        children = [_child(own_purpose="the rhythm section", is_leaf=False),
+                    _child(is_leaf=False)]
+        client = _FakeClient([_decompose_response(children)])
+        result = decompose.decompose(make_node(), client, duration_s=40.0, force_leaf=True)
+        self.assertTrue(all(c["is_leaf"] for c in result))
+        self.assertTrue(all(c["roster_role_id"] for c in result))
+
+
+class TestRosterContextPrompt(unittest.TestCase):
+    def test_no_roster_context_still_requires_roster_role_id(self):
+        children = [_child(), _child(is_leaf=False)]
+        client = _FakeClient([_decompose_response(children)])
+        decompose.decompose(make_node(), client, duration_s=40.0, roster_context=None)
+        prompt = client.messages.calls[0]["messages"][0]["content"]
+        self.assertIn("roster_role_id is required", prompt)
+
+    def test_roster_context_lists_existing_roles_in_prompt(self):
+        children = [_child(roster_role_id="kick"), _child(is_leaf=False)]
+        client = _FakeClient([_decompose_response(children)])
+        roster_context = [{"role_id": "kick", "description": "the song's kick"},
+                           {"role_id": "lead_arp", "description": "the recurring arp lead"}]
+        decompose.decompose(make_node(), client, duration_s=40.0, roster_context=roster_context)
+        prompt = client.messages.calls[0]["messages"][0]["content"]
+        self.assertIn("kick", prompt)
+        self.assertIn("lead_arp", prompt)
+        self.assertIn("VERBATIM", prompt)
 
 
 if __name__ == "__main__":

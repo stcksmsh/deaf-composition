@@ -41,9 +41,34 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
+import time
+
 import anthropic
+
+
+def _create_with_connection_retry(client: anthropic.Anthropic, *, connection_retries: int = 3,
+                                   **kwargs):
+    """2026-07-31: real live finding -- transient DNS/connection errors
+    (httpcore.ConnectError: 'Name or service not known') hit the Anthropic
+    API repeatedly during a real multi-hour song build, each one killing
+    the entire section's execute_section_direct.py run and forcing a
+    manual resume. Not a code bug, a genuinely transient network blip --
+    the fix is a short retry here, not another investigation. Deliberately
+    narrow: only anthropic.APIConnectionError, not any other failure mode
+    (a real 400/malformed-request error should still surface immediately,
+    not be masked by a retry loop)."""
+    last_error: Exception | None = None
+    for attempt in range(connection_retries + 1):
+        try:
+            return client.messages.create(**kwargs)
+        except anthropic.APIConnectionError as e:
+            last_error = e
+            if attempt < connection_retries:
+                time.sleep(2.0 * (attempt + 1))
+    raise last_error
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -53,6 +78,30 @@ from planner.node import (  # noqa: E402
 )
 
 MODEL = "claude-haiku-4-5-20251001"
+# 2026-07-31: real live finding -- one leaf (a recurring element's FIRST
+# appearance, whose spec had unusually dense conditional micro-instructions:
+# "pick exactly one of three glitch mechanisms, optionally a second that must
+# differ from the first...") failed identically 4 times running across 4
+# independent full-song builds, always the same shape (Haiku stops after 1-2
+# of the 3 required tool calls, never reaching add_midi_notes_batch), despite
+# retry-with-feedback. An ISOLATED single fresh call against the same spec
+# succeeded instantly -- so this reads as a genuine Haiku capability wall for
+# THIS spec's instruction density, not bad sampling luck retries can fix by
+# repetition alone. Haiku is deliberately the cheap/high-volume tier (plan
+# §6); it was never guaranteed to handle every spec decompose.py can write,
+# especially for a recurring element's most detail-loaded appearance.
+FALLBACK_MODEL = "claude-sonnet-5"
+FALLBACK_RETRIES = 3  # extra attempts on FALLBACK_MODEL after MODEL's own
+                       # `retries` are exhausted, before giving up for real.
+                       # 2026-07-31: 2 Sonnet fallback attempts ALSO failed
+                       # identically on the same real leaf that failed 5/5 on
+                       # Haiku -- rules out "Haiku specifically can't do this,"
+                       # points at a genuinely high per-attempt failure rate
+                       # for this instruction shape (dense conditional glitch-
+                       # mechanism selection) on EITHER model, not a hard
+                       # capability wall. More attempts is the honest lever
+                       # left once escalating the feedback text didn't fix it
+                       # either.
 TEMPO = 120.0  # bpm, matches every other module's hardcoded assumption
 # Minimum authored (pre-tile) pattern length, in beats, required for a
 # foreground-prominence leaf on a section >=20s -- real finding (2026-07-29,
@@ -63,6 +112,52 @@ TEMPO = 120.0  # bpm, matches every other module's hardcoded assumption
 # beats) under-delivered against a stated-but-unenforced version of this
 # same requirement -- mechanically enforced now, not just requested.
 MIN_FOREGROUND_ARC_BEATS = 24.0
+
+# 2026-07-31: real live finding -- a foreground leaf whose SPEC explicitly
+# and repeatedly demanded a deliberately static, unvarying loop (the
+# stasis was the actual creative intent, not an oversight) got a
+# self-contradictory prompt: this mechanical check demanding 24+ beats of
+# genuinely varying content, stacked against the spec's own explicit
+# "dead identical every cycle"/"total stasis is the content" instructions.
+# Reproduced live: the model stalled and failed to complete its tool-call
+# sequence at all, 10/10 attempts across two models, until this bypass was
+# added. Deliberately a short, conservative phrase list -- broad enough to
+# catch decompose.py's actual recurring phrasing for this kind of leaf,
+# narrow enough not to let an ordinary "keep it simple" spec dodge the
+# real anti-boredom check this exists for.
+_DELIBERATE_STASIS_PHRASES = (
+    "dead identical", "total stasis", "tiled unchanged", "genuinely locked to grid",
+    "stasis is the content", "stasis is deliberate",
+)
+
+
+def _spec_wants_deliberate_stasis(spec_text: str) -> bool:
+    lowered = spec_text.lower()
+    return any(phrase in lowered for phrase in _DELIBERATE_STASIS_PHRASES)
+
+
+# 2026-08-02: real bug found live -- a kick spec explicitly said "tiled
+# across all 22 bars" but the model separately declared a create_midi_item
+# length shorter than the section (32s of a 40s section); the "trust the
+# model's own item length" heuristic below (added 2026-07-29 for genuine
+# one-shot gestures) took that at face value and skipped tiling entirely,
+# leaving only ~14s of real content before dead silence for the rest of the
+# section. A fill-percentage check (raw notes must fill most of the
+# declared item) was tried first and rejected -- it broke the legitimate
+# one-shot case, where a brief note with a long decay tail deliberately
+# occupies only a small fraction of its own item. The spec's own explicit
+# language is the more reliable signal: if it says the part should span the
+# whole section, that overrides whatever (possibly inconsistent) item
+# length the model separately declared.
+_FULL_SECTION_TILING_PHRASES = (
+    "tiled across all", "tiled across the whole", "tiled across the entire",
+    "across the full section", "across the whole section", "across the entire section",
+)
+
+
+def _spec_wants_full_section_tiling(spec_text: str) -> bool:
+    lowered = spec_text.lower()
+    return any(phrase in lowered for phrase in _FULL_SECTION_TILING_PHRASES)
 SURGE_FACTORY_DIR = Path("/usr/share/surge-xt/patches_factory")
 # Every category except the two that aren't real sonic content -- broadened
 # from "Pads only" after a real retro finding: the pulse leaf in
@@ -311,6 +406,44 @@ def _factory_preset_names() -> list[str]:
     return [n for n in names if n not in EXCLUDED_PRESETS]
 
 
+# 2026-07-31: real user feedback on a full song -- several leaves came back
+# "screechy"/"too high"/"unmastered" despite passing every structural check
+# that existed at the time. review_leaf's reference-distance gate (wired in
+# the same session) now catches a bad choice AFTER rendering, but preset
+# SELECTION itself was still a pure guess from a preset's file name -- "a
+# rhythmic/percussive part needs a fast attack" is a real heuristic but it's
+# reading a folder name, not a preset's actual measured behavior. This gives
+# the model real numbers instead, when they exist.
+PRESET_DESCRIPTORS_PATH = ROOT / "state/surge_preset_descriptors.json"
+
+
+def _preset_catalog_text(preset_names: list[str]) -> str:
+    """Bare JSON list of names, unless scripts/build_preset_descriptors.py
+    has been run at least once for this REAPER install -- then each preset
+    gets a one-line real-measured annotation (attack speed, brightness)
+    instead of just a name. Degrades to the old bare-name behavior if the
+    scan hasn't been run yet (a live-REAPER batch job, not run by this
+    module), so nothing breaks before that scan exists."""
+    if not PRESET_DESCRIPTORS_PATH.is_file():
+        return json.dumps(preset_names, indent=2)
+    try:
+        descriptors = json.loads(PRESET_DESCRIPTORS_PATH.read_text())
+    except (json.JSONDecodeError, OSError):
+        return json.dumps(preset_names, indent=2)
+
+    lines = []
+    for name in preset_names:
+        d = descriptors.get(name)
+        if not d or d.get("error"):
+            lines.append(f'"{name}"  (unscanned)')
+            continue
+        lines.append(
+            f'"{name}"  ({d.get("attack_label", "unknown")} attack, '
+            f'{d.get("brightness_label", "unknown")})'
+        )
+    return "\n".join(lines)
+
+
 def _valid_override_names() -> set[str]:
     """The exact same source of truth apply_overrides() itself checks
     against (surge_param_map.json's resolved param names) -- giving the
@@ -335,10 +468,30 @@ def tile_notes_to_duration(notes: list[dict], duration_beats: float) -> list[dic
     Plumbing, not a creative decision -- same reasoning as track_index/
     timeline placement being assigned mechanically rather than asked of the
     model. A no-op if the pattern already covers (or exceeds) the full
-    duration, so genuinely one-shot/evolving parts are untouched."""
+    duration, so genuinely one-shot/evolving parts are untouched.
+
+    2026-08-02: real bug found live and confirmed by ear -- a regular
+    evenly-spaced hit pattern (a tick on every beat) had its LAST note
+    authored with a shorter decay (length_beats=0.3) than the others
+    (length_beats=1.0, matching the 1-beat grid). start+length for that one
+    note undershot the true 1-beat rhythmic grid, so the repeat shift below
+    (which used to be exactly this max-span value) landed 0.2 beats early
+    every cycle -- audible as a periodic hiccup at every tile seam, not
+    random drift. A short percussive hit's OWN decay length has nothing to
+    do with the loop's rhythmic period; the onset grid (spacing between
+    note START times) is the real signal for a regular pattern. Only
+    trusted when it's genuinely the dominant spacing (>=60% of gaps agree)
+    so a real irregular/melodic phrase still falls back to the original
+    sounding-length-based span untouched."""
     if not notes:
         return notes
     pattern_span = max(n["start_beat"] + n["length_beats"] for n in notes)
+    starts = sorted({n["start_beat"] for n in notes})
+    if len(starts) >= 3:
+        diffs = [round(b - a, 6) for a, b in zip(starts, starts[1:])]
+        grid_step, count = Counter(diffs).most_common(1)[0]
+        if grid_step > 0 and count >= len(diffs) * 0.6:
+            pattern_span = max(pattern_span, starts[-1] + grid_step)
     if pattern_span <= 0 or pattern_span >= duration_beats:
         return notes
     tiled = []
@@ -355,7 +508,7 @@ def tile_notes_to_duration(notes: list[dict], duration_beats: float) -> list[dic
 
 
 def emit_leaf_implementation(node: Node, client: anthropic.Anthropic,
-                              feedback: str | None = None, retries: int = 4,
+                              feedback: str | None = None, retries: int = 6,
                               duration_s: float | None = None,
                               tempo_bpm: float = TEMPO,
                               time_signature_numerator: int = 4) -> dict:
@@ -384,7 +537,19 @@ compressed); phrase 4 thins back down or resolves, priming a natural \
 return to phrase 1's character. This block will still be tiled to fill \
 the section if it doesn't already reach the full duration, but the \
 REPEATING UNIT will now contain real internal motion across 24+ beats \
-instead of being a short static loop."""
+instead of being a short static loop.
+
+EXCEPTION to this override -- read the spec above carefully first: if the \
+spec ITSELF explicitly and repeatedly requires this exact part to be a \
+deliberately static, unchanging, dead-identical repeating loop (e.g. it \
+says things like "total stasis IS the content," "dead identical every \
+cycle," "tiled unchanged," or equivalent, as a stated creative intent \
+rather than something left ambiguous), then the spec's explicit \
+instruction WINS and this override does NOT apply -- honor the spec's \
+short static loop as written. This override exists to stop an \
+UNINTENTIONALLY boring foreground part, not to override a part whose \
+whole point is rigid, unvarying repetition. Do not manufacture variation \
+the spec is explicitly telling you not to have."""
 
     def build_prompt(extra_feedback: str | None) -> str:
         return f"""You are planning the implementation of one leaf node in a \
@@ -402,8 +567,13 @@ scope_chain: {json.dumps([{"level": s.level, "summary": s.summary} for s in node
 Available Surge XT factory presets, every category (preset_path must be \
 exactly one of these, "<Category>/<name>.fxp" -- pick whichever category \
 actually fits the part: a rhythmic/percussive part needs a fast attack \
-(Plucks, Percussion), a sustained texture needs a slow one (Pads), etc.):
-{json.dumps(preset_names, indent=2)}
+(Plucks, Percussion), a sustained texture needs a slow one (Pads), etc.). \
+Where a preset has a real measured annotation (attack speed, brightness) \
+attached, TRUST that over the category folder name -- it's real rendered \
+audio, not a guess from where the file happens to live. "(unscanned)" \
+presets have no measured data yet; the category-name heuristic above is \
+your only signal for those:
+{_preset_catalog_text(preset_names)}
 
 valid_override_names (apply_surge_preset's overrides keys MUST come from \
 this exact list verbatim, or be omitted entirely -- no other name will work):
@@ -475,9 +645,39 @@ timid one."""
 
     last_error: Exception | None = None
     running_feedback = feedback
-    for attempt in range(retries + 1):
-        response = client.messages.create(
-            model=MODEL,
+    total_attempts = retries + 1 + FALLBACK_RETRIES
+    for attempt in range(total_attempts):
+        model_this_attempt = MODEL if attempt <= retries else FALLBACK_MODEL
+        if attempt == total_attempts - 1:
+            # 2026-07-31: real live finding -- a spec with an elaborate
+            # conditional micro-instruction (here: "pick exactly one of
+            # three glitch mechanisms, optionally add a second that must
+            # differ from the first") reliably stalled BOTH models across
+            # every earlier attempt in this call, never completing all 3
+            # required tool calls. Escalating feedback text and a stronger
+            # model didn't fix it -- the instruction's own complexity is
+            # the likely blocker, not the model or the wording. Last resort:
+            # explicitly grant permission to drop the hardest, most optional
+            # part of the spec (the glitch detail is real creative color,
+            # but a working plain loop beats no leaf at all) rather than
+            # burning the final attempt on the exact same request that just
+            # failed N times running.
+            running_feedback = (
+                f"{running_feedback + ' ' if running_feedback else ''}"
+                f"FINAL ATTEMPT -- every previous attempt at this leaf failed "
+                f"to complete. Radically simplify: implement ONLY the core "
+                f"pattern (the preset, the harmony, the repeating note "
+                f"figure) and SKIP any glitch/deviation instruction, any "
+                f"'exactly one of these mechanisms' choice, and any "
+                f"automation calls entirely. A plain, unvarying, correctly-"
+                f"structured loop with all 3 required tool calls is far "
+                f"better than another incomplete attempt at the full spec. "
+                f"Emit apply_surge_preset, then create_midi_item, then "
+                f"add_midi_notes_batch, all three, and stop there."
+            )
+        response = _create_with_connection_retry(
+            client,
+            model=model_this_attempt,
             max_tokens=8192,  # a dense preset with many overrides plus a
                               # multi-chord note pattern can still overflow
                               # 4096 across all 3+ tool calls in one turn --
@@ -495,7 +695,7 @@ timid one."""
         ops = [{"tool": block.name, "args": block.input}
                for block in response.content if block.type == "tool_use"]
         try:
-            _validate_ops(ops, valid_overrides)
+            _validate_ops(ops, valid_overrides, set(preset_names))
             if duration_s is not None:
                 notes_op = next(op for op in ops if op["tool"] == "add_midi_notes_batch")
                 item_op = next(op for op in ops if op["tool"] == "create_midi_item")
@@ -520,7 +720,14 @@ timid one."""
                 # otherwise (the original, still-correct default for the
                 # common case of a leaf meant to fill its whole section).
                 item_length_beats = item_op["args"]["length"] * tempo_bpm / 60.0
-                item_is_deliberately_short = 0 < item_length_beats < duration_beats
+                raw_pattern_span = (
+                    max(n["start_beat"] + n["length_beats"] for n in raw_notes)
+                    if raw_notes else 0.0
+                )
+                item_is_deliberately_short = (
+                    0 < item_length_beats < duration_beats
+                    and not _spec_wants_full_section_tiling(node.spec)
+                )
                 effective_duration_beats = (
                     item_length_beats if item_is_deliberately_short else duration_beats
                 )
@@ -536,13 +743,13 @@ timid one."""
                 # duration) so a deliberately short one-shot item -- see
                 # above -- is never forced into a fabricated 24-beat pattern.
                 if (node.prominence == "foreground" and duration_s >= 20 and raw_notes
-                        and effective_duration_beats >= MIN_FOREGROUND_ARC_BEATS):
-                    pattern_span = max(n["start_beat"] + n["length_beats"] for n in raw_notes)
+                        and effective_duration_beats >= MIN_FOREGROUND_ARC_BEATS
+                        and not _spec_wants_deliberate_stasis(node.spec)):
                     min_required = min(MIN_FOREGROUND_ARC_BEATS, effective_duration_beats)
-                    if pattern_span < min_required:
+                    if raw_pattern_span < min_required:
                         raise ValueError(
                             f"foreground leaf on a {duration_s:.0f}s section authored "
-                            f"only {pattern_span:.1f} beats before its pattern would "
+                            f"only {raw_pattern_span:.1f} beats before its pattern would "
                             f"repeat -- the OVERRIDE instruction requires at least "
                             f"{MIN_FOREGROUND_ARC_BEATS:.0f} beats structured as 3-4 "
                             f"genuinely different phrases. Re-read that instruction: "
@@ -616,19 +823,49 @@ timid one."""
                     f"encouraged, but it does NOT substitute for this -- the "
                     f"note content itself must be longer and non-repeating."
                 )
+            elif "expected op sequence to start with" in str(e) and attempt >= 1:
+                # 2026-07-31: hit live 3 separate times in a row (5/5 retries
+                # failing identically each time) for the same failure shape --
+                # the model stops after 2 tool_use blocks (apply_surge_preset,
+                # create_midi_item) and never emits add_midi_notes_batch, even
+                # though a flat restatement of "you emitted [...], expected
+                # [...]" is the feedback each retry. An ISOLATED fresh call
+                # against the same spec (no retry history) succeeded instantly
+                # with all 3+ calls present -- so this isn't the model being
+                # structurally incapable of the request, it's the model
+                # getting stuck repeating the same truncated shape once
+                # already in a retry. Same fix philosophy as the beats case
+                # above: an explicit, escalating override beats a flat repeat
+                # of the same diagnostic message.
+                running_feedback = (
+                    f"{feedback + ' ' if feedback else ''}"
+                    f"OVERRIDE -- this is attempt {attempt + 2} at this leaf. "
+                    f"Your previous {attempt + 1} attempt(s) all stopped after "
+                    f"only {len(str(e).split('model emitted ')[-1].split(','))} "
+                    f"tool call(s) instead of continuing on to emit ALL required "
+                    f"calls in this SAME turn: {e} "
+                    f"You MUST emit apply_surge_preset, THEN create_midi_item, "
+                    f"THEN add_midi_notes_batch -- all three, as three separate "
+                    f"tool_use blocks, in that exact order, in this one response, "
+                    f"before you stop. Do not treat apply_surge_preset or "
+                    f"create_midi_item as a complete answer on their own -- "
+                    f"a leaf with no notes is not a valid leaf."
+                )
             else:
                 running_feedback = (
                     f"{feedback + ' ' if feedback else ''}Your previous attempt was "
                     f"structurally invalid: {e}. Fix this specific problem."
                 )
     raise RuntimeError(
-        f"emit_leaf_implementation produced an invalid plan {retries + 1} times "
-        f"in a row: {last_error}. Final attempt's raw ops: {json.dumps(ops)}. "
+        f"emit_leaf_implementation produced an invalid plan {total_attempts} times "
+        f"in a row ({retries + 1} on {MODEL}, {FALLBACK_RETRIES} on {FALLBACK_MODEL}): "
+        f"{last_error}. Final attempt's raw ops: {json.dumps(ops)}. "
         f"spec was: {node.spec!r}"
     )
 
 
-def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None) -> None:
+def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None,
+                   valid_preset_names: set[str] | None = None) -> None:
     """Fail loudly on a malformed plan rather than silently patching it --
     per Leaf's own definition, a leaf has no remaining creative sub-decision,
     so there's nothing legitimate to improvise here if the model got the
@@ -653,6 +890,20 @@ def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None) -> N
             f"unreliable) -- pick a different preset even though this name "
             f"may feel familiar/plausible"
         )
+    if valid_preset_names is not None and preset_path not in valid_preset_names:
+        # Same failure shape as EXCLUDED_PRESETS above, just the opposite
+        # direction: the model invents a plausible Category/Name.fxp combo
+        # (real name, wrong category) that was never actually in the offered
+        # catalog. Hit live building section 1 of the new song -- "Plucks/
+        # Metal Pluck.fxp" doesn't exist (it's "FX/Metal Pluck.fxp"),
+        # crashed the whole section with an uncaught FileNotFoundError deep
+        # in apply_surge_preset instead of a normal retry-with-feedback.
+        raise ValueError(
+            f"preset_path {preset_path!r} is not in the offered preset "
+            f"catalog -- it does not exist on disk. Pick an exact name from "
+            f"the list you were given, copied verbatim including its "
+            f"category folder."
+        )
     if ops[2]["args"].get("item_index") != 0:
         raise ValueError(
             f"add_midi_notes_batch must use item_index=0 (the placeholder for "
@@ -665,6 +916,22 @@ def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None) -> N
             "known preset-attack silence failures, just structural instead "
             "of timbral"
         )
+    # 2026-07-31: hit live -- a note missing 'length_beats' crashed with an
+    # uncaught KeyError deep in the post-processing (tiling/clamping) below,
+    # bypassing the retry-with-feedback loop entirely and killing the whole
+    # song build instead of giving the model one more chance. Required-key
+    # validation belongs here, at the same structural-checking layer as
+    # every other _validate_ops rule, so a malformed note is a normal
+    # ValueError retry like any other, not a fatal crash.
+    required_note_keys = ("pitch", "velocity", "start_beat", "length_beats")
+    for i, note in enumerate(ops[2]["args"]["notes"]):
+        missing = [k for k in required_note_keys if k not in note]
+        if missing:
+            raise ValueError(
+                f"add_midi_notes_batch note {i} is missing required key(s) "
+                f"{missing} (note was {note!r}) -- every note needs all of "
+                f"{list(required_note_keys)}"
+            )
     if valid_overrides is not None:
         overrides = ops[0]["args"].get("overrides") or {}
         invalid = set(overrides) - valid_overrides

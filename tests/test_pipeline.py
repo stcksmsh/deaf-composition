@@ -36,8 +36,10 @@ class _FakeResponse:
 class _FakeMessages:
     def __init__(self, responses):
         self._responses = list(responses)
+        self.calls = []
 
     def create(self, **kwargs):
+        self.calls.append(kwargs)
         return self._responses.pop(0)
 
 
@@ -89,11 +91,13 @@ class FakeExecutor:
         self.remeasure_states = dict(remeasure_states or {})
         self.applied_fixes = []
         self.gains_set = []
+        self.execute_leaf_calls = []  # (node_id, ops, roster_role_id) per call
 
     def test_attack(self, track_index, fx_index, preset_path):
         return self.attack_measurements.pop(0)
 
-    def execute_leaf(self, node_id, ops):
+    def execute_leaf(self, node_id, ops, roster_role_id=None):
+        self.execute_leaf_calls.append((node_id, ops, roster_role_id))
         return self.leaf_states.pop(0)
 
     def apply_fix(self, fix):
@@ -172,6 +176,117 @@ class TestRunLeafCycle(unittest.TestCase):
         self.assertEqual(result.attempts, 2)
         self.assertTrue(result.escalated)
         self.assertIsNotNone(result.escalation_payload)
+
+    def test_retry_emission_gets_duration_s_so_notes_are_tiled(self):
+        """2026-08-02: real bug found live -- every retry used to call
+        emit_leaf_implementation with duration_s left at its default
+        (None), which silently skips tile_notes_to_duration entirely. A
+        leaf that failed review once and got a short raw pattern on retry
+        kept that pattern un-tiled, playing a few seconds then going dead
+        silent for the rest of its section. duration_s/tempo_bpm must reach
+        the retry's emission, not just attempt 1's."""
+        node, _ = make_node()  # spec encodes "16.0s at 120bpm"
+        # Both attempts emit the same short single-note (8-beat) pattern;
+        # attempt 1 fails review and retries, attempt 2 is the one under
+        # test here.
+        client = _FakeClient([_emit_response(), _emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-52.0), _state(-15.0)])
+        failed_review = ReviewState(status=ReviewStatus.FAILED,
+                                     reasons=("measured distance 20 exceeds threshold 4",))
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   side_effect=[
+                       (failed_review, {"measured": {"distance": 20.0},
+                                        "embedding": {"distance": 0.5}}),
+                       (passed_review, {"measured": {"distance": 1.0},
+                                        "embedding": {"distance": 0.1}}),
+                   ]):
+            pipeline.run_leaf_cycle(node, client, executor, library={},
+                                     max_attempts=2, duration_s=16.0, tempo_bpm=120.0)
+        self.assertEqual(len(executor.execute_leaf_calls), 2)
+        _, retry_ops, _ = executor.execute_leaf_calls[1]
+        notes_op = next(op for op in retry_ops if op["tool"] == "add_midi_notes_batch")
+        # duration_s=16.0 at 120bpm = 32 beats; the raw pattern is one
+        # 8-beat note, so a real tile fills 4 repeats (0/8/16/24), not 1.
+        self.assertEqual(len(notes_op["args"]["notes"]), 4)
+
+    def test_roster_role_id_is_forwarded_to_execute_leaf(self):
+        """2026-08-01: scheduler.py's build_tree() stamps roster_role_id
+        onto a leaf's implementation at plan time -- run_leaf_cycle must
+        read it back off the node and pass it through to execute_leaf so
+        SectionExecutor can name a fresh track by role instead of node_id."""
+        node, _ = make_node()
+        node.body.implementation["roster_role_id"] = "kick"
+        client = _FakeClient([_emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            pipeline.run_leaf_cycle(node, client, executor, library={})
+        self.assertEqual(len(executor.execute_leaf_calls), 1)
+        _, _, roster_role_id = executor.execute_leaf_calls[0]
+        self.assertEqual(roster_role_id, "kick")
+
+    def test_no_roster_role_id_forwards_none(self):
+        node, _ = make_node()
+        client = _FakeClient([_emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            pipeline.run_leaf_cycle(node, client, executor, library={})
+        _, _, roster_role_id = executor.execute_leaf_calls[0]
+        self.assertIsNone(roster_role_id)
+
+    def test_human_feedback_seeds_the_first_emission_prompt(self):
+        """2026-08-01 escalation-gate fix: scripts/resolve_escalation.py's
+        `regen` action passes a real human's listening note in as
+        human_feedback -- it must actually reach the first
+        emit_leaf_implementation call's prompt, not just be silently
+        accepted and ignored."""
+        node, _ = make_node()
+        client = _FakeClient([_emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            result = pipeline.run_leaf_cycle(
+                node, client, executor, library={},
+                human_feedback="too screechy in the high end, pick something warmer",
+            )
+        self.assertFalse(result.escalated)
+        self.assertEqual(len(client.messages.calls), 1)
+        prompt = client.messages.calls[0]["messages"][0]["content"]
+        self.assertIn("too screechy in the high end, pick something warmer", prompt)
+
+    def test_initial_ops_wins_over_human_feedback_on_attempt_one(self):
+        """If both are given, the reused first draft takes attempt 1 (no
+        emission call happens at all) -- human_feedback is meant for a
+        fresh re-emission, so this documents that combining them is a
+        no-op for the feedback, not a silent conflict."""
+        node, _ = make_node()
+        client = _FakeClient([])
+        executor = FakeExecutor(leaf_states=[_state(-15.0)])
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        initial_ops = [
+            {"tool": "apply_surge_preset",
+             "args": {"track_index": 7, "fx_index": 0, "preset_path": "Plucks/Metallic.fxp"}},
+            {"tool": "create_midi_item", "args": {"track_index": 7, "position": 0, "length": 16}},
+            {"tool": "add_midi_notes_batch", "args": {"track_index": 7, "item_index": 0, "notes": [
+                {"pitch": 60, "velocity": 100, "start_beat": 0, "length_beats": 8}]}},
+        ]
+        with patch("planner.pipeline.review_leaf",
+                   return_value=(passed_review, {"measured": {"distance": 1.0},
+                                                  "embedding": {"distance": 0.1}})):
+            result = pipeline.run_leaf_cycle(
+                node, client, executor, library={},
+                initial_ops=initial_ops, human_feedback="ignored on attempt 1",
+            )
+        self.assertFalse(result.escalated)
+        self.assertEqual(len(client.messages.calls), 0)
 
 
 class TestRunCompositionFixCycle(unittest.TestCase):
