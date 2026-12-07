@@ -10,3 +10,8 @@ state/
 reference_library.json
 manifest.json
 .env
+
+# critic (phase 0)
+critic/data/faulted/
+critic/.venv/
+!critic/data/manifest.json
