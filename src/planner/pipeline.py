@@ -39,10 +39,19 @@ class Executor(Protocol):
         for the exact live steps)."""
         ...
 
-    def execute_leaf(self, node_id: str, ops: list[dict]) -> dict:
+    def execute_leaf(self, node_id: str, ops: list[dict],
+                      roster_role_id: str | None = None) -> dict:
         """Run ops (apply_surge_preset/create_midi_item/add_midi_notes_batch
         + render) against the real project, return the built `state` dict
-        (measured + embedding) for the resulting render."""
+        (measured + embedding) for the resulting render.
+
+        roster_role_id (2026-08-01): the leaf's persistent instrument-roster
+        binding (scheduler.py's build_tree() stamps this onto every leaf's
+        implementation), passed through so a fresh track can be NAMED by
+        its role ("kick", "lead_arp") instead of the deepest leaf's node_id
+        -- clearer once a track is reused across several sections' worth of
+        leaves. Optional/backward-compatible: None for any caller not using
+        the roster feature (falls back to node_id-based naming)."""
         ...
 
     def apply_fix(self, fix: dict) -> None:
@@ -79,11 +88,50 @@ ATTACK_CHECK_MAX_RETRIES = 2
 
 
 def run_leaf_cycle(node: Node, client, executor: Executor, library,
-                    max_attempts: int = escalation.DEFAULT_MAX_ATTEMPTS) -> LeafCycleResult:
+                    max_attempts: int = escalation.DEFAULT_MAX_ATTEMPTS,
+                    initial_ops: list[dict] | None = None,
+                    human_feedback: str | None = None,
+                    duration_s: float | None = None,
+                    tempo_bpm: float = 120.0,
+                    time_signature_numerator: int = 4) -> LeafCycleResult:
     """One leaf's full lifecycle: emit -> (attack-check gate, if the pattern
     needs it) -> execute -> review -> escalation.decide() -> retry with
     feedback, or stop. Mirrors exactly the manual sequence run by hand for
-    the noise leaf and the percussion leaf this session, as reusable code."""
+    the noise leaf and the percussion leaf this session, as reusable code.
+
+    initial_ops: reuse an already-emitted first draft (e.g. scheduler.py's
+    plan-time emit_leaf_implementation call, already paid for) on attempt 1
+    instead of calling emit_leaf_implementation again -- avoids a redundant
+    model call for the common case where the first draft simply passes.
+    Only attempt 1 gets this treatment; every retry after a real FAIL always
+    re-emits with feedback, same as before.
+
+    human_feedback (2026-08-01, the escalation-gate fix): seeds attempt 1's
+    feedback with a real human's listening note instead of None -- the
+    mechanism scripts/resolve_escalation.py's `regen` action uses to turn
+    "I don't like this leaf" into an actual re-emission, reusing the exact
+    same retry/escalate machinery a FAILED automated review already uses,
+    rather than a separate one-off code path. Mutually exclusive with
+    initial_ops in practice (a human regen request wants a fresh emission,
+    not the reused first draft) -- if both are somehow given, initial_ops
+    wins on attempt 1 and human_feedback is simply unused, same as passing
+    it with no effect.
+
+    duration_s/tempo_bpm/time_signature_numerator (2026-08-02): real bug
+    found live -- every RETRY emission in this loop (attempt 2+, and every
+    human `regen`) called emit_leaf_implementation with these left at their
+    defaults (duration_s=None, tempo_bpm=120.0), silently skipping
+    tile_notes_to_duration entirely (that whole block is gated on
+    `duration_s is not None`) and using the wrong tempo for the leaf's
+    beat math whenever the song wasn't 120bpm. scheduler.py's plan-time
+    call always passed these correctly; only the LIVE retry path lost
+    them, since retries call emit_leaf_implementation with just
+    (node, client, feedback=...). Symptom confirmed live: an escalated
+    leaf's kept content was a raw ~2-bar untiled fragment instead of a
+    pattern tiled across the whole section, reading as \"plays a few
+    seconds then goes dead silent.\" Callers must now pass the real
+    section duration/tempo/time-signature through explicitly (same
+    values scheduler.py used originally), not rely on a default."""
     from leaf_emit import (  # noqa: E402 -- see scripts/leaf_emit.py's own
         emit_leaf_implementation,   # docstring for why this lives in scripts/,
         feedback_for_attack_failure,  # not src/planner/: no standalone REAPER
@@ -92,14 +140,21 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
     )                                  # package module, before this pipeline
                                        # existed to import it from.
 
-    feedback: str | None = None
+    feedback: str | None = human_feedback
     attempt = 0
     attack_retries = 0
 
     while True:
         attempt += 1
-        impl = emit_leaf_implementation(node, client, feedback=feedback)
-        ops = impl["ops"]
+        if attempt == 1 and initial_ops is not None:
+            ops = initial_ops
+            impl = {"ops": ops, "source": "reused-plan-time-draft"}
+        else:
+            impl = emit_leaf_implementation(
+                node, client, feedback=feedback, duration_s=duration_s,
+                tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
+            )
+            ops = impl["ops"]
 
         if needs_attack_check(ops):
             preset_path = ops[0]["args"]["preset_path"]
@@ -120,7 +175,8 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
                     continue
 
         node.body.implementation.update(impl)
-        state = executor.execute_leaf(node.node_id, ops)
+        roster_role_id = node.body.implementation.get("roster_role_id")
+        state = executor.execute_leaf(node.node_id, ops, roster_role_id=roster_role_id)
         review, score = review_leaf(node, state, library)
         decision = escalation.decide(node, review, attempt=attempt, score=score,
                                       max_attempts=max_attempts)

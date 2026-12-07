@@ -227,11 +227,29 @@ def score_embedding(vectors: list, envelope: dict) -> dict:
 
 
 def score_node(state: dict, library: dict, section_type: str) -> dict:
-    """Score a return-channel state.json against one section type's envelope."""
+    """Score a return-channel state.json against one section type's envelope.
+
+    2026-07-31: arc.py's own skeleton prompt deliberately invites the model
+    to name a section type beyond the reference library's fixed five
+    (plan's "real creative freedom over structure" -- see arc.py) if the
+    composition genuinely calls for it. That's a legitimate creative
+    choice, not an error, so an unrecognized section_type must NOT raise --
+    a hard crash here would kill an entire song build over one section
+    exercising freedom the arc planner explicitly offers. There is
+    structurally no way to grade "distance into an envelope" that doesn't
+    exist (plan §4.1: targets must be grounded in real audio, an invented
+    envelope is meaningless), so this returns a real, ungraded result
+    instead -- `envelope_available: False`, both distances None. The caller
+    (review.review_leaf) is responsible for treating that as "not checked"
+    rather than "failed.\""""
     envelope = library.get(section_type)
     if envelope is None:
-        raise KeyError(f"no envelope for section type {section_type!r}; "
-                       f"have {sorted(library)}")
+        return {
+            "section_type": section_type,
+            "envelope_available": False,
+            "measured": {"zscores": {}, "distance": None},
+            "embedding": {"nearest_cosine": None, "centroid_cosine": None, "distance": None},
+        }
 
     vectors = state.get("embedding_windows")
     if vectors:
@@ -241,6 +259,7 @@ def score_node(state: dict, library: dict, section_type: str) -> dict:
 
     return {
         "section_type": section_type,
+        "envelope_available": True,
         "measured": score_measured(state["measured"], envelope["measured_stats"]),
         "embedding": score_embedding(vectors or [], envelope),
     }

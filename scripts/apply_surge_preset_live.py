@@ -32,6 +32,23 @@ def set_param(track, fx, index, norm):
         raise RuntimeError(f"SetParam failed for index {index}: {resp}")
 
 
+def set_params_batch(track, fx, pairs):
+    """pairs: [(param_index, normalized_value), ...] -- ONE bridge round-trip
+    for however many params, via reaper_mcp_bridge.lua's TrackFX_SetParamsBatch
+    (added 2026-07-31). Confirmed live: applying one real preset's ~513 params
+    one TrackFX_SetParam call at a time took ~3.5-4 minutes, almost entirely
+    file-round-trip latency (measured CPU time was seconds across that whole
+    wall-clock stretch, via scripts/build_preset_descriptors.py) -- this is
+    the actual fix, not a workaround, since REAPER has no reason to need a
+    full file-protocol round-trip between two SetParam calls on the same FX."""
+    if not pairs:
+        return 0
+    resp = call("TrackFX_SetParamsBatch", [track, fx, [[idx, val] for idx, val in pairs]])
+    if not resp.get("ok"):
+        raise RuntimeError(f"SetParamsBatch failed: {resp}")
+    return resp.get("count", len(pairs))
+
+
 def format_value(track, fx, index, norm):
     resp = call("TrackFX_FormatParamValueNormalized", [track, fx, index, norm])
     if not resp.get("ok"):
@@ -39,8 +56,18 @@ def format_value(track, fx, index, norm):
     return resp["ret"]
 
 
+def format_values_batch(track, fx, index, normalized_values):
+    """Same batching fix as set_params_batch, applied to the OTHER hot path:
+    probe_enum_size below used to cost 61 round-trips (one per scan point)
+    PER state-dependent enum param -- now 1."""
+    resp = call("TrackFX_FormatParamValuesBatch", [track, fx, index, list(normalized_values)])
+    if not resp.get("ok"):
+        raise RuntimeError(f"FormatParamValuesBatch failed for index {index}: {resp}")
+    return resp["ret"]
+
+
 def probe_enum_size(track, fx, index, scan_points=61):
-    labels = [format_value(track, fx, index, i / (scan_points - 1)) for i in range(scan_points)]
+    labels = format_values_batch(track, fx, index, [i / (scan_points - 1) for i in range(scan_points)])
     distinct = 1
     for a, b in zip(labels, labels[1:]):
         if a != b:
@@ -62,19 +89,25 @@ def apply_preset(fxp_path, track, fx, verbose=False):
     """
     plan, needs_live_subtype, stats = build_apply_plan(fxp_path)
 
-    for entry in plan:
-        set_param(track, fx, entry["index"], entry["normalized"])
+    set_params_batch(track, fx, [(entry["index"], entry["normalized"]) for entry in plan])
     if verbose:
         print(f"applied {len(plan)} params directly")
 
+    # Order matters (see module docstring): each subtype's enum size can only
+    # be probed correctly once its slot's own Type param (set in the batch
+    # above) is live, so probing happens strictly after that batch lands --
+    # but the RESULTING subtype values are still batched into one call below,
+    # not applied one at a time.
     subtype_details = []
+    subtype_pairs = []
     for entry in needs_live_subtype:
         n = probe_enum_size(track, fx, entry["index"])
         norm = max(0.0, min(1.0, entry["raw"] / (n - 1))) if n > 1 else 0.0
-        set_param(track, fx, entry["index"], norm)
+        subtype_pairs.append((entry["index"], norm))
         subtype_details.append({**entry, "enum_size": n, "normalized": norm})
         if verbose:
             print(f"  {entry['name']}: raw={entry['raw']} enum_size={n} -> normalized={norm:.4f}")
+    set_params_batch(track, fx, subtype_pairs)
     if verbose:
         print(f"applied {len(needs_live_subtype)} state-dependent subtype params")
 

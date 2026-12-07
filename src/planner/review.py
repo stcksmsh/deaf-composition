@@ -92,19 +92,38 @@ def review_leaf(node: Node, state: dict, library: dict) -> tuple[ReviewState, di
     embedding_dist = score["embedding"]["distance"]
 
     reasons = []
+    if not score.get("envelope_available", True):
+        # arc.py's own skeleton prompt can legitimately name a section type
+        # the reference library has no envelope for (real creative freedom
+        # over structure, not a mistake) -- reference.score_node already
+        # refuses to invent a target for that case (plan §4.1: a target
+        # must be grounded in real audio or scoring against it is
+        # meaningless), so there is nothing here to grade. Pass this check
+        # rather than fail a leaf for a gap in the reference library, and
+        # say so plainly for anyone reading review history later.
+        reasons_note = (
+            f"no reference envelope for section_type {ac.target_section_type!r} "
+            f"-- reference-distance criteria skipped, not checked"
+        )
+        own_criteria_met = True
+        review = ReviewState(
+            status=ReviewStatus.PASSED, reasons=(reasons_note,), own_criteria_met=True,
+        )
+        return review, score
+
     if ac.max_measured_distance is not None and (
         measured_dist is None or measured_dist > ac.max_measured_distance
     ):
         reasons.append(
-            f"measured distance {measured_dist:.3f} exceeds threshold "
-            f"{ac.max_measured_distance}"
+            f"measured distance {measured_dist if measured_dist is None else round(measured_dist, 3)} "
+            f"exceeds threshold {ac.max_measured_distance}"
         )
     if ac.max_embedding_distance is not None and (
         embedding_dist is None or embedding_dist > ac.max_embedding_distance
     ):
         reasons.append(
-            f"embedding distance {embedding_dist:.3f} exceeds threshold "
-            f"{ac.max_embedding_distance}"
+            f"embedding distance {embedding_dist if embedding_dist is None else round(embedding_dist, 3)} "
+            f"exceeds threshold {ac.max_embedding_distance}"
         )
 
     own_criteria_met = not reasons

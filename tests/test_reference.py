@@ -230,9 +230,21 @@ class TestScoreNode(unittest.TestCase):
         result = reference.score_node(state, library, "drop")
         self.assertAlmostEqual(result["embedding"]["nearest_cosine"], 1.0, places=5)
 
-    def test_unknown_section_type_raises(self):
-        with self.assertRaises(KeyError):
-            reference.score_node({"measured": {}}, {"drop": {}}, "intro")
+    def test_unknown_section_type_returns_ungraded_result_instead_of_raising(self):
+        """2026-07-31: arc.py's skeleton prompt can legitimately name a
+        section type the library has no envelope for (real creative
+        freedom over structure, not an error) -- must not crash a whole
+        song build over it."""
+        result = reference.score_node({"measured": {}}, {"drop": {}}, "intro")
+        self.assertFalse(result["envelope_available"])
+        self.assertIsNone(result["measured"]["distance"])
+        self.assertIsNone(result["embedding"]["distance"])
+
+    def test_known_section_type_marks_envelope_available(self):
+        library = {"drop": {"measured_stats": {}, "embedding_vectors": [],
+                             "embedding_centroid": None}}
+        result = reference.score_node({"measured": {}}, library, "drop")
+        self.assertTrue(result["envelope_available"])
 
 
 class TestLibraryRoundtrip(unittest.TestCase):
