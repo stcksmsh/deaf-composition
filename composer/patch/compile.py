@@ -425,8 +425,8 @@ class Compiler:
             b.snapshots[name] = (sid, line, pairs)
 
 
-def compile_source(text, meta_text, score, kabl_dir, kabl_commit, diags):
-    """Compile DSL `text` against a cue score (its meta.json text and its score.json data).
+def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
+    """Compile DSL `text` against a cue score's score.meta.json text.
     Appends every problem to `diags`, sorted by line; returns the outputs only when there are none:
     (patch, stems {voice: patch}, binding, patch_meta)."""
     pinned, kinds = kabl.load_modules()
@@ -444,8 +444,10 @@ def compile_source(text, meta_text, score, kabl_dir, kabl_commit, diags):
         text_bpm, line = src.tempo
         try:
             bpm = units.to_raw(text_bpm, "bpm", *kinds["clock"]["params"]["bpm"][:2])
-            if bpm != float(score["tempo_bpm"]):
-                diags.append(Diag(line, "tempo", f"{text_bpm} does not match the cue score's tempo {score['tempo_bpm']:g}"))
+            if "tempo_bpm" not in meta:
+                diags.append(Diag(line, "tempo", "score.meta.json has no tempo_bpm; regenerate it with 'python -m composer.cuescore meta'"))
+            elif bpm != float(meta["tempo_bpm"]):
+                diags.append(Diag(line, "tempo", f"{text_bpm} does not match the cue score's tempo {meta['tempo_bpm']:g}"))
         except units.UnitError as e:
             diags.append(Diag(line, "tempo", str(e)))
             bpm = None

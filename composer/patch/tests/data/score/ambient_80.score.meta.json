@@ -536,5 +536,6 @@
       "name": "fade",
       "start_bar": 88
     }
-  ]
+  ],
+  "tempo_bpm": 80.0
 }

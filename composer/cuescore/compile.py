@@ -23,6 +23,29 @@ def load_binding(obj):
     return morph
 
 
+def score_meta(score):
+    """The score.meta.json dict of a valid parsed score. Needs no binding."""
+    sections = sorted(score.sections, key=lambda x: x.start)
+    return {
+        "schema": META_SCHEMA,
+        "roster": list(score.roster),
+        "cues": [{"index": c.index, "name": c.name, "voices": list(c.voices)} for c in score.cues.values()],
+        "activity": [[v for v in score.roster if v in bar] for bar in activity(score)],
+        "sections": [{"name": s.name, "start_bar": s.start, "bars": s.bars, "line": s.line} for s in sections],
+        "hard_cuts": [{"bar": e.bar, "reason": e.reason, "line": e.line}
+                      for e in score.events if e.kind == "hard_cut"],
+        "tempo_bpm": float(score.tempo),
+    }
+
+
+def meta_only(text):
+    """Return (meta dict, []) or (None, diagnostics): the sidecar compile writes, without a binding."""
+    score, diags = check(text)
+    if diags:
+        return None, diags
+    return score_meta(score), []
+
+
 def compile_score(text, binding):
     """Return (score dict, meta dict, []) or (None, None, diagnostics)."""
     morph = load_binding(binding)
@@ -58,16 +81,7 @@ def compile_score(text, binding):
         "sections": [{"name": s.name, "start_bar": s.start, "bars": s.bars} for s in sections],
         "events": events,
     }
-    meta = {
-        "schema": META_SCHEMA,
-        "roster": list(score.roster),
-        "cues": [{"index": c.index, "name": c.name, "voices": list(c.voices)} for c in score.cues.values()],
-        "activity": [[v for v in score.roster if v in bar] for bar in activity(score)],
-        "sections": [{"name": s.name, "start_bar": s.start, "bars": s.bars, "line": s.line} for s in sections],
-        "hard_cuts": [{"bar": e.bar, "reason": e.reason, "line": e.line}
-                      for e in score.events if e.kind == "hard_cut"],
-    }
-    return out, meta, []
+    return out, score_meta(score), []
 
 
 def dumps(obj):

@@ -87,5 +87,6 @@
       "name": "a",
       "start_bar": 0
     }
-  ]
+  ],
+  "tempo_bpm": 120.0
 }

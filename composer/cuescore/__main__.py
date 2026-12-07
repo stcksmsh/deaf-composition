@@ -1,15 +1,17 @@
 """python -m composer.cuescore check <track.cue>
+python -m composer.cuescore meta <track.cue> --out <score.meta.json>
 python -m composer.cuescore compile <track.cue> --binding <binding.json> --out <score.json>
 
 Exit 0 when the score is valid, 1 when it has errors (printed one per line), 2 when a file
-cannot be read. compile writes score.meta.json next to --out.
+cannot be read. compile writes score.meta.json next to --out; meta writes only that sidecar,
+needs no binding, and is what the patch compiler reads before a binding exists.
 """
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from .compile import compile_score, dumps, load_binding
+from .compile import compile_score, dumps, load_binding, meta_only
 from .validate import check
 
 
@@ -25,6 +27,9 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="validate only")
     c.add_argument("cue")
+    m = sub.add_parser("meta", help="validate and write score.meta.json only (no binding)")
+    m.add_argument("cue")
+    m.add_argument("--out", required=True)
     k = sub.add_parser("compile", help="validate and write score.json and score.meta.json")
     k.add_argument("cue")
     k.add_argument("--binding", required=True)
@@ -40,6 +45,8 @@ def main(argv=None):
 
     if a.cmd == "check":
         _, diags = check(text)
+    elif a.cmd == "meta":
+        meta, diags = meta_only(text)
     else:
         try:
             load_binding(binding)
@@ -54,6 +61,8 @@ def main(argv=None):
     if a.cmd == "compile":
         Path(a.out).write_text(dumps(score), encoding="utf-8")
         meta_path(a.out).write_text(dumps(meta), encoding="utf-8")
+    elif a.cmd == "meta":
+        Path(a.out).write_text(dumps(meta), encoding="utf-8")
     print(f"ok: {a.cue}")
     return 0
 

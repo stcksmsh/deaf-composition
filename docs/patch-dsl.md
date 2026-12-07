@@ -6,17 +6,25 @@ and the mix bus. The compiler turns it into a kabl patch directory, one stem pat
 and the `binding.json` that `composer.cuescore` needs.
 
 ```
-python3 -m composer.patch compile <track.patch> --score-meta <score.meta.json> --kabl <kabl dir> --out <dir>
+python3 -m composer.patch compile <track.patch> --score-meta <score.meta.json> --kabl <kabl dir> --out <dir> [--force]
 ```
 
-- `--score-meta` is the `score.meta.json` that `composer.cuescore compile` wrote; its
-  `score.json` must sit beside it. The patch's tempo must equal the score's, its voices must
-  equal the score's roster, and its `bank` statements name the score's cues.
+- `--score-meta` is the cue score's `score.meta.json`, from `composer.cuescore meta` (which
+  needs no binding) or `compile`. The patch's tempo must equal the score's `tempo_bpm`, its
+  voices must equal the score's roster, and its `bank` statements name the score's cues.
 - `--kabl` is a kabl checkout at the commit pinned in `composer/patch/data/modules.json`; the
   compiler reads `composites/<name>/v1.json` from it and refuses another commit.
 - `--out` receives `patch/`, `stems/<voice>/` (the full patch with every other voice's mixer
   level at 0), `binding.json` and `patch.meta.json` (the ids of every voice's modules,
   sequencer, mixer slot and macro cable). Output is byte-identical for the same inputs.
+  `--out` must not exist or be empty (exit 2 otherwise); with `--force` an existing `--out`
+  is deleted once the patch compiles without errors, so stems of removed voices do not linger.
+
+A track is built in this order:
+
+1. `python3 -m composer.cuescore meta track.cue --out track.score.meta.json`
+2. `python3 -m composer.patch compile track.patch --score-meta track.score.meta.json --kabl <kabl dir> --out <dir>`
+3. `python3 -m composer.cuescore compile track.cue --binding <dir>/binding.json --out track.score.json`
 
 Errors read `<file>: line N, field 'x': reason`. The compiler reports every error it finds,
 sorted by line, writes nothing and exits 1. A value outside its parameter's range is an

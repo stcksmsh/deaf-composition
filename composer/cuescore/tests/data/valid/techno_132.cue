@@ -33,6 +33,6 @@ at 72  m1 0.7->0.2 over 4 bars log
 at 76  cue break2                       # lead enters
 at 76  m2 0.6->1.0 over 4 bars exp      # short riser back into the drop
 at 80  cue peak
-at 96  morph lead open over 32 beats
+at 96  morph lead open over 16 beats
 at 104 m1 0.2->0.0 over 8 bars lin      # filter closes into the outro
 at 112 cue outro

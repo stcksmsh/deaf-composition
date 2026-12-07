@@ -3,13 +3,17 @@
 The composite packages under data/kabl are copies of kabl's factory composites at the pinned
 commit, so these tests need no kabl checkout.
 """
+import contextlib
+import io
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from composer.patch import kabl, units
+from composer.patch import __main__ as cli, kabl, units
 from composer.patch.compile import StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -18,15 +22,13 @@ EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 PIN, KINDS = kabl.load_modules()
 
 
-def score(name):
-    meta = DATA / "score" / f"{name}.score.meta.json"
-    return meta.read_text(encoding="utf-8"), json.loads((DATA / "score" / f"{name}.score.json").read_text(encoding="utf-8"))
+def score_meta(name):
+    return (DATA / "score" / f"{name}.score.meta.json").read_text(encoding="utf-8")
 
 
 def build(text, name="mini_120", kabl_dir=KABL):
     diags = []
-    meta, sc = score(name)
-    return compile_source(text, meta, sc, kabl_dir, PIN, diags), diags
+    return compile_source(text, score_meta(name), kabl_dir, PIN, diags), diags
 
 
 def mini():
@@ -203,7 +205,7 @@ class Cues(unittest.TestCase):
     def test_voice_mismatch_names_both_files_lines(self):
         text = mini().replace("voice kick", "voice snare")
         _, diags = build(text)
-        meta, _ = score("mini_120")
+        meta = score_meta("mini_120")
         lines = meta.splitlines()
         roster_line = lines.index('  "roster": [') + 1
         self.assertEqual(lines[roster_line].strip().rstrip(","), '"kick"')
@@ -237,6 +239,47 @@ class Invalid(unittest.TestCase):
             self.assertIsNone(out, name)
             self.assertEqual([(d.line, d.field) for d in diags], [(line, fld)], name)
             self.assertIn(reason, diags[0].reason, name)
+
+
+class Cli(unittest.TestCase):
+    def run_cli(self, out, *extra):
+        """main() against the vendored packages, with git reporting the pinned kabl commit."""
+        pinned = subprocess.CompletedProcess([], 0, stdout=PIN + "\n", stderr="")
+        err = io.StringIO()
+        with mock.patch.object(cli.subprocess, "run", return_value=pinned), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = cli.main(["compile", str(DATA / "valid" / "mini_120.patch"),
+                           "--score-meta", str(DATA / "score" / "mini_120.score.meta.json"),
+                           "--kabl", str(KABL), "--out", str(out), *extra])
+        return rc, err.getvalue()
+
+    def test_compiles_into_a_new_or_empty_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.run_cli(Path(tmp) / "new"), (0, ""))
+            self.assertTrue((Path(tmp) / "new" / "binding.json").is_file())
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
+            self.assertEqual(self.run_cli(empty), (0, ""))
+
+    def test_refuses_a_non_empty_out_without_force(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = Path(tmp) / "stems" / "snare" / "meta.toml"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("stale")
+            rc, err = self.run_cli(tmp)
+            self.assertEqual(rc, 2)
+            self.assertIn("exists and is not empty; pass --force", err)
+            self.assertEqual(stale.read_text(), "stale")
+            self.assertFalse((Path(tmp) / "binding.json").exists())
+
+    def test_force_replaces_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stale = Path(tmp) / "stems" / "snare" / "meta.toml"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("stale")
+            self.assertEqual(self.run_cli(tmp, "--force"), (0, ""))
+            self.assertFalse(stale.exists())
+            self.assertEqual(sorted(p.name for p in (Path(tmp) / "stems").iterdir()), ["bass", "kick"])
 
 
 class Determinism(unittest.TestCase):

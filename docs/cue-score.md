@@ -18,13 +18,23 @@ Every error in the file is reported, sorted by line, not just the first.
 
 ```sh
 python -m composer.cuescore check track.cue
+python -m composer.cuescore meta track.cue --out score.meta.json
 python -m composer.cuescore compile track.cue --binding binding.json --out score.json
 ```
 
-`check` validates only and needs no binding. `compile` validates, resolves morph names
-through the binding, and writes `score.json` and `score.meta.json` next to it. Exit code 0
-means valid, 1 means the score has errors (nothing is written), 2 means a file could not be
-read or the binding is malformed.
+`check` validates only and needs no binding. `meta` validates and writes only
+`score.meta.json`, byte-identical to the sidecar `compile` writes; it needs no binding.
+`compile` validates, resolves morph names through the binding, and writes `score.json` and
+`score.meta.json` next to it. Exit code 0 means valid, 1 means the score has errors (nothing
+is written), 2 means a file could not be read or the binding is malformed.
+
+The binding comes from the patch, and the patch is compiled against the score's meta, so a
+track is built in this order:
+
+1. `python -m composer.cuescore meta track.cue --out track.score.meta.json`
+2. `python -m composer.patch compile track.patch --score-meta track.score.meta.json --kabl <kabl> --out <dir>`
+   (`docs/patch-dsl.md`; writes `<dir>/binding.json`)
+3. `python -m composer.cuescore compile track.cue --binding <dir>/binding.json --out track.score.json`
 
 Tests: `python3 -m unittest discover -s composer/cuescore/tests -t .` (stdlib only, Python 3.12).
 
@@ -73,7 +83,7 @@ Every event is `at <bar> <event>`, with `0 <= bar < bars`.
 |---|---|
 | `at 0 cue A1` | launch cue A1 on this downbeat |
 | `at 12 m1 0.2->0.8 over 4 bars exp` | ramp macro 1 (m1-m8) from 0.2 to 0.8 over bars 12-15; curve `lin`, `exp`, `log` or `smooth`; spaces around `->` are allowed |
-| `at 24 morph pad bright over 8 beats` | morph voice `pad` to snapshot `bright` over 8 beats |
+| `at 24 morph pad bright over 8 beats` | morph voice `pad` to snapshot `bright` over 8 beats; at most 16 beats, kabl's longest morph |
 | `at 64 hard_cut "drop falls straight into the outro"` | mark an unprepared boundary on purpose; the reason is required |
 
 A ramp holds at its `to` value after it ends. Ramps on the same macro may not overlap
@@ -179,6 +189,7 @@ Passes: add `at 18 m1 0.0->1.0 over 2 bars lin`, or `at 20 cue b` (one voice).
 | `S09` | a ramp or morph runs past the last bar |
 | `S10` | two ramps on the same macro overlap (reported on the later one) |
 | `S11` | an unknown name: a cue event naming no declared cue, a cue or morph naming a voice not in the roster |
+| `S12` | a morph lasts more than 16 beats (kabl's `MAX_MORPH_BEATS`), on field `over` |
 | `B01` | compile only: the morph voice has no entry in the binding |
 | `B02` | compile only: the voice's binding has no such snapshot |
 
@@ -203,7 +214,8 @@ same score always gives byte-identical files.
 
 For the patch compiler and the critics: `roster`, `cues` (`index`, `name`, `voices`),
 `activity` (one list of sounding voices per bar, in roster order), `sections` (with their
-DSL `line`), and `hard_cuts` (`bar`, `reason`, `line`).
+DSL `line`), `hard_cuts` (`bar`, `reason`, `line`), and `tempo_bpm`, which the patch
+compiler checks its own tempo against. `meta` and `compile` write the same file.
 
 ### binding.json
 
@@ -257,7 +269,7 @@ at 72  m1 0.7->0.2 over 4 bars log
 at 76  cue break2                       # lead enters
 at 76  m2 0.6->1.0 over 4 bars exp      # short riser back into the drop
 at 80  cue peak
-at 96  morph lead open over 32 beats
+at 96  morph lead open over 16 beats
 at 104 m1 0.2->0.0 over 8 bars lin      # filter closes into the outro
 at 112 cue outro
 ```
@@ -287,7 +299,7 @@ section hush   64 24
 section fade   88 16
 
 at 0  cue A
-at 8  morph drone warm over 32 beats    # drone warms up over the last 8 bars of dawn
+at 12 morph drone warm over 16 beats    # drone warms up over the last 4 bars of dawn
 at 16 cue B                             # pulse enters
 at 24 cue C                             # pad enters
 at 32 m1 0.2->0.6 over 16 bars smooth   # swell is 48 bars, so every 16-bar window needs a cue or ramp
