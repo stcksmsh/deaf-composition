@@ -43,6 +43,7 @@ voice bell raw level -18dB
   set 2.decay_ms 900ms
   set 2.sustain 0
   set 2.release_ms 1.5s
+  set 3.gain 0
   cable 1.out 3.in
   cable 2.out 3.cv
   in pitch 1.pitch
