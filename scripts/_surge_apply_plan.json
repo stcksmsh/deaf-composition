@@ -1,0 +1,3586 @@
+[
+  {
+    "index": 8,
+    "name": "Send FX 1 Return",
+    "id": "volume_FX1",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 9,
+    "name": "Send FX 2 Return",
+    "id": "volume_FX2",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 10,
+    "name": "Send FX 3 Return",
+    "id": "volume_FX3",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 11,
+    "name": "Send FX 4 Return",
+    "id": "volume_FX4",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 12,
+    "name": "Global Volume",
+    "id": "volume",
+    "raw": 0.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 13,
+    "name": "Active Scene",
+    "id": "scene_active",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 14,
+    "name": "Scene Mode",
+    "id": "scenemode",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 15,
+    "name": "Split Point",
+    "id": "splitkey",
+    "raw": 60,
+    "normalized": 0.47244094488188976
+  },
+  {
+    "index": 17,
+    "name": "Polyphony Limit",
+    "id": "polylimit",
+    "raw": 16,
+    "normalized": 0.22580645161290322
+  },
+  {
+    "index": 18,
+    "name": "FX Chain Bypass",
+    "id": "fx_bypass",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 71,
+    "name": "FX S1 FX Type",
+    "id": "fx5_type",
+    "raw": 1,
+    "normalized": 0.034482758620689655
+  },
+  {
+    "index": 227,
+    "name": "Character",
+    "id": "character",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 228,
+    "name": "A Octave",
+    "id": "a_octave",
+    "raw": -1,
+    "normalized": 0.3333333333333333
+  },
+  {
+    "index": 229,
+    "name": "A Pitch",
+    "id": "a_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 230,
+    "name": "A Portamento",
+    "id": "a_portamento",
+    "raw": -5.7767858505249,
+    "normalized": 0.22232141494751004
+  },
+  {
+    "index": 231,
+    "name": "A Play Mode",
+    "id": "a_polymode",
+    "raw": 4,
+    "normalized": 0.8
+  },
+  {
+    "index": 232,
+    "name": "A FM Routing",
+    "id": "a_fm_switch",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 233,
+    "name": "A FM Depth",
+    "id": "a_fm_depth",
+    "raw": -24.0,
+    "normalized": 0.3333333333333333
+  },
+  {
+    "index": 234,
+    "name": "A Osc Drift",
+    "id": "a_drift",
+    "raw": 0.06964299827814,
+    "normalized": 0.06964299827814
+  },
+  {
+    "index": 235,
+    "name": "A Noise Color",
+    "id": "a_noisecol",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 236,
+    "name": "A Keytrack Root Key",
+    "id": "a_ktrkroot",
+    "raw": 60,
+    "normalized": 0.47244094488188976
+  },
+  {
+    "index": 237,
+    "name": "A Volume",
+    "id": "a_volume",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 238,
+    "name": "A Pan",
+    "id": "a_pan",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 239,
+    "name": "A Width",
+    "id": "a_pan2",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 240,
+    "name": "A Send FX 1 Level",
+    "id": "a_send_fx_1",
+    "raw": 0.53303599357605,
+    "normalized": 0.3357916132322345
+  },
+  {
+    "index": 241,
+    "name": "A Send FX 2 Level",
+    "id": "a_send_fx_2",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 242,
+    "name": "A Send FX 3 Level",
+    "id": "a_send_fx_3",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 243,
+    "name": "A Send FX 4 Level",
+    "id": "a_send_fx_4",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 244,
+    "name": "A Pitch Bend Up Range",
+    "id": "a_pbrange_up",
+    "raw": 2,
+    "normalized": 0.08333333333333333
+  },
+  {
+    "index": 245,
+    "name": "A Pitch Bend Down Range",
+    "id": "a_pbrange_dn",
+    "raw": 2,
+    "normalized": 0.08333333333333333
+  },
+  {
+    "index": 246,
+    "name": "A VCA Gain",
+    "id": "a_vca_level",
+    "raw": 12.44571304321289,
+    "normalized": 0.6296428442001343
+  },
+  {
+    "index": 247,
+    "name": "A Velocity > VCA Gain",
+    "id": "a_vca_velsense",
+    "raw": -16.71428489685059,
+    "normalized": 0.6517857313156127
+  },
+  {
+    "index": 248,
+    "name": "A Feedback",
+    "id": "a_feedback",
+    "raw": 0.80714297294617,
+    "normalized": 0.903571486473085
+  },
+  {
+    "index": 249,
+    "name": "A Filter Configuration",
+    "id": "a_fb_config",
+    "raw": 1,
+    "normalized": 0.14285714285714285
+  },
+  {
+    "index": 250,
+    "name": "A Filter Balance",
+    "id": "a_f_balance",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 251,
+    "name": "A Highpass",
+    "id": "a_lowcut",
+    "raw": -35.64643478393555,
+    "normalized": 0.4178570714490167
+  },
+  {
+    "index": 252,
+    "name": "A Waveshaper Type",
+    "id": "a_ws_type",
+    "raw": 3,
+    "normalized": 0.07142857142857142
+  },
+  {
+    "index": 253,
+    "name": "A Waveshaper Drive",
+    "id": "a_ws_drive",
+    "raw": -2.05714392662048,
+    "normalized": 0.45714283486207336
+  },
+  {
+    "index": 254,
+    "name": "A Filter 2 Offset Mode",
+    "id": "a_f2_cf_is_offset",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 255,
+    "name": "A Link Resonance",
+    "id": "a_f2_link_resonance",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 256,
+    "name": "A Osc 1 Type",
+    "id": "a_osc1_type",
+    "raw": 2,
+    "normalized": 0.18181818181818182
+  },
+  {
+    "index": 257,
+    "name": "A Osc 1 Octave",
+    "id": "a_osc1_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 258,
+    "name": "A Osc 1 Pitch",
+    "id": "a_osc1_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 266,
+    "name": "A Osc 1 Keytrack",
+    "id": "a_osc1_keytrack",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 267,
+    "name": "A Osc 1 Retrigger",
+    "id": "a_osc1_retrigger",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 268,
+    "name": "A Osc 2 Type",
+    "id": "a_osc2_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 269,
+    "name": "A Osc 2 Octave",
+    "id": "a_osc2_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 270,
+    "name": "A Osc 2 Pitch",
+    "id": "a_osc2_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 278,
+    "name": "A Osc 2 Keytrack",
+    "id": "a_osc2_keytrack",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 279,
+    "name": "A Osc 2 Retrigger",
+    "id": "a_osc2_retrigger",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 280,
+    "name": "A Osc 3 Type",
+    "id": "a_osc3_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 281,
+    "name": "A Osc 3 Octave",
+    "id": "a_osc3_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 282,
+    "name": "A Osc 3 Pitch",
+    "id": "a_osc3_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 290,
+    "name": "A Osc 3 Keytrack",
+    "id": "a_osc3_keytrack",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 291,
+    "name": "A Osc 3 Retrigger",
+    "id": "a_osc3_retrigger",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 292,
+    "name": "A Osc 1 Volume",
+    "id": "a_level_o1",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 293,
+    "name": "A Osc 1 Mute",
+    "id": "a_mute_o1",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 294,
+    "name": "A Osc 1 Solo",
+    "id": "a_solo_o1",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 295,
+    "name": "A Osc 1 Route",
+    "id": "a_route_o1",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 296,
+    "name": "A Osc 2 Volume",
+    "id": "a_level_o2",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 297,
+    "name": "A Osc 2 Mute",
+    "id": "a_mute_o2",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 298,
+    "name": "A Osc 2 Solo",
+    "id": "a_solo_o2",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 299,
+    "name": "A Osc 2 Route",
+    "id": "a_route_o2",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 300,
+    "name": "A Osc 3 Volume",
+    "id": "a_level_o3",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 301,
+    "name": "A Osc 3 Mute",
+    "id": "a_mute_o3",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 302,
+    "name": "A Osc 3 Solo",
+    "id": "a_solo_o3",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 303,
+    "name": "A Osc 3 Route",
+    "id": "a_route_o3",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 304,
+    "name": "A Ring Modulation 1x2 Volume",
+    "id": "a_level_ring12",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 305,
+    "name": "A Ring Modulation 1x2 Mute",
+    "id": "a_mute_ring12",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 306,
+    "name": "A Ring Modulation 1x2 Solo",
+    "id": "a_solo_ring12",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 307,
+    "name": "A Ring Modulation 1x2 Route",
+    "id": "a_route_ring12",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 308,
+    "name": "A Ring Modulation 2x3 Volume",
+    "id": "a_level_ring23",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 309,
+    "name": "A Ring Modulation 2x3 Mute",
+    "id": "a_mute_ring23",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 310,
+    "name": "A Ring Modulation 2x3 Solo",
+    "id": "a_solo_ring23",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 311,
+    "name": "A Ring Modulation 2x3 Route",
+    "id": "a_route_ring23",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 312,
+    "name": "A Noise Volume",
+    "id": "a_level_noise",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 313,
+    "name": "A Noise Mute",
+    "id": "a_mute_noise",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 314,
+    "name": "A Noise Solo",
+    "id": "a_solo_noise",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 315,
+    "name": "A Noise Route",
+    "id": "a_route_noise",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 316,
+    "name": "A Pre-Filter Gain",
+    "id": "a_level_pfg",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 317,
+    "name": "A Filter 1 Type",
+    "id": "a_filter1_type",
+    "raw": 5,
+    "normalized": 0.15151515151515152
+  },
+  {
+    "index": 319,
+    "name": "A Filter 1 Cutoff",
+    "id": "a_filter1_cutoff",
+    "raw": -34.57504272460938,
+    "normalized": 0.19557659442608166
+  },
+  {
+    "index": 320,
+    "name": "A Filter 1 Resonance",
+    "id": "a_filter1_resonance",
+    "raw": 0.85193800926208,
+    "normalized": 0.85193800926208
+  },
+  {
+    "index": 321,
+    "name": "A Filter 1 FEG Mod Amount",
+    "id": "a_filter1_envmod",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 322,
+    "name": "A Filter 1 Keytrack",
+    "id": "a_filter1_keytrack",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 323,
+    "name": "A Filter 2 Type",
+    "id": "a_filter2_type",
+    "raw": 2,
+    "normalized": 0.06060606060606061
+  },
+  {
+    "index": 325,
+    "name": "A Filter 2 Cutoff",
+    "id": "a_filter2_cutoff",
+    "raw": 37.37141418457031,
+    "normalized": 0.7490108783428485
+  },
+  {
+    "index": 326,
+    "name": "A Filter 2 Resonance",
+    "id": "a_filter2_resonance",
+    "raw": 0.63642901182175,
+    "normalized": 0.63642901182175
+  },
+  {
+    "index": 327,
+    "name": "A Filter 2 FEG Mod Amount",
+    "id": "a_filter2_envmod",
+    "raw": 31.37144470214844,
+    "normalized": 0.6633929411570231
+  },
+  {
+    "index": 328,
+    "name": "A Filter 2 Keytrack",
+    "id": "a_filter2_keytrack",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 329,
+    "name": "A Amp EG Attack",
+    "id": "a_env1_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 330,
+    "name": "A Amp EG Attack Shape",
+    "id": "a_env1_attack_shape",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 331,
+    "name": "A Amp EG Decay",
+    "id": "a_env1_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 332,
+    "name": "A Amp EG Decay Shape",
+    "id": "a_env1_decay_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 333,
+    "name": "A Amp EG Sustain",
+    "id": "a_env1_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 334,
+    "name": "A Amp EG Release",
+    "id": "a_env1_release",
+    "raw": -5.0,
+    "normalized": 0.23076923076923078
+  },
+  {
+    "index": 335,
+    "name": "A Amp EG Release Shape",
+    "id": "a_env1_release_shape",
+    "raw": 2,
+    "normalized": 1.0
+  },
+  {
+    "index": 336,
+    "name": "A Amp EG Envelope Mode",
+    "id": "a_env1_mode",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 337,
+    "name": "A Filter EG Attack",
+    "id": "a_env2_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 338,
+    "name": "A Filter EG Attack Shape",
+    "id": "a_env2_attack_shape",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 339,
+    "name": "A Filter EG Decay",
+    "id": "a_env2_decay",
+    "raw": -0.46785798668861,
+    "normalized": 0.5793955394854915
+  },
+  {
+    "index": 340,
+    "name": "A Filter EG Decay Shape",
+    "id": "a_env2_decay_shape",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 341,
+    "name": "A Filter EG Sustain",
+    "id": "a_env2_sustain",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 342,
+    "name": "A Filter EG Release",
+    "id": "a_env2_release",
+    "raw": -2.0,
+    "normalized": 0.46153846153846156
+  },
+  {
+    "index": 343,
+    "name": "A Filter EG Release Shape",
+    "id": "a_env2_release_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 344,
+    "name": "A Filter EG Envelope Mode",
+    "id": "a_env2_mode",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 345,
+    "name": "A LFO 1 Type",
+    "id": "a_lfo0_shape",
+    "raw": 6,
+    "normalized": 0.6666666666666666
+  },
+  {
+    "index": 346,
+    "name": "A LFO 1 Rate",
+    "id": "a_lfo0_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 347,
+    "name": "A LFO 1 Phase",
+    "id": "a_lfo0_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 348,
+    "name": "A LFO 1 Amplitude",
+    "id": "a_lfo0_magnitude",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 349,
+    "name": "A LFO 1 Deform",
+    "id": "a_lfo0_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 350,
+    "name": "A LFO 1 Trigger Mode",
+    "id": "a_lfo0_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 351,
+    "name": "A LFO 1 Unipolar",
+    "id": "a_lfo0_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 352,
+    "name": "A LFO 1 Delay",
+    "id": "a_lfo0_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 353,
+    "name": "A LFO 1 Attack",
+    "id": "a_lfo0_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 354,
+    "name": "A LFO 1 Hold",
+    "id": "a_lfo0_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 355,
+    "name": "A LFO 1 Decay",
+    "id": "a_lfo0_decay",
+    "raw": -5.51818180084229,
+    "normalized": 0.1909090922429008
+  },
+  {
+    "index": 356,
+    "name": "A LFO 1 Sustain",
+    "id": "a_lfo0_sustain",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 357,
+    "name": "A LFO 1 Release",
+    "id": "a_lfo0_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 358,
+    "name": "A LFO 2 Type",
+    "id": "a_lfo1_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 359,
+    "name": "A LFO 2 Rate",
+    "id": "a_lfo1_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 360,
+    "name": "A LFO 2 Phase",
+    "id": "a_lfo1_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 361,
+    "name": "A LFO 2 Amplitude",
+    "id": "a_lfo1_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 362,
+    "name": "A LFO 2 Deform",
+    "id": "a_lfo1_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 363,
+    "name": "A LFO 2 Trigger Mode",
+    "id": "a_lfo1_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 364,
+    "name": "A LFO 2 Unipolar",
+    "id": "a_lfo1_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 365,
+    "name": "A LFO 2 Delay",
+    "id": "a_lfo1_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 366,
+    "name": "A LFO 2 Attack",
+    "id": "a_lfo1_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 367,
+    "name": "A LFO 2 Hold",
+    "id": "a_lfo1_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 368,
+    "name": "A LFO 2 Decay",
+    "id": "a_lfo1_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 369,
+    "name": "A LFO 2 Sustain",
+    "id": "a_lfo1_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 370,
+    "name": "A LFO 2 Release",
+    "id": "a_lfo1_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 371,
+    "name": "A LFO 3 Type",
+    "id": "a_lfo2_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 372,
+    "name": "A LFO 3 Rate",
+    "id": "a_lfo2_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 373,
+    "name": "A LFO 3 Phase",
+    "id": "a_lfo2_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 374,
+    "name": "A LFO 3 Amplitude",
+    "id": "a_lfo2_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 375,
+    "name": "A LFO 3 Deform",
+    "id": "a_lfo2_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 376,
+    "name": "A LFO 3 Trigger Mode",
+    "id": "a_lfo2_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 377,
+    "name": "A LFO 3 Unipolar",
+    "id": "a_lfo2_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 378,
+    "name": "A LFO 3 Delay",
+    "id": "a_lfo2_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 379,
+    "name": "A LFO 3 Attack",
+    "id": "a_lfo2_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 380,
+    "name": "A LFO 3 Hold",
+    "id": "a_lfo2_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 381,
+    "name": "A LFO 3 Decay",
+    "id": "a_lfo2_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 382,
+    "name": "A LFO 3 Sustain",
+    "id": "a_lfo2_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 383,
+    "name": "A LFO 3 Release",
+    "id": "a_lfo2_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 384,
+    "name": "A LFO 4 Type",
+    "id": "a_lfo3_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 385,
+    "name": "A LFO 4 Rate",
+    "id": "a_lfo3_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 386,
+    "name": "A LFO 4 Phase",
+    "id": "a_lfo3_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 387,
+    "name": "A LFO 4 Amplitude",
+    "id": "a_lfo3_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 388,
+    "name": "A LFO 4 Deform",
+    "id": "a_lfo3_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 389,
+    "name": "A LFO 4 Trigger Mode",
+    "id": "a_lfo3_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 390,
+    "name": "A LFO 4 Unipolar",
+    "id": "a_lfo3_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 391,
+    "name": "A LFO 4 Delay",
+    "id": "a_lfo3_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 392,
+    "name": "A LFO 4 Attack",
+    "id": "a_lfo3_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 393,
+    "name": "A LFO 4 Hold",
+    "id": "a_lfo3_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 394,
+    "name": "A LFO 4 Decay",
+    "id": "a_lfo3_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 395,
+    "name": "A LFO 4 Sustain",
+    "id": "a_lfo3_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 396,
+    "name": "A LFO 4 Release",
+    "id": "a_lfo3_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 397,
+    "name": "A LFO 5 Type",
+    "id": "a_lfo4_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 398,
+    "name": "A LFO 5 Rate",
+    "id": "a_lfo4_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 399,
+    "name": "A LFO 5 Phase",
+    "id": "a_lfo4_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 400,
+    "name": "A LFO 5 Amplitude",
+    "id": "a_lfo4_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 401,
+    "name": "A LFO 5 Deform",
+    "id": "a_lfo4_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 402,
+    "name": "A LFO 5 Trigger Mode",
+    "id": "a_lfo4_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 403,
+    "name": "A LFO 5 Unipolar",
+    "id": "a_lfo4_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 404,
+    "name": "A LFO 5 Delay",
+    "id": "a_lfo4_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 405,
+    "name": "A LFO 5 Attack",
+    "id": "a_lfo4_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 406,
+    "name": "A LFO 5 Hold",
+    "id": "a_lfo4_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 407,
+    "name": "A LFO 5 Decay",
+    "id": "a_lfo4_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 408,
+    "name": "A LFO 5 Sustain",
+    "id": "a_lfo4_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 409,
+    "name": "A LFO 5 Release",
+    "id": "a_lfo4_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 410,
+    "name": "A LFO 6 Type",
+    "id": "a_lfo5_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 411,
+    "name": "A LFO 6 Rate",
+    "id": "a_lfo5_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 412,
+    "name": "A LFO 6 Phase",
+    "id": "a_lfo5_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 413,
+    "name": "A LFO 6 Amplitude",
+    "id": "a_lfo5_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 414,
+    "name": "A LFO 6 Deform",
+    "id": "a_lfo5_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 415,
+    "name": "A LFO 6 Trigger Mode",
+    "id": "a_lfo5_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 416,
+    "name": "A LFO 6 Unipolar",
+    "id": "a_lfo5_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 417,
+    "name": "A LFO 6 Delay",
+    "id": "a_lfo5_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 418,
+    "name": "A LFO 6 Attack",
+    "id": "a_lfo5_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 419,
+    "name": "A LFO 6 Hold",
+    "id": "a_lfo5_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 420,
+    "name": "A LFO 6 Decay",
+    "id": "a_lfo5_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 421,
+    "name": "A LFO 6 Sustain",
+    "id": "a_lfo5_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 422,
+    "name": "A LFO 6 Release",
+    "id": "a_lfo5_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 423,
+    "name": "A Scene LFO 1 Type",
+    "id": "a_lfo6_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 424,
+    "name": "A Scene LFO 1 Rate",
+    "id": "a_lfo6_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 425,
+    "name": "A Scene LFO 1 Phase",
+    "id": "a_lfo6_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 426,
+    "name": "A Scene LFO 1 Amplitude",
+    "id": "a_lfo6_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 427,
+    "name": "A Scene LFO 1 Deform",
+    "id": "a_lfo6_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 428,
+    "name": "A Scene LFO 1 Trigger Mode",
+    "id": "a_lfo6_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 429,
+    "name": "A Scene LFO 1 Unipolar",
+    "id": "a_lfo6_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 430,
+    "name": "A Scene LFO 1 Delay",
+    "id": "a_lfo6_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 431,
+    "name": "A Scene LFO 1 Attack",
+    "id": "a_lfo6_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 432,
+    "name": "A Scene LFO 1 Hold",
+    "id": "a_lfo6_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 433,
+    "name": "A Scene LFO 1 Decay",
+    "id": "a_lfo6_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 434,
+    "name": "A Scene LFO 1 Sustain",
+    "id": "a_lfo6_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 435,
+    "name": "A Scene LFO 1 Release",
+    "id": "a_lfo6_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 436,
+    "name": "A Scene LFO 2 Type",
+    "id": "a_lfo7_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 437,
+    "name": "A Scene LFO 2 Rate",
+    "id": "a_lfo7_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 438,
+    "name": "A Scene LFO 2 Phase",
+    "id": "a_lfo7_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 439,
+    "name": "A Scene LFO 2 Amplitude",
+    "id": "a_lfo7_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 440,
+    "name": "A Scene LFO 2 Deform",
+    "id": "a_lfo7_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 441,
+    "name": "A Scene LFO 2 Trigger Mode",
+    "id": "a_lfo7_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 442,
+    "name": "A Scene LFO 2 Unipolar",
+    "id": "a_lfo7_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 443,
+    "name": "A Scene LFO 2 Delay",
+    "id": "a_lfo7_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 444,
+    "name": "A Scene LFO 2 Attack",
+    "id": "a_lfo7_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 445,
+    "name": "A Scene LFO 2 Hold",
+    "id": "a_lfo7_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 446,
+    "name": "A Scene LFO 2 Decay",
+    "id": "a_lfo7_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 447,
+    "name": "A Scene LFO 2 Sustain",
+    "id": "a_lfo7_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 448,
+    "name": "A Scene LFO 2 Release",
+    "id": "a_lfo7_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 449,
+    "name": "A Scene LFO 3 Type",
+    "id": "a_lfo8_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 450,
+    "name": "A Scene LFO 3 Rate",
+    "id": "a_lfo8_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 451,
+    "name": "A Scene LFO 3 Phase",
+    "id": "a_lfo8_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 452,
+    "name": "A Scene LFO 3 Amplitude",
+    "id": "a_lfo8_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 453,
+    "name": "A Scene LFO 3 Deform",
+    "id": "a_lfo8_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 454,
+    "name": "A Scene LFO 3 Trigger Mode",
+    "id": "a_lfo8_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 455,
+    "name": "A Scene LFO 3 Unipolar",
+    "id": "a_lfo8_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 456,
+    "name": "A Scene LFO 3 Delay",
+    "id": "a_lfo8_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 457,
+    "name": "A Scene LFO 3 Attack",
+    "id": "a_lfo8_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 458,
+    "name": "A Scene LFO 3 Hold",
+    "id": "a_lfo8_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 459,
+    "name": "A Scene LFO 3 Decay",
+    "id": "a_lfo8_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 460,
+    "name": "A Scene LFO 3 Sustain",
+    "id": "a_lfo8_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 461,
+    "name": "A Scene LFO 3 Release",
+    "id": "a_lfo8_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 462,
+    "name": "A Scene LFO 4 Type",
+    "id": "a_lfo9_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 463,
+    "name": "A Scene LFO 4 Rate",
+    "id": "a_lfo9_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 464,
+    "name": "A Scene LFO 4 Phase",
+    "id": "a_lfo9_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 465,
+    "name": "A Scene LFO 4 Amplitude",
+    "id": "a_lfo9_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 466,
+    "name": "A Scene LFO 4 Deform",
+    "id": "a_lfo9_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 467,
+    "name": "A Scene LFO 4 Trigger Mode",
+    "id": "a_lfo9_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 468,
+    "name": "A Scene LFO 4 Unipolar",
+    "id": "a_lfo9_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 469,
+    "name": "A Scene LFO 4 Delay",
+    "id": "a_lfo9_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 470,
+    "name": "A Scene LFO 4 Attack",
+    "id": "a_lfo9_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 471,
+    "name": "A Scene LFO 4 Hold",
+    "id": "a_lfo9_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 472,
+    "name": "A Scene LFO 4 Decay",
+    "id": "a_lfo9_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 473,
+    "name": "A Scene LFO 4 Sustain",
+    "id": "a_lfo9_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 474,
+    "name": "A Scene LFO 4 Release",
+    "id": "a_lfo9_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 475,
+    "name": "A Scene LFO 5 Type",
+    "id": "a_lfo10_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 476,
+    "name": "A Scene LFO 5 Rate",
+    "id": "a_lfo10_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 477,
+    "name": "A Scene LFO 5 Phase",
+    "id": "a_lfo10_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 478,
+    "name": "A Scene LFO 5 Amplitude",
+    "id": "a_lfo10_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 479,
+    "name": "A Scene LFO 5 Deform",
+    "id": "a_lfo10_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 480,
+    "name": "A Scene LFO 5 Trigger Mode",
+    "id": "a_lfo10_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 481,
+    "name": "A Scene LFO 5 Unipolar",
+    "id": "a_lfo10_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 482,
+    "name": "A Scene LFO 5 Delay",
+    "id": "a_lfo10_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 483,
+    "name": "A Scene LFO 5 Attack",
+    "id": "a_lfo10_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 484,
+    "name": "A Scene LFO 5 Hold",
+    "id": "a_lfo10_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 485,
+    "name": "A Scene LFO 5 Decay",
+    "id": "a_lfo10_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 486,
+    "name": "A Scene LFO 5 Sustain",
+    "id": "a_lfo10_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 487,
+    "name": "A Scene LFO 5 Release",
+    "id": "a_lfo10_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 488,
+    "name": "A Scene LFO 6 Type",
+    "id": "a_lfo11_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 489,
+    "name": "A Scene LFO 6 Rate",
+    "id": "a_lfo11_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 490,
+    "name": "A Scene LFO 6 Phase",
+    "id": "a_lfo11_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 491,
+    "name": "A Scene LFO 6 Amplitude",
+    "id": "a_lfo11_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 492,
+    "name": "A Scene LFO 6 Deform",
+    "id": "a_lfo11_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 493,
+    "name": "A Scene LFO 6 Trigger Mode",
+    "id": "a_lfo11_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 494,
+    "name": "A Scene LFO 6 Unipolar",
+    "id": "a_lfo11_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 495,
+    "name": "A Scene LFO 6 Delay",
+    "id": "a_lfo11_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 496,
+    "name": "A Scene LFO 6 Attack",
+    "id": "a_lfo11_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 497,
+    "name": "A Scene LFO 6 Hold",
+    "id": "a_lfo11_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 498,
+    "name": "A Scene LFO 6 Decay",
+    "id": "a_lfo11_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 499,
+    "name": "A Scene LFO 6 Sustain",
+    "id": "a_lfo11_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 500,
+    "name": "A Scene LFO 6 Release",
+    "id": "a_lfo11_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 501,
+    "name": "B Octave",
+    "id": "b_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 502,
+    "name": "B Pitch",
+    "id": "b_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 503,
+    "name": "B Portamento",
+    "id": "b_portamento",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 504,
+    "name": "B Play Mode",
+    "id": "b_polymode",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 505,
+    "name": "B FM Routing",
+    "id": "b_fm_switch",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 506,
+    "name": "B FM Depth",
+    "id": "b_fm_depth",
+    "raw": -24.0,
+    "normalized": 0.3333333333333333
+  },
+  {
+    "index": 507,
+    "name": "B Osc Drift",
+    "id": "b_drift",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 508,
+    "name": "B Noise Color",
+    "id": "b_noisecol",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 509,
+    "name": "B Keytrack Root Key",
+    "id": "b_ktrkroot",
+    "raw": 60,
+    "normalized": 0.47244094488188976
+  },
+  {
+    "index": 510,
+    "name": "B Volume",
+    "id": "b_volume",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 511,
+    "name": "B Pan",
+    "id": "b_pan",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 512,
+    "name": "B Width",
+    "id": "b_pan2",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 513,
+    "name": "B Send FX 1 Level",
+    "id": "b_send_fx_1",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 514,
+    "name": "B Send FX 2 Level",
+    "id": "b_send_fx_2",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 515,
+    "name": "B Send FX 3 Level",
+    "id": "b_send_fx_3",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 516,
+    "name": "B Send FX 4 Level",
+    "id": "b_send_fx_4",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 517,
+    "name": "B Pitch Bend Up Range",
+    "id": "b_pbrange_up",
+    "raw": 2,
+    "normalized": 0.08333333333333333
+  },
+  {
+    "index": 518,
+    "name": "B Pitch Bend Down Range",
+    "id": "b_pbrange_dn",
+    "raw": 2,
+    "normalized": 0.08333333333333333
+  },
+  {
+    "index": 519,
+    "name": "B VCA Gain",
+    "id": "b_vca_level",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 520,
+    "name": "B Velocity > VCA Gain",
+    "id": "b_vca_velsense",
+    "raw": 0.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 521,
+    "name": "B Feedback",
+    "id": "b_feedback",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 522,
+    "name": "B Filter Configuration",
+    "id": "b_fb_config",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 523,
+    "name": "B Filter Balance",
+    "id": "b_f_balance",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 524,
+    "name": "B Highpass",
+    "id": "b_lowcut",
+    "raw": -72.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 525,
+    "name": "B Waveshaper Type",
+    "id": "b_ws_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 526,
+    "name": "B Waveshaper Drive",
+    "id": "b_ws_drive",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 527,
+    "name": "B Filter 2 Offset Mode",
+    "id": "b_f2_cf_is_offset",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 528,
+    "name": "B Link Resonance",
+    "id": "b_f2_link_resonance",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 529,
+    "name": "B Osc 1 Type",
+    "id": "b_osc1_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 530,
+    "name": "B Osc 1 Octave",
+    "id": "b_osc1_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 531,
+    "name": "B Osc 1 Pitch",
+    "id": "b_osc1_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 539,
+    "name": "B Osc 1 Keytrack",
+    "id": "b_osc1_keytrack",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 540,
+    "name": "B Osc 1 Retrigger",
+    "id": "b_osc1_retrigger",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 541,
+    "name": "B Osc 2 Type",
+    "id": "b_osc2_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 542,
+    "name": "B Osc 2 Octave",
+    "id": "b_osc2_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 543,
+    "name": "B Osc 2 Pitch",
+    "id": "b_osc2_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 551,
+    "name": "B Osc 2 Keytrack",
+    "id": "b_osc2_keytrack",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 552,
+    "name": "B Osc 2 Retrigger",
+    "id": "b_osc2_retrigger",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 553,
+    "name": "B Osc 3 Type",
+    "id": "b_osc3_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 554,
+    "name": "B Osc 3 Octave",
+    "id": "b_osc3_octave",
+    "raw": 0,
+    "normalized": 0.5
+  },
+  {
+    "index": 555,
+    "name": "B Osc 3 Pitch",
+    "id": "b_osc3_pitch",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 563,
+    "name": "B Osc 3 Keytrack",
+    "id": "b_osc3_keytrack",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 564,
+    "name": "B Osc 3 Retrigger",
+    "id": "b_osc3_retrigger",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 565,
+    "name": "B Osc 1 Volume",
+    "id": "b_level_o1",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 566,
+    "name": "B Osc 1 Mute",
+    "id": "b_mute_o1",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 567,
+    "name": "B Osc 1 Solo",
+    "id": "b_solo_o1",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 568,
+    "name": "B Osc 1 Route",
+    "id": "b_route_o1",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 569,
+    "name": "B Osc 2 Volume",
+    "id": "b_level_o2",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 570,
+    "name": "B Osc 2 Mute",
+    "id": "b_mute_o2",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 571,
+    "name": "B Osc 2 Solo",
+    "id": "b_solo_o2",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 572,
+    "name": "B Osc 2 Route",
+    "id": "b_route_o2",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 573,
+    "name": "B Osc 3 Volume",
+    "id": "b_level_o3",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 574,
+    "name": "B Osc 3 Mute",
+    "id": "b_mute_o3",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 575,
+    "name": "B Osc 3 Solo",
+    "id": "b_solo_o3",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 576,
+    "name": "B Osc 3 Route",
+    "id": "b_route_o3",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 577,
+    "name": "B Ring Modulation 1x2 Volume",
+    "id": "b_level_ring12",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 578,
+    "name": "B Ring Modulation 1x2 Mute",
+    "id": "b_mute_ring12",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 579,
+    "name": "B Ring Modulation 1x2 Solo",
+    "id": "b_solo_ring12",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 580,
+    "name": "B Ring Modulation 1x2 Route",
+    "id": "b_route_ring12",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 581,
+    "name": "B Ring Modulation 2x3 Volume",
+    "id": "b_level_ring23",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 582,
+    "name": "B Ring Modulation 2x3 Mute",
+    "id": "b_mute_ring23",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 583,
+    "name": "B Ring Modulation 2x3 Solo",
+    "id": "b_solo_ring23",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 584,
+    "name": "B Ring Modulation 2x3 Route",
+    "id": "b_route_ring23",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 585,
+    "name": "B Noise Volume",
+    "id": "b_level_noise",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 586,
+    "name": "B Noise Mute",
+    "id": "b_mute_noise",
+    "raw": 1,
+    "normalized": 1.0
+  },
+  {
+    "index": 587,
+    "name": "B Noise Solo",
+    "id": "b_solo_noise",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 588,
+    "name": "B Noise Route",
+    "id": "b_route_noise",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 589,
+    "name": "B Pre-Filter Gain",
+    "id": "b_level_pfg",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 590,
+    "name": "B Filter 1 Type",
+    "id": "b_filter1_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 592,
+    "name": "B Filter 1 Cutoff",
+    "id": "b_filter1_cutoff",
+    "raw": 3.0,
+    "normalized": 0.4846153846153846
+  },
+  {
+    "index": 593,
+    "name": "B Filter 1 Resonance",
+    "id": "b_filter1_resonance",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 594,
+    "name": "B Filter 1 FEG Mod Amount",
+    "id": "b_filter1_envmod",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 595,
+    "name": "B Filter 1 Keytrack",
+    "id": "b_filter1_keytrack",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 596,
+    "name": "B Filter 2 Type",
+    "id": "b_filter2_type",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 598,
+    "name": "B Filter 2 Cutoff",
+    "id": "b_filter2_cutoff",
+    "raw": 3.0,
+    "normalized": 0.4846153846153846
+  },
+  {
+    "index": 599,
+    "name": "B Filter 2 Resonance",
+    "id": "b_filter2_resonance",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 600,
+    "name": "B Filter 2 FEG Mod Amount",
+    "id": "b_filter2_envmod",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 601,
+    "name": "B Filter 2 Keytrack",
+    "id": "b_filter2_keytrack",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 602,
+    "name": "B Amp EG Attack",
+    "id": "b_env1_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 603,
+    "name": "B Amp EG Attack Shape",
+    "id": "b_env1_attack_shape",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 604,
+    "name": "B Amp EG Decay",
+    "id": "b_env1_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 605,
+    "name": "B Amp EG Decay Shape",
+    "id": "b_env1_decay_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 606,
+    "name": "B Amp EG Sustain",
+    "id": "b_env1_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 607,
+    "name": "B Amp EG Release",
+    "id": "b_env1_release",
+    "raw": -5.0,
+    "normalized": 0.23076923076923078
+  },
+  {
+    "index": 608,
+    "name": "B Amp EG Release Shape",
+    "id": "b_env1_release_shape",
+    "raw": 2,
+    "normalized": 1.0
+  },
+  {
+    "index": 609,
+    "name": "B Amp EG Envelope Mode",
+    "id": "b_env1_mode",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 610,
+    "name": "B Filter EG Attack",
+    "id": "b_env2_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 611,
+    "name": "B Filter EG Attack Shape",
+    "id": "b_env2_attack_shape",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 612,
+    "name": "B Filter EG Decay",
+    "id": "b_env2_decay",
+    "raw": -2.0,
+    "normalized": 0.46153846153846156
+  },
+  {
+    "index": 613,
+    "name": "B Filter EG Decay Shape",
+    "id": "b_env2_decay_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 614,
+    "name": "B Filter EG Sustain",
+    "id": "b_env2_sustain",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 615,
+    "name": "B Filter EG Release",
+    "id": "b_env2_release",
+    "raw": -2.0,
+    "normalized": 0.46153846153846156
+  },
+  {
+    "index": 616,
+    "name": "B Filter EG Release Shape",
+    "id": "b_env2_release_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 617,
+    "name": "B Filter EG Envelope Mode",
+    "id": "b_env2_mode",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 618,
+    "name": "B LFO 1 Type",
+    "id": "b_lfo0_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 619,
+    "name": "B LFO 1 Rate",
+    "id": "b_lfo0_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 620,
+    "name": "B LFO 1 Phase",
+    "id": "b_lfo0_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 621,
+    "name": "B LFO 1 Amplitude",
+    "id": "b_lfo0_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 622,
+    "name": "B LFO 1 Deform",
+    "id": "b_lfo0_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 623,
+    "name": "B LFO 1 Trigger Mode",
+    "id": "b_lfo0_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 624,
+    "name": "B LFO 1 Unipolar",
+    "id": "b_lfo0_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 625,
+    "name": "B LFO 1 Delay",
+    "id": "b_lfo0_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 626,
+    "name": "B LFO 1 Attack",
+    "id": "b_lfo0_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 627,
+    "name": "B LFO 1 Hold",
+    "id": "b_lfo0_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 628,
+    "name": "B LFO 1 Decay",
+    "id": "b_lfo0_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 629,
+    "name": "B LFO 1 Sustain",
+    "id": "b_lfo0_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 630,
+    "name": "B LFO 1 Release",
+    "id": "b_lfo0_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 631,
+    "name": "B LFO 2 Type",
+    "id": "b_lfo1_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 632,
+    "name": "B LFO 2 Rate",
+    "id": "b_lfo1_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 633,
+    "name": "B LFO 2 Phase",
+    "id": "b_lfo1_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 634,
+    "name": "B LFO 2 Amplitude",
+    "id": "b_lfo1_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 635,
+    "name": "B LFO 2 Deform",
+    "id": "b_lfo1_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 636,
+    "name": "B LFO 2 Trigger Mode",
+    "id": "b_lfo1_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 637,
+    "name": "B LFO 2 Unipolar",
+    "id": "b_lfo1_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 638,
+    "name": "B LFO 2 Delay",
+    "id": "b_lfo1_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 639,
+    "name": "B LFO 2 Attack",
+    "id": "b_lfo1_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 640,
+    "name": "B LFO 2 Hold",
+    "id": "b_lfo1_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 641,
+    "name": "B LFO 2 Decay",
+    "id": "b_lfo1_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 642,
+    "name": "B LFO 2 Sustain",
+    "id": "b_lfo1_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 643,
+    "name": "B LFO 2 Release",
+    "id": "b_lfo1_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 644,
+    "name": "B LFO 3 Type",
+    "id": "b_lfo2_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 645,
+    "name": "B LFO 3 Rate",
+    "id": "b_lfo2_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 646,
+    "name": "B LFO 3 Phase",
+    "id": "b_lfo2_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 647,
+    "name": "B LFO 3 Amplitude",
+    "id": "b_lfo2_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 648,
+    "name": "B LFO 3 Deform",
+    "id": "b_lfo2_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 649,
+    "name": "B LFO 3 Trigger Mode",
+    "id": "b_lfo2_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 650,
+    "name": "B LFO 3 Unipolar",
+    "id": "b_lfo2_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 651,
+    "name": "B LFO 3 Delay",
+    "id": "b_lfo2_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 652,
+    "name": "B LFO 3 Attack",
+    "id": "b_lfo2_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 653,
+    "name": "B LFO 3 Hold",
+    "id": "b_lfo2_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 654,
+    "name": "B LFO 3 Decay",
+    "id": "b_lfo2_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 655,
+    "name": "B LFO 3 Sustain",
+    "id": "b_lfo2_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 656,
+    "name": "B LFO 3 Release",
+    "id": "b_lfo2_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 657,
+    "name": "B LFO 4 Type",
+    "id": "b_lfo3_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 658,
+    "name": "B LFO 4 Rate",
+    "id": "b_lfo3_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 659,
+    "name": "B LFO 4 Phase",
+    "id": "b_lfo3_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 660,
+    "name": "B LFO 4 Amplitude",
+    "id": "b_lfo3_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 661,
+    "name": "B LFO 4 Deform",
+    "id": "b_lfo3_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 662,
+    "name": "B LFO 4 Trigger Mode",
+    "id": "b_lfo3_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 663,
+    "name": "B LFO 4 Unipolar",
+    "id": "b_lfo3_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 664,
+    "name": "B LFO 4 Delay",
+    "id": "b_lfo3_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 665,
+    "name": "B LFO 4 Attack",
+    "id": "b_lfo3_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 666,
+    "name": "B LFO 4 Hold",
+    "id": "b_lfo3_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 667,
+    "name": "B LFO 4 Decay",
+    "id": "b_lfo3_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 668,
+    "name": "B LFO 4 Sustain",
+    "id": "b_lfo3_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 669,
+    "name": "B LFO 4 Release",
+    "id": "b_lfo3_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 670,
+    "name": "B LFO 5 Type",
+    "id": "b_lfo4_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 671,
+    "name": "B LFO 5 Rate",
+    "id": "b_lfo4_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 672,
+    "name": "B LFO 5 Phase",
+    "id": "b_lfo4_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 673,
+    "name": "B LFO 5 Amplitude",
+    "id": "b_lfo4_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 674,
+    "name": "B LFO 5 Deform",
+    "id": "b_lfo4_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 675,
+    "name": "B LFO 5 Trigger Mode",
+    "id": "b_lfo4_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 676,
+    "name": "B LFO 5 Unipolar",
+    "id": "b_lfo4_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 677,
+    "name": "B LFO 5 Delay",
+    "id": "b_lfo4_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 678,
+    "name": "B LFO 5 Attack",
+    "id": "b_lfo4_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 679,
+    "name": "B LFO 5 Hold",
+    "id": "b_lfo4_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 680,
+    "name": "B LFO 5 Decay",
+    "id": "b_lfo4_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 681,
+    "name": "B LFO 5 Sustain",
+    "id": "b_lfo4_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 682,
+    "name": "B LFO 5 Release",
+    "id": "b_lfo4_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 683,
+    "name": "B LFO 6 Type",
+    "id": "b_lfo5_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 684,
+    "name": "B LFO 6 Rate",
+    "id": "b_lfo5_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 685,
+    "name": "B LFO 6 Phase",
+    "id": "b_lfo5_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 686,
+    "name": "B LFO 6 Amplitude",
+    "id": "b_lfo5_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 687,
+    "name": "B LFO 6 Deform",
+    "id": "b_lfo5_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 688,
+    "name": "B LFO 6 Trigger Mode",
+    "id": "b_lfo5_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 689,
+    "name": "B LFO 6 Unipolar",
+    "id": "b_lfo5_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 690,
+    "name": "B LFO 6 Delay",
+    "id": "b_lfo5_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 691,
+    "name": "B LFO 6 Attack",
+    "id": "b_lfo5_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 692,
+    "name": "B LFO 6 Hold",
+    "id": "b_lfo5_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 693,
+    "name": "B LFO 6 Decay",
+    "id": "b_lfo5_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 694,
+    "name": "B LFO 6 Sustain",
+    "id": "b_lfo5_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 695,
+    "name": "B LFO 6 Release",
+    "id": "b_lfo5_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 696,
+    "name": "B Scene LFO 1 Type",
+    "id": "b_lfo6_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 697,
+    "name": "B Scene LFO 1 Rate",
+    "id": "b_lfo6_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 698,
+    "name": "B Scene LFO 1 Phase",
+    "id": "b_lfo6_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 699,
+    "name": "B Scene LFO 1 Amplitude",
+    "id": "b_lfo6_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 700,
+    "name": "B Scene LFO 1 Deform",
+    "id": "b_lfo6_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 701,
+    "name": "B Scene LFO 1 Trigger Mode",
+    "id": "b_lfo6_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 702,
+    "name": "B Scene LFO 1 Unipolar",
+    "id": "b_lfo6_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 703,
+    "name": "B Scene LFO 1 Delay",
+    "id": "b_lfo6_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 704,
+    "name": "B Scene LFO 1 Attack",
+    "id": "b_lfo6_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 705,
+    "name": "B Scene LFO 1 Hold",
+    "id": "b_lfo6_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 706,
+    "name": "B Scene LFO 1 Decay",
+    "id": "b_lfo6_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 707,
+    "name": "B Scene LFO 1 Sustain",
+    "id": "b_lfo6_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 708,
+    "name": "B Scene LFO 1 Release",
+    "id": "b_lfo6_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 709,
+    "name": "B Scene LFO 2 Type",
+    "id": "b_lfo7_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 710,
+    "name": "B Scene LFO 2 Rate",
+    "id": "b_lfo7_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 711,
+    "name": "B Scene LFO 2 Phase",
+    "id": "b_lfo7_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 712,
+    "name": "B Scene LFO 2 Amplitude",
+    "id": "b_lfo7_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 713,
+    "name": "B Scene LFO 2 Deform",
+    "id": "b_lfo7_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 714,
+    "name": "B Scene LFO 2 Trigger Mode",
+    "id": "b_lfo7_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 715,
+    "name": "B Scene LFO 2 Unipolar",
+    "id": "b_lfo7_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 716,
+    "name": "B Scene LFO 2 Delay",
+    "id": "b_lfo7_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 717,
+    "name": "B Scene LFO 2 Attack",
+    "id": "b_lfo7_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 718,
+    "name": "B Scene LFO 2 Hold",
+    "id": "b_lfo7_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 719,
+    "name": "B Scene LFO 2 Decay",
+    "id": "b_lfo7_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 720,
+    "name": "B Scene LFO 2 Sustain",
+    "id": "b_lfo7_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 721,
+    "name": "B Scene LFO 2 Release",
+    "id": "b_lfo7_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 722,
+    "name": "B Scene LFO 3 Type",
+    "id": "b_lfo8_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 723,
+    "name": "B Scene LFO 3 Rate",
+    "id": "b_lfo8_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 724,
+    "name": "B Scene LFO 3 Phase",
+    "id": "b_lfo8_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 725,
+    "name": "B Scene LFO 3 Amplitude",
+    "id": "b_lfo8_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 726,
+    "name": "B Scene LFO 3 Deform",
+    "id": "b_lfo8_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 727,
+    "name": "B Scene LFO 3 Trigger Mode",
+    "id": "b_lfo8_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 728,
+    "name": "B Scene LFO 3 Unipolar",
+    "id": "b_lfo8_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 729,
+    "name": "B Scene LFO 3 Delay",
+    "id": "b_lfo8_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 730,
+    "name": "B Scene LFO 3 Attack",
+    "id": "b_lfo8_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 731,
+    "name": "B Scene LFO 3 Hold",
+    "id": "b_lfo8_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 732,
+    "name": "B Scene LFO 3 Decay",
+    "id": "b_lfo8_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 733,
+    "name": "B Scene LFO 3 Sustain",
+    "id": "b_lfo8_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 734,
+    "name": "B Scene LFO 3 Release",
+    "id": "b_lfo8_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 735,
+    "name": "B Scene LFO 4 Type",
+    "id": "b_lfo9_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 736,
+    "name": "B Scene LFO 4 Rate",
+    "id": "b_lfo9_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 737,
+    "name": "B Scene LFO 4 Phase",
+    "id": "b_lfo9_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 738,
+    "name": "B Scene LFO 4 Amplitude",
+    "id": "b_lfo9_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 739,
+    "name": "B Scene LFO 4 Deform",
+    "id": "b_lfo9_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 740,
+    "name": "B Scene LFO 4 Trigger Mode",
+    "id": "b_lfo9_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 741,
+    "name": "B Scene LFO 4 Unipolar",
+    "id": "b_lfo9_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 742,
+    "name": "B Scene LFO 4 Delay",
+    "id": "b_lfo9_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 743,
+    "name": "B Scene LFO 4 Attack",
+    "id": "b_lfo9_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 744,
+    "name": "B Scene LFO 4 Hold",
+    "id": "b_lfo9_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 745,
+    "name": "B Scene LFO 4 Decay",
+    "id": "b_lfo9_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 746,
+    "name": "B Scene LFO 4 Sustain",
+    "id": "b_lfo9_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 747,
+    "name": "B Scene LFO 4 Release",
+    "id": "b_lfo9_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 748,
+    "name": "B Scene LFO 5 Type",
+    "id": "b_lfo10_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 749,
+    "name": "B Scene LFO 5 Rate",
+    "id": "b_lfo10_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 750,
+    "name": "B Scene LFO 5 Phase",
+    "id": "b_lfo10_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 751,
+    "name": "B Scene LFO 5 Amplitude",
+    "id": "b_lfo10_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 752,
+    "name": "B Scene LFO 5 Deform",
+    "id": "b_lfo10_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 753,
+    "name": "B Scene LFO 5 Trigger Mode",
+    "id": "b_lfo10_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 754,
+    "name": "B Scene LFO 5 Unipolar",
+    "id": "b_lfo10_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 755,
+    "name": "B Scene LFO 5 Delay",
+    "id": "b_lfo10_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 756,
+    "name": "B Scene LFO 5 Attack",
+    "id": "b_lfo10_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 757,
+    "name": "B Scene LFO 5 Hold",
+    "id": "b_lfo10_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 758,
+    "name": "B Scene LFO 5 Decay",
+    "id": "b_lfo10_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 759,
+    "name": "B Scene LFO 5 Sustain",
+    "id": "b_lfo10_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 760,
+    "name": "B Scene LFO 5 Release",
+    "id": "b_lfo10_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 761,
+    "name": "B Scene LFO 6 Type",
+    "id": "b_lfo11_shape",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 762,
+    "name": "B Scene LFO 6 Rate",
+    "id": "b_lfo11_rate",
+    "raw": 0.0,
+    "normalized": 0.4375
+  },
+  {
+    "index": 763,
+    "name": "B Scene LFO 6 Phase",
+    "id": "b_lfo11_phase",
+    "raw": 0.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 764,
+    "name": "B Scene LFO 6 Amplitude",
+    "id": "b_lfo11_magnitude",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 765,
+    "name": "B Scene LFO 6 Deform",
+    "id": "b_lfo11_deform",
+    "raw": 0.0,
+    "normalized": 0.5
+  },
+  {
+    "index": 766,
+    "name": "B Scene LFO 6 Trigger Mode",
+    "id": "b_lfo11_trigmode",
+    "raw": 1,
+    "normalized": 0.5
+  },
+  {
+    "index": 767,
+    "name": "B Scene LFO 6 Unipolar",
+    "id": "b_lfo11_unipolar",
+    "raw": 0,
+    "normalized": 0.0
+  },
+  {
+    "index": 768,
+    "name": "B Scene LFO 6 Delay",
+    "id": "b_lfo11_delay",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 769,
+    "name": "B Scene LFO 6 Attack",
+    "id": "b_lfo11_attack",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 770,
+    "name": "B Scene LFO 6 Hold",
+    "id": "b_lfo11_hold",
+    "raw": -8.0,
+    "normalized": 0.0
+  },
+  {
+    "index": 771,
+    "name": "B Scene LFO 6 Decay",
+    "id": "b_lfo11_decay",
+    "raw": 0.0,
+    "normalized": 0.6153846153846154
+  },
+  {
+    "index": 772,
+    "name": "B Scene LFO 6 Sustain",
+    "id": "b_lfo11_sustain",
+    "raw": 1.0,
+    "normalized": 1.0
+  },
+  {
+    "index": 773,
+    "name": "B Scene LFO 6 Release",
+    "id": "b_lfo11_release",
+    "raw": 5.0,
+    "normalized": 1.0
+  }
+]

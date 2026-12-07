@@ -10,12 +10,35 @@ data (not just prose) actually flows from one child to the next."""
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from planner import scheduler  # noqa: E402
 from planner.node import AcceptanceCriteria, Node, ScopeLink, Split  # noqa: E402
+
+# leaf_emit._validate_ops (2026-08-02) now rejects any preset_path not in the
+# offered catalog -- real fix for a live hallucinated-category crash, but
+# this file's fixture preset names (Plucks/A.fxp etc.) are pure placeholders
+# for track/roster-assignment logic, never meant to resolve to real Surge
+# patches. Patch the catalog these tests are validated against rather than
+# renaming every fixture to a real on-disk preset.
+_FIXTURE_PRESET_NAMES = [
+    "Basses/Deep Sub.fxp", "FX/Riser.fxp", "Other/Thing.fxp",
+    "Pads/Distant.fxp", "Percussion/Hats.fxp", "Percussion/Kick.fxp",
+    "Plucks/A.fxp", "Plucks/B.fxp", "Plucks/First.fxp", "Plucks/Metallic.fxp",
+    "Plucks/Nested.fxp", "Plucks/Other.fxp", "Plucks/Snap.fxp",
+]
+_preset_patcher = patch("leaf_emit._factory_preset_names", return_value=_FIXTURE_PRESET_NAMES)
+
+
+def setUpModule():
+    _preset_patcher.start()
+
+
+def tearDownModule():
+    _preset_patcher.stop()
 
 
 class _FakeBlock:

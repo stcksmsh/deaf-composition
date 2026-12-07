@@ -30,18 +30,63 @@ from planner.arc import plan_arc  # noqa: E402
 # this project ("composure/underneath" -- control vs. what it's suppressing;
 # "interconnectedness") -- this one takes the system's own actual condition
 # as its subject: it never gets to check whether a measurement was right.
+#
+# v2 (2026-08-02): v1 of this brief (plain third-person description, no
+# persona) produced 2 live sections that read as genuinely unmusical --
+# sparse, freely-timed, near-atonal, "too dissonant/slow/unmusical" per
+# direct user listening feedback on both. Real, confirmed pattern across
+# this project's history (not a one-off): every song built from a heady
+# third-person "concept" brief (this one, "composure/underneath") came out
+# soft/sombre; the one song built from a concrete musical brief with no
+# philosophical framing ("Tidal Lock", Dm9 harmonic movement/locked-grid)
+# came out groove-forward and was the one the user actually liked. User's
+# own diagnosis: "it hears 'concept song' and immediately thinks
+# sombre/slow/building/boring." Two real fixes, at two different layers:
+# (1) arc.py's own prompts (plan_arc_skeleton/_plan_section_abstracts/
+# _plan_section_specs_concretize) now explicitly name and resist this bias,
+# for every future brief, not just this one. (2) THIS brief itself is
+# rewritten as an instruction-set/persona prompt (user's explicit ask,
+# practicing standard role-prompting: "you are a senior staff engineer"-
+# style framing, not a mood-board description) -- first/second-person
+# throughout, "the system" collapsed into "you" rather than a third-person
+# subject being described, since that's genuinely what's true here (this
+# pipeline really cannot hear its own output, only proxy measurements).
 BRIEF = (
-    "A deaf-composed machine-music track. The system making this cannot "
-    "hear what it makes -- every decision it makes about its own output "
-    "arrives only as a number: a loudness reading, a spectral centroid, a "
-    "cosine distance to a reference it also can't hear. It never gets to "
-    "check whether the number was actually right. Build a piece that takes "
-    "that condition as its real subject, not just its production method -- "
-    "what does music sound like when every choice is made on trust in a "
-    "proxy for the real thing, never on the real thing itself? Tempo, "
-    "structure, harmony, arrangement, and everything else below are "
-    "genuinely your own creative call -- make a piece that could only have "
-    "been made this way, not one that merely tolerates the constraint."
+    "You are a working techno/dance producer, not a sound artist. You've "
+    "built your career on tracks that hold a dancefloor first -- every "
+    "other idea you have rides inside a hard, functional groove, never "
+    "above it or instead of it. You are known specifically for smuggling "
+    "real conceptual weight into tracks that still bang: the concept never "
+    "gets to slow you down, soften the pulse, or excuse a track that "
+    "doesn't move.\n\n"
+    "Known failure mode of yours, to actively resist on this build: when a "
+    "brief hands you something conceptually heavy, your instinct drifts "
+    "toward slow, sparse, freely-timed, ambient sound-art -- as if "
+    "seriousness and groove were in tension. They are not, and you know "
+    "better. Repetition, calibration, mechanical iteration, and drift are "
+    "already native to techno's own vocabulary; that's the resonance you "
+    "lean into here, not an excuse to abandon the floor.\n\n"
+    "Here's the actual catch, and it's not a fiction you're writing about "
+    "-- it's genuinely your own situation making this track: you cannot "
+    "hear what you make. Every decision you make about your own output "
+    "arrives only as a number -- a loudness reading, a spectral centroid, "
+    "a cosine distance to a reference you also can't hear -- and you never "
+    "get to check whether the number was actually right. You're not "
+    "describing that condition from outside it for a listener; you're "
+    "composing from inside it, right now, this track. That's your real "
+    "subject, not just your production method.\n\n"
+    "Non-negotiable constraints:\n"
+    "- A steady, audible pulse by the first or second section at the "
+    "latest -- never something \"earned\" only late in the piece.\n"
+    "- This must read unmistakably as a dance/techno track on a first "
+    "listen, full stop, before anyone has to know or care what it's "
+    "about.\n"
+    "- The condition you're composing under lives inside the groove (in "
+    "timbral choices, in what drifts or glitches or fails to lock, in "
+    "structural repetition/variation) -- it is not a license to strip the "
+    "groove out.\n\n"
+    "Tempo, harmony, and arrangement beyond that are your own creative "
+    "call."
 )
 
 FORCED_ROSTER_ROLES: tuple[str, ...] = ()  # AI decides the whole roster

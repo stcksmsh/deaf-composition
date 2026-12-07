@@ -90,7 +90,10 @@ ATTACK_CHECK_MAX_RETRIES = 2
 def run_leaf_cycle(node: Node, client, executor: Executor, library,
                     max_attempts: int = escalation.DEFAULT_MAX_ATTEMPTS,
                     initial_ops: list[dict] | None = None,
-                    human_feedback: str | None = None) -> LeafCycleResult:
+                    human_feedback: str | None = None,
+                    duration_s: float | None = None,
+                    tempo_bpm: float = 120.0,
+                    time_signature_numerator: int = 4) -> LeafCycleResult:
     """One leaf's full lifecycle: emit -> (attack-check gate, if the pattern
     needs it) -> execute -> review -> escalation.decide() -> retry with
     feedback, or stop. Mirrors exactly the manual sequence run by hand for
@@ -112,7 +115,23 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
     initial_ops in practice (a human regen request wants a fresh emission,
     not the reused first draft) -- if both are somehow given, initial_ops
     wins on attempt 1 and human_feedback is simply unused, same as passing
-    it with no effect."""
+    it with no effect.
+
+    duration_s/tempo_bpm/time_signature_numerator (2026-08-02): real bug
+    found live -- every RETRY emission in this loop (attempt 2+, and every
+    human `regen`) called emit_leaf_implementation with these left at their
+    defaults (duration_s=None, tempo_bpm=120.0), silently skipping
+    tile_notes_to_duration entirely (that whole block is gated on
+    `duration_s is not None`) and using the wrong tempo for the leaf's
+    beat math whenever the song wasn't 120bpm. scheduler.py's plan-time
+    call always passed these correctly; only the LIVE retry path lost
+    them, since retries call emit_leaf_implementation with just
+    (node, client, feedback=...). Symptom confirmed live: an escalated
+    leaf's kept content was a raw ~2-bar untiled fragment instead of a
+    pattern tiled across the whole section, reading as \"plays a few
+    seconds then goes dead silent.\" Callers must now pass the real
+    section duration/tempo/time-signature through explicitly (same
+    values scheduler.py used originally), not rely on a default."""
     from leaf_emit import (  # noqa: E402 -- see scripts/leaf_emit.py's own
         emit_leaf_implementation,   # docstring for why this lives in scripts/,
         feedback_for_attack_failure,  # not src/planner/: no standalone REAPER
@@ -131,7 +150,10 @@ def run_leaf_cycle(node: Node, client, executor: Executor, library,
             ops = initial_ops
             impl = {"ops": ops, "source": "reused-plan-time-draft"}
         else:
-            impl = emit_leaf_implementation(node, client, feedback=feedback)
+            impl = emit_leaf_implementation(
+                node, client, feedback=feedback, duration_s=duration_s,
+                tempo_bpm=tempo_bpm, time_signature_numerator=time_signature_numerator,
+            )
             ops = impl["ops"]
 
         if needs_attack_check(ops):

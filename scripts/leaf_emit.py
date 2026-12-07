@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
 import time
@@ -133,6 +134,30 @@ _DELIBERATE_STASIS_PHRASES = (
 def _spec_wants_deliberate_stasis(spec_text: str) -> bool:
     lowered = spec_text.lower()
     return any(phrase in lowered for phrase in _DELIBERATE_STASIS_PHRASES)
+
+
+# 2026-08-02: real bug found live -- a kick spec explicitly said "tiled
+# across all 22 bars" but the model separately declared a create_midi_item
+# length shorter than the section (32s of a 40s section); the "trust the
+# model's own item length" heuristic below (added 2026-07-29 for genuine
+# one-shot gestures) took that at face value and skipped tiling entirely,
+# leaving only ~14s of real content before dead silence for the rest of the
+# section. A fill-percentage check (raw notes must fill most of the
+# declared item) was tried first and rejected -- it broke the legitimate
+# one-shot case, where a brief note with a long decay tail deliberately
+# occupies only a small fraction of its own item. The spec's own explicit
+# language is the more reliable signal: if it says the part should span the
+# whole section, that overrides whatever (possibly inconsistent) item
+# length the model separately declared.
+_FULL_SECTION_TILING_PHRASES = (
+    "tiled across all", "tiled across the whole", "tiled across the entire",
+    "across the full section", "across the whole section", "across the entire section",
+)
+
+
+def _spec_wants_full_section_tiling(spec_text: str) -> bool:
+    lowered = spec_text.lower()
+    return any(phrase in lowered for phrase in _FULL_SECTION_TILING_PHRASES)
 SURGE_FACTORY_DIR = Path("/usr/share/surge-xt/patches_factory")
 # Every category except the two that aren't real sonic content -- broadened
 # from "Pads only" after a real retro finding: the pulse leaf in
@@ -443,10 +468,30 @@ def tile_notes_to_duration(notes: list[dict], duration_beats: float) -> list[dic
     Plumbing, not a creative decision -- same reasoning as track_index/
     timeline placement being assigned mechanically rather than asked of the
     model. A no-op if the pattern already covers (or exceeds) the full
-    duration, so genuinely one-shot/evolving parts are untouched."""
+    duration, so genuinely one-shot/evolving parts are untouched.
+
+    2026-08-02: real bug found live and confirmed by ear -- a regular
+    evenly-spaced hit pattern (a tick on every beat) had its LAST note
+    authored with a shorter decay (length_beats=0.3) than the others
+    (length_beats=1.0, matching the 1-beat grid). start+length for that one
+    note undershot the true 1-beat rhythmic grid, so the repeat shift below
+    (which used to be exactly this max-span value) landed 0.2 beats early
+    every cycle -- audible as a periodic hiccup at every tile seam, not
+    random drift. A short percussive hit's OWN decay length has nothing to
+    do with the loop's rhythmic period; the onset grid (spacing between
+    note START times) is the real signal for a regular pattern. Only
+    trusted when it's genuinely the dominant spacing (>=60% of gaps agree)
+    so a real irregular/melodic phrase still falls back to the original
+    sounding-length-based span untouched."""
     if not notes:
         return notes
     pattern_span = max(n["start_beat"] + n["length_beats"] for n in notes)
+    starts = sorted({n["start_beat"] for n in notes})
+    if len(starts) >= 3:
+        diffs = [round(b - a, 6) for a, b in zip(starts, starts[1:])]
+        grid_step, count = Counter(diffs).most_common(1)[0]
+        if grid_step > 0 and count >= len(diffs) * 0.6:
+            pattern_span = max(pattern_span, starts[-1] + grid_step)
     if pattern_span <= 0 or pattern_span >= duration_beats:
         return notes
     tiled = []
@@ -650,7 +695,7 @@ timid one."""
         ops = [{"tool": block.name, "args": block.input}
                for block in response.content if block.type == "tool_use"]
         try:
-            _validate_ops(ops, valid_overrides)
+            _validate_ops(ops, valid_overrides, set(preset_names))
             if duration_s is not None:
                 notes_op = next(op for op in ops if op["tool"] == "add_midi_notes_batch")
                 item_op = next(op for op in ops if op["tool"] == "create_midi_item")
@@ -675,7 +720,14 @@ timid one."""
                 # otherwise (the original, still-correct default for the
                 # common case of a leaf meant to fill its whole section).
                 item_length_beats = item_op["args"]["length"] * tempo_bpm / 60.0
-                item_is_deliberately_short = 0 < item_length_beats < duration_beats
+                raw_pattern_span = (
+                    max(n["start_beat"] + n["length_beats"] for n in raw_notes)
+                    if raw_notes else 0.0
+                )
+                item_is_deliberately_short = (
+                    0 < item_length_beats < duration_beats
+                    and not _spec_wants_full_section_tiling(node.spec)
+                )
                 effective_duration_beats = (
                     item_length_beats if item_is_deliberately_short else duration_beats
                 )
@@ -693,12 +745,11 @@ timid one."""
                 if (node.prominence == "foreground" and duration_s >= 20 and raw_notes
                         and effective_duration_beats >= MIN_FOREGROUND_ARC_BEATS
                         and not _spec_wants_deliberate_stasis(node.spec)):
-                    pattern_span = max(n["start_beat"] + n["length_beats"] for n in raw_notes)
                     min_required = min(MIN_FOREGROUND_ARC_BEATS, effective_duration_beats)
-                    if pattern_span < min_required:
+                    if raw_pattern_span < min_required:
                         raise ValueError(
                             f"foreground leaf on a {duration_s:.0f}s section authored "
-                            f"only {pattern_span:.1f} beats before its pattern would "
+                            f"only {raw_pattern_span:.1f} beats before its pattern would "
                             f"repeat -- the OVERRIDE instruction requires at least "
                             f"{MIN_FOREGROUND_ARC_BEATS:.0f} beats structured as 3-4 "
                             f"genuinely different phrases. Re-read that instruction: "
@@ -813,7 +864,8 @@ timid one."""
     )
 
 
-def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None) -> None:
+def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None,
+                   valid_preset_names: set[str] | None = None) -> None:
     """Fail loudly on a malformed plan rather than silently patching it --
     per Leaf's own definition, a leaf has no remaining creative sub-decision,
     so there's nothing legitimate to improvise here if the model got the
@@ -837,6 +889,20 @@ def _validate_ops(ops: list[dict], valid_overrides: set[str] | None = None) -> N
             f"preset_path {preset_path!r} is in EXCLUDED_PRESETS (confirmed "
             f"unreliable) -- pick a different preset even though this name "
             f"may feel familiar/plausible"
+        )
+    if valid_preset_names is not None and preset_path not in valid_preset_names:
+        # Same failure shape as EXCLUDED_PRESETS above, just the opposite
+        # direction: the model invents a plausible Category/Name.fxp combo
+        # (real name, wrong category) that was never actually in the offered
+        # catalog. Hit live building section 1 of the new song -- "Plucks/
+        # Metal Pluck.fxp" doesn't exist (it's "FX/Metal Pluck.fxp"),
+        # crashed the whole section with an uncaught FileNotFoundError deep
+        # in apply_surge_preset instead of a normal retry-with-feedback.
+        raise ValueError(
+            f"preset_path {preset_path!r} is not in the offered preset "
+            f"catalog -- it does not exist on disk. Pick an exact name from "
+            f"the list you were given, copied verbatim including its "
+            f"category folder."
         )
     if ops[2]["args"].get("item_index") != 0:
         raise ValueError(

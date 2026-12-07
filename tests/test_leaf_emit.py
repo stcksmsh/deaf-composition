@@ -65,6 +65,42 @@ class TestTileNotesToDuration(unittest.TestCase):
         self.assertEqual(pitches_by_start[0.5], 62)
         self.assertEqual(pitches_by_start[1.5], 62)
 
+    def test_short_final_note_does_not_shrink_a_regular_onset_grid(self):
+        """2026-08-02: real bug found live and confirmed by ear -- a
+        four-notes-per-bar tick pattern on a clean 1-beat grid had its last
+        note authored with a shorter decay (0.3 beats) than the others
+        (1.0 beat). start+length for that note (3.3) undershot the real
+        4-beat grid the onsets themselves imply, so every tile seam landed
+        0.7 beats early -- an audible periodic hiccup, not random drift."""
+        notes = [
+            {"pitch": 89, "velocity": 110, "start_beat": 0.0, "length_beats": 1.0},
+            {"pitch": 89, "velocity": 110, "start_beat": 1.0, "length_beats": 1.0},
+            {"pitch": 89, "velocity": 110, "start_beat": 2.0, "length_beats": 1.0},
+            {"pitch": 89, "velocity": 110, "start_beat": 3.0, "length_beats": 0.3},
+        ]
+        result = leaf_emit.tile_notes_to_duration(notes, 12.0)
+        starts = sorted(n["start_beat"] for n in result)
+        diffs = [round(b - a, 4) for a, b in zip(starts, starts[1:])]
+        # Every gap must be the real 1-beat grid, including at tile seams
+        # (index 3->4), not a shortened 0.3-beat gap from the last note's
+        # own decay length.
+        self.assertTrue(all(d == 1.0 for d in diffs), diffs)
+
+    def test_irregular_melodic_phrase_still_uses_sounding_length(self):
+        """A real evolving/non-regular phrase (no dominant onset grid) must
+        keep using the original start+length span, not get forced onto a
+        fabricated grid it never had."""
+        notes = [
+            {"pitch": 60, "velocity": 100, "start_beat": 0.0, "length_beats": 2.0},
+            {"pitch": 62, "velocity": 100, "start_beat": 2.0, "length_beats": 0.75},
+            {"pitch": 64, "velocity": 100, "start_beat": 2.75, "length_beats": 3.0},
+        ]
+        result = leaf_emit.tile_notes_to_duration(notes, 20.0)
+        starts = sorted({n["start_beat"] for n in result})
+        # Original sounding span is 5.75 -- second rep must start there,
+        # not get shoved onto some incidental grid guess.
+        self.assertIn(5.75, starts)
+
 
 class TestTilingExtendsItemLength(unittest.TestCase):
     """emit_leaf_implementation's duration_s wiring must extend the item
@@ -147,10 +183,10 @@ class TestForegroundArcRequirement(unittest.TestCase):
     emit_leaf_implementation close that gap -- these tests cover the actual
     enforcement, not just the prompt text."""
 
-    def _make_node(self, prominence="midground"):
+    def _make_node(self, prominence="midground", spec="s"):
         from planner.node import AcceptanceCriteria, Leaf, ModelTier, Node, ScopeLink
         return Node(
-            node_id="x", own_purpose="p", spec="s",
+            node_id="x", own_purpose="p", spec=spec,
             acceptance_criteria=AcceptanceCriteria(structural_facts={}),
             scope_chain=(ScopeLink(level="album", summary="x"),),
             body=Leaf(implementation={}), assigned_model=ModelTier.HAIKU,
@@ -244,10 +280,10 @@ class TestItemLengthAwareTiling(unittest.TestCase):
     gesture across the whole section. effective_duration_beats (min of the
     model's own item length and the section duration) fixes both."""
 
-    def _make_node(self, prominence="foreground"):
+    def _make_node(self, prominence="foreground", spec="s"):
         from planner.node import AcceptanceCriteria, Leaf, ModelTier, Node, ScopeLink
         return Node(
-            node_id="x", own_purpose="p", spec="s",
+            node_id="x", own_purpose="p", spec=spec,
             acceptance_criteria=AcceptanceCriteria(structural_facts={}),
             scope_chain=(ScopeLink(level="album", summary="x"),),
             body=Leaf(implementation={}), assigned_model=ModelTier.HAIKU,
@@ -310,6 +346,36 @@ class TestItemLengthAwareTiling(unittest.TestCase):
         item_op = next(o for o in result["ops"] if o["tool"] == "create_midi_item")
         self.assertEqual(item_op["args"]["length"], 2)
 
+    def test_spec_wants_full_section_tiling_overrides_short_item(self):
+        """2026-08-02: real bug found live -- a kick spec said "tiled across
+        all 22 bars" but the model separately declared a create_midi_item
+        shorter than the section (32s of 40s); the item-length heuristic
+        alone trusted that as deliberately short and skipped tiling,
+        leaving the kick audible for ~14s then dead silent for the rest of
+        the section. The spec's own explicit language must override an
+        inconsistent shorter item declaration."""
+        notes = [{"pitch": 36, "velocity": 127, "start_beat": float(b), "length_beats": 0.5}
+                  for b in range(8)]  # one bar's worth, well under the item's own 20s
+        ops = [
+            {"tool": "apply_surge_preset",
+             "args": {"track_index": 0, "fx_index": 0, "preset_path": "Percussion/Kick 909ish.fxp"}},
+            {"tool": "create_midi_item", "args": {"track_index": 0, "position": 0, "length": 20}},
+            {"tool": "add_midi_notes_batch", "args": {"track_index": 0, "item_index": 0, "notes": notes}},
+        ]
+        node = self._make_node(prominence="midground",
+                                spec="Four-on-the-floor kick, tiled across all 22 bars.")
+        result = leaf_emit.emit_leaf_implementation(
+            node, self._single_response_client(ops), duration_s=40.0, retries=0,
+        )
+        item_op = next(o for o in result["ops"] if o["tool"] == "create_midi_item")
+        notes_op = next(o for o in result["ops"] if o["tool"] == "add_midi_notes_batch")
+        # Tiled to fill the full 40s section (80 beats at 120bpm default),
+        # not left at the model's inconsistent 20s item declaration -- the
+        # last repeat clips at the section boundary, so this lands just
+        # under 40.0 rather than exactly on it.
+        self.assertGreater(len(notes_op["args"]["notes"]), len(notes))
+        self.assertGreater(item_op["args"]["length"], 39.0)
+
     def test_full_section_item_still_tiles_to_full_duration(self):
         # Regression check: a leaf whose declared item length already spans
         # the full section (the common case) must still tile/extend exactly
@@ -363,6 +429,20 @@ class TestExcludedPresetRejected(unittest.TestCase):
 
     def test_non_excluded_preset_passes(self):
         leaf_emit._validate_ops(_base_ops(preset_path="Plucks/Metallic.fxp"))  # no raise
+
+
+class TestPresetNotInCatalogRejected(unittest.TestCase):
+    def test_hallucinated_category_raises(self):
+        ops = _base_ops(preset_path="Plucks/Metal Pluck.fxp")  # real name, wrong category
+        with self.assertRaises(ValueError):
+            leaf_emit._validate_ops(ops, valid_preset_names={"FX/Metal Pluck.fxp"})
+
+    def test_catalog_member_passes(self):
+        ops = _base_ops(preset_path="FX/Metal Pluck.fxp")
+        leaf_emit._validate_ops(ops, valid_preset_names={"FX/Metal Pluck.fxp"})  # no raise
+
+    def test_no_catalog_given_skips_check(self):
+        leaf_emit._validate_ops(_base_ops(preset_path="Anything/Goes.fxp"))  # no raise
 
 
 class TestAutomationOpsOptional(unittest.TestCase):

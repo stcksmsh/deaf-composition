@@ -203,15 +203,30 @@ def _apply_ops(ops: list[dict], track_index: int, timeline_start_s: float, *,
             if not r.get("ok") or not r.get("ret"):
                 # Real, always-present Volume/Pan/Width envelope returns nil
                 # for GetTrackEnvelopeByName until made visible once, same as
-                # a human right-clicking the track. Action IDs are sequential.
-                show_action = {"Volume": 40406, "Pan": 40407, "Width": 40408}.get(env_name)
-                if show_action is None:
-                    raise RuntimeError(
-                        f"no known 'show envelope' action for {env_name!r} "
-                        f"(track {track_index}) -- add one to show_action above"
-                    )
-                call("SetTrackSelected", [env_track, True])
-                call("Main_OnCommand", [show_action, 0])
+                # a human right-clicking the track. Volume/Pan have classic
+                # selection-scoped "toggle visible" actions; Width does NOT
+                # (confirmed against REAPER's own action list -- 40408 is
+                # actually "Toggle track pre-FX volume envelope visible", not
+                # Width at all -- the old "action IDs are sequential"
+                # assumption here was simply wrong, dead code until a real
+                # leaf finally used Width automation live and crashed the
+                # section). Width's only default action ("Select width
+                # envelope", 41870) targets the *last-touched* track, not
+                # the selected one -- SetTrackSelected alone doesn't update
+                # that pointer, so it silently showed the envelope on the
+                # wrong track. SetOnlyTrackSelected does update it (verified
+                # live) and is a safe superset for Volume/Pan too.
+                call("SetOnlyTrackSelected", [env_track])
+                if env_name == "Width":
+                    call("Main_OnCommand", [41870, 0])
+                else:
+                    show_action = {"Volume": 40406, "Pan": 40407}.get(env_name)
+                    if show_action is None:
+                        raise RuntimeError(
+                            f"no known 'show envelope' action for {env_name!r} "
+                            f"(track {track_index}) -- add one above"
+                        )
+                    call("Main_OnCommand", [show_action, 0])
                 r = call("GetTrackEnvelopeByName", [env_track, env_name])
                 if not r.get("ok") or not r.get("ret"):
                     raise RuntimeError(
@@ -384,6 +399,8 @@ def main() -> int:
             node, client, executor, library,
             max_attempts=escalation.DEFAULT_MAX_ATTEMPTS,
             initial_ops=initial_ops,
+            duration_s=root["duration_s"], tempo_bpm=TEMPO,
+            time_signature_numerator=plan.get("time_signature_numerator", 4),
         )
         results.append(result)
         leaf["body"]["implementation"] = node.body.implementation

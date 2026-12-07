@@ -111,6 +111,8 @@ def cmd_regen(node_id: str, feedback: str) -> int:
         node, client, executor, library,
         max_attempts=escalation.DEFAULT_MAX_ATTEMPTS,
         human_feedback=feedback,
+        duration_s=root["duration_s"], tempo_bpm=esd.TEMPO,
+        time_signature_numerator=plan.get("time_signature_numerator", 4),
     )
 
     # Write the new implementation back into the plan (same node dict

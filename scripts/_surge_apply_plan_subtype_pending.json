@@ -1,0 +1,30 @@
+[
+  {
+    "index": 318,
+    "name": "A Filter 1 Subtype",
+    "id": "a_filter1_subtype",
+    "raw": 1,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 324,
+    "name": "A Filter 2 Subtype",
+    "id": "a_filter2_subtype",
+    "raw": 1,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 591,
+    "name": "B Filter 1 Subtype",
+    "id": "b_filter1_subtype",
+    "raw": 0,
+    "ctrltype": "ct_filtersubtype"
+  },
+  {
+    "index": 597,
+    "name": "B Filter 2 Subtype",
+    "id": "b_filter2_subtype",
+    "raw": 0,
+    "ctrltype": "ct_filtersubtype"
+  }
+]

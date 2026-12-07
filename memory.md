@@ -1,5 +1,187 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-12-07, seventh session — re-planning, no build work)
+
+**Read this first if resuming.** No music or pipeline code changed this
+session. Two things happened:
+1. **nonslop wired**: draft PR #1 (`nonslop-wire`, based on
+   `origin/master`) adds `.nonslop.toml` (test command, `[done].run =
+   ["test"]`, `allow_no_ci = true`, `allow_suppress = ["E402"]`, state file
+   = this `memory.md`) plus `.claude/settings.json` and `.gitignore`. Not
+   merged yet. Restart Claude Code after the merge.
+2. **Handover doc for a planning web agent**:
+   https://claude.ai/artifact/GXmwhGRQKADU8Y3Mm6dhQM (what was built, every
+   song and the owner's reaction, failures, gaps, open decisions). The
+   owner is taking the "does this approach work at all" question from the
+   sixth session (below) to that planning agent.
+
+**Next session**: ask the owner what the planning session decided before
+building anything. Housekeeping still open: local `master` is 10 commits
+ahead of `origin/master`, and the 2026-08-02 bug fixes (10 files) are still
+uncommitted.
+
+## Session checkpoint (2026-08-02, sixth session, end of session — user considering scrapping the song)
+
+**Read this first if resuming.** Real, uncommitted code changes exist (9
+files, see below) fixing 3 confirmed pipeline bugs — keep those regardless
+of what happens to the song content itself. The open question this session
+ended on, unresolved: **the user's real reaction to the actual rendered
+audio, even after all 3 bugs were fixed, was "it's shit again, so bad I
+feel like scrapping the whole thing."** I gave my honest read before
+stopping: mechanical bug-fixing was real and worth doing, but hasn't
+produced music that sounds good, and the underlying approach (LLM authors
+literal note-by-note MIDI from dense text prose, one leaf at a time, in
+isolation, never actually hearing the result until rendered) may not be
+capable of it regardless of more fixes. **Next session should open by
+asking the user directly what they want**: reconsider whether this
+pipeline architecture can produce real music at all before investing more
+build time, walk away from this song, or something else — do NOT
+default back into another regen cycle without that conversation.
+
+**What this session did, roughly in order**:
+1. Resumed the fifth session's paused build (`.env` was missing
+   `RETURN_CHANNEL_CLAP_CHECKPOINT` — fixed, one line). Tried starting
+   REAPER in GUI mode first — wrong, this project always uses
+   `scripts/start_reaper_mcp_bridge.sh start` (headless via `xvfb-run`);
+   corrected after the user called it out.
+2. Resumed/finished sections 0-1 of the OLD "deaf composition" arc
+   (freely-timed, near-atonal, sparse concept). Both sections escalated
+   automatically; user's real listen: "too dissonant, too slow, too
+   unmusical... how did we get lucky with Tidal Lock." Cross-checked
+   against this file's own history and confirmed a real pattern: every
+   song built from a heady third-person "concept" brief (this one,
+   `composure/underneath`) came out soft/sombre; the one song built from a
+   concrete musical brief with no philosophical framing (Tidal Lock, Dm9
+   harmonic movement) came out groove-forward and was the one the user
+   actually liked.
+3. **Fixed the systemic bias**, not just this song: `src/planner/arc.py`'s
+   three prompt-building functions (`plan_arc_skeleton`,
+   `_plan_section_abstracts`, `_plan_section_specs_concretize`) now
+   explicitly name and resist "a conceptual brief is not an instruction to
+   go slow/sparse/ambient" — applies to every future brief.
+4. **User asked for the brief itself to be rewritten as an instruction-set/
+   persona prompt** (practicing real prompt-engineering: "you are a senior
+   staff engineer"-style role framing), not a mood-board description.
+   Iterated once more on the user's sharp catch: "the system" can't be a
+   third-person subject being described, since it's literally the
+   pipeline's own actual condition (only ever sees proxy measurements,
+   never hears its own output) — collapsed into first/second person
+   throughout ("you are a producer... you cannot hear what you make").
+   Final brief is in `scripts/build_arc.py`'s `BRIEF` constant.
+5. Archived the old arc/plan/escalations to
+   `state/checkpoints/deaf_composition_v1_20260802_135741/` and ran
+   `build_arc.py` fresh against the new persona brief — genuinely
+   different result: 8 sections, 360s, **134bpm, kick locked from bar 1**,
+   real roster (`kick`/`sub_bass`/`hats_perc`/`acid_lead`/`pad_drone`/
+   `stab_chord`), recurring elements expressed as groove mechanics
+   (`calibration_tick`'s timing relationship to the kick "keeps being
+   renegotiated," `overshoot_sweep` as the transition device instead of a
+   riser). User approved this arc directly.
+6. Deleted the 11 rejected tracks from the old build in the live REAPER
+   project (`state/scratch/session.rpp`) — **note: the auto-mode safety
+   classifier blocked this even though a PRIOR session recorded "standing
+   permission" for track deletion in this project's memory; that
+   permission did not carry forward automatically, had to re-confirm with
+   the user this session.** Worth remembering: standing permissions from
+   memory are not self-enforcing against the live classifier.
+7. Ran `song_plan.py` fresh (48 nodes, 8 sections) and built section 0
+   live. All 3 leaves escalated on reference-distance (5.5-9.2, much
+   closer to threshold than the old arc's 500+ outliers), but the user's
+   direct listen caught THREE real, distinct pipeline bugs the automated
+   review completely missed:
+   - **Bug 1** (`src/planner/pipeline.py`): `run_leaf_cycle`'s retry/regen
+     path called `emit_leaf_implementation(node, client, feedback=...)`
+     with NO `duration_s`/`tempo_bpm`/`time_signature_numerator` — only
+     the original plan-time call (scheduler.py) ever passed these,
+     silently skipping `tile_notes_to_duration` on every live retry or
+     human `regen`. Symptom: an escalated leaf's kept content was a raw
+     ~2-bar fragment instead of a full-section pattern — "plays a few
+     seconds then goes dead silent." Fixed: threaded these three params
+     through `run_leaf_cycle`'s signature and both call sites
+     (`execute_section_direct.py`, `resolve_escalation.py`). Test:
+     `test_pipeline.py::test_retry_emission_gets_duration_s_so_notes_are_tiled`.
+   - **Bug 2** (`scripts/leaf_emit.py`): the `item_is_deliberately_short`
+     heuristic (2026-07-29, built for genuine one-shot gestures) trusted
+     ANY model-declared item length under the section duration at face
+     value, even when it directly contradicted the leaf's own spec text
+     ("tiled across all 22 bars"). A percentage-based "notes must fill
+     most of the item" fix was tried first and reverted — it broke the
+     legitimate one-shot case (a brief note with a long decay tail
+     deliberately occupying a small fraction of its own item). Real fix:
+     `_spec_wants_full_section_tiling()`, a spec-text phrase check
+     (matching the existing `_spec_wants_deliberate_stasis` pattern) that
+     overrides the short-item trust when the spec explicitly says "tiled
+     across all/the whole/the entire section." Tests:
+     `TestItemLengthAwareTiling` in `test_leaf_emit.py`.
+   - **Bug 3** (`scripts/leaf_emit.py`, `tile_notes_to_duration`): used
+     `start_beat + length_beats` (a note's own sounding/decay length) as
+     the repeat-shift interval. When a raw pattern's LAST note had a
+     shorter decay than the regular grid (0.3 beats vs. the pattern's 1.0
+     beat spacing), the computed span undershot the true rhythmic grid,
+     so every tile seam landed early — confirmed exactly live: 0.8-beat
+     gaps instead of 1.0, recurring every ~28 notes. User caught this by
+     ear before I found it in the data ("loops out of sync somewhat").
+     Fixed: also compute an onset-grid-implied span (mode of consecutive
+     note-start gaps, only trusted when it's the dominant spacing ≥60% of
+     all gaps) and take the max against the old sounding-length span —
+     protects the legitimate irregular/melodic-phrase case (no dominant
+     grid) from being forced onto a fabricated grid. Tests: 2 new cases in
+     `TestTileNotesToDuration`.
+   - Also found (not a pipeline bug, a content mismatch): the tick's first
+     regen used a melodic preset (`Plucks/Nice Pluck 3.fxp`) playing 7
+     different wandering pitches, directly contradicting its own spec's
+     "no tonal movement... reads as a measurement device, not a musical
+     color" — real source of the "dissonant" complaint. Fixed via
+     `resolve_escalation.py regen` with explicit fixed-pitch/percussive-
+     preset feedback; landed on `FX/Geiger.fxp` at a single fixed pitch.
+   - Also found (real, separate, NOT fixed structurally — worked around by
+     hand this time): `resolve_escalation.py regen` on the tick crashed
+     10/10 attempts (both models) — the model kept stopping after only 2
+     of 3 required tool calls. Root cause: this leaf's spec text is
+     enormous (dense sibling-relationship prose, ~3.5KB), independent of
+     feedback length (confirmed by shortening feedback drastically —
+     identical crash). Worked around by manually trimming the leaf's own
+     stored spec in `song_plan.json` before regenerating — passed first
+     attempt once trimmed. **Real gap left for a future session**: no
+     code fix exists yet for "a leaf's own spec text is too dense for the
+     model to complete all 3 required tool calls" — this will recur on
+     other sibling-context-heavy leaves later in the song. Possible future
+     fix: trim `_augment_spec_with_sibling_context`'s prose length, or
+     detect this specific truncation pattern and auto-retry with a
+     shortened/summarized spec rather than crashing `resolve_escalation.py`
+     outright (currently `run_leaf_cycle` has no try/except around
+     `emit_leaf_implementation`'s RuntimeError at all, unlike
+     `scheduler.py`'s plan-time `build_tree()` which has a graceful
+     `_fallback_implementation`).
+8. After all 3 bugs fixed and kick/tick regenerated, sent fresh audio.
+   **User's reaction: "Its shit again, totally bad... I feel like scrapping
+   the whole thing."** Also unresolved from earlier: the drone leaf
+   (`song/section_0/child_2`, a single static note for the full 40s,
+   correctly matching its OWN spec's explicit "static... no harmonic
+   movement" request) was flagged by the user as "doesn't fit for a 40s
+   piece" — too empty/boring even by the concept's own design; user chose
+   "revise section 0's spec for more movement" but this was never actually
+   executed before the session ended (superseded by the bigger "is this
+   whole approach working" question).
+
+**Code state**: 9 files modified, NOT committed
+(`scripts/build_arc.py`, `scripts/execute_section_direct.py`,
+`scripts/leaf_emit.py`, `scripts/resolve_escalation.py`,
+`src/planner/arc.py`, `src/planner/pipeline.py`, `tests/test_leaf_emit.py`,
+`tests/test_pipeline.py`, `tests/test_scheduler.py`). Full suite green (210
+tests) as of the last run this session. `.env` also has
+`RETURN_CHANNEL_CLAP_CHECKPOINT` added now (gitignored, not part of the
+diff). The 3 pipeline bug fixes are real and worth keeping/committing
+regardless of what happens to this song's content — they'd bite any future
+song built through this same live-retry/regen path.
+
+**Live REAPER state**: `state/scratch/session.rpp`, section 0's 3 tracks
+built (kick, tick, drone), section 0 NOT yet signed off (user hasn't
+approved — they're reconsidering the whole approach instead). Sections
+1-7 of the new arc were never touched. The persona-brief techno arc itself
+(`state/song_plan/arc.json`, `state/song_plan/song_plan.json`) is real and
+saved to disk regardless of what happens next.
+
 ## Session checkpoint (2026-08-02, fifth session, PAUSED mid-build — usage limit hit)
 
 **Read this first if resuming**: this session is paused mid-way through

@@ -492,6 +492,20 @@ tempo_bpm is your own creative call too, not fixed infrastructure -- pick \
 whatever actually serves this piece (40-220bpm). Time signature is fixed \
 at 4/4 for this pipeline (not your decision here).
 
+Real pattern found across this pipeline's last few builds, worth actively \
+resisting here: a conceptually/philosophically loaded brief keeps getting \
+read as an instruction to go slow, sparse, freely-timed, and sombre -- as \
+if "this song is ABOUT something" and "this song grooves" were in tension. \
+They are not. A locked-grid, high-energy, danceable, four-on-the-floor \
+piece can carry exactly as much conceptual weight as an ambient one -- \
+techno/dance music routinely IS about repetition, control, drift, and \
+mechanism, its idiom already resonates with exactly that territory. Don't \
+default toward slow/ambient/freely-timed just because the brief is heady; \
+treat tempo, pulse, and energy as a real creative decision independent of \
+how cerebral the concept is, and lean toward a grid-locked pulse being \
+audible early rather than earned only late, unless the brief gives you a \
+specific concrete reason otherwise.
+
 You have real creative freedom over structure. No required section-type \
 sequence, no required drop at all -- you may repeat a type, skip types \
 entirely, or propose something the existing reference types \
@@ -711,6 +725,10 @@ useful, plant something this far-off section could pay off later):
 recurring elements this section must carry, if any:
 {_recurring_for_section(recurring_elements, i)}
 
+A conceptual brief is not an instruction to go slow/sparse/ambient -- \
+match the energy and pulse tempo_bpm and the section type actually call \
+for, don't default toward sombre just because the concept is heady.
+
 Write a 3-5 sentence abstract of what this section actually does musically \
 -- the real creative decision, in enough detail that pass 2 can concretize \
 it, but not full production detail yet."""
@@ -779,6 +797,10 @@ brief as if this were a self-contained window:
 
 recurring elements this section must carry, if any:
 {_recurring_for_section(recurring_elements, i)}
+
+A conceptual brief is not an instruction to go slow/sparse/ambient -- \
+match the energy and pulse tempo_bpm and the section type actually call \
+for, don't default toward sombre just because the concept is heady.
 
 Write the full concrete spec: instruments, harmony, rhythm, dynamics, how \
 it opens (continuing from the previous section above), how it develops, \

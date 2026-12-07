@@ -177,6 +177,39 @@ class TestRunLeafCycle(unittest.TestCase):
         self.assertTrue(result.escalated)
         self.assertIsNotNone(result.escalation_payload)
 
+    def test_retry_emission_gets_duration_s_so_notes_are_tiled(self):
+        """2026-08-02: real bug found live -- every retry used to call
+        emit_leaf_implementation with duration_s left at its default
+        (None), which silently skips tile_notes_to_duration entirely. A
+        leaf that failed review once and got a short raw pattern on retry
+        kept that pattern un-tiled, playing a few seconds then going dead
+        silent for the rest of its section. duration_s/tempo_bpm must reach
+        the retry's emission, not just attempt 1's."""
+        node, _ = make_node()  # spec encodes "16.0s at 120bpm"
+        # Both attempts emit the same short single-note (8-beat) pattern;
+        # attempt 1 fails review and retries, attempt 2 is the one under
+        # test here.
+        client = _FakeClient([_emit_response(), _emit_response()])
+        executor = FakeExecutor(leaf_states=[_state(-52.0), _state(-15.0)])
+        failed_review = ReviewState(status=ReviewStatus.FAILED,
+                                     reasons=("measured distance 20 exceeds threshold 4",))
+        passed_review = ReviewState(status=ReviewStatus.PASSED, reasons=())
+        with patch("planner.pipeline.review_leaf",
+                   side_effect=[
+                       (failed_review, {"measured": {"distance": 20.0},
+                                        "embedding": {"distance": 0.5}}),
+                       (passed_review, {"measured": {"distance": 1.0},
+                                        "embedding": {"distance": 0.1}}),
+                   ]):
+            pipeline.run_leaf_cycle(node, client, executor, library={},
+                                     max_attempts=2, duration_s=16.0, tempo_bpm=120.0)
+        self.assertEqual(len(executor.execute_leaf_calls), 2)
+        _, retry_ops, _ = executor.execute_leaf_calls[1]
+        notes_op = next(op for op in retry_ops if op["tool"] == "add_midi_notes_batch")
+        # duration_s=16.0 at 120bpm = 32 beats; the raw pattern is one
+        # 8-beat note, so a real tile fills 4 repeats (0/8/16/24), not 1.
+        self.assertEqual(len(notes_op["args"]["notes"]), 4)
+
     def test_roster_role_id_is_forwarded_to_execute_leaf(self):
         """2026-08-01: scheduler.py's build_tree() stamps roster_role_id
         onto a leaf's implementation at plan time -- run_leaf_cycle must
