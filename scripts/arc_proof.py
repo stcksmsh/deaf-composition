@@ -28,12 +28,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from planner.arc import plan_arc  # noqa: E402
 
 BRIEF = (
-    "A deaf-composed machine-music track (120bpm, 4/4). No fixed structure "
-    "requirement -- decide the real arc: how many sections, what order, "
-    "what type each is, how long each runs. Free to repeat section types, "
-    "skip a drop entirely, or do something the 5 reference types don't "
-    "name, as long as it's grounded and not wildly outside anything real "
-    "music does."
+    "A deaf-composed machine-music track (4/4, tempo your own call). No "
+    "fixed structure requirement -- decide the real arc: how many "
+    "sections, what order, what type each is, how long each runs. Free to "
+    "repeat section types, skip a drop entirely, or do something the 5 "
+    "reference types don't name, as long as it's grounded and not wildly "
+    "outside anything real music does."
 )
 
 

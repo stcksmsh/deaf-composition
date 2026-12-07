@@ -14,7 +14,16 @@ into a fader delta; corrections are applied live via set_track_volume.
 
 Usage:
     set -a; source .env; set +a
-    .venv/bin/python scripts/apply_gain_staging.py [section_idx]
+    .venv/bin/python scripts/apply_gain_staging.py [section_idx] [--force]
+
+2026-08-01: refuses to run (before touching a single fader) unless every
+section has been signed off and every leaf escalation has been resolved --
+src/planner/signoff.check_ready(), the fix for the confirmed real failure
+where 26/34 escalated leaves got gain-staged and mastered over anyway,
+because nothing downstream of the escalation log ever checked it. --force
+bypasses this for a deliberate test/proof run against non-final state (the
+live single-section proof scripts/build_tree_proof.py writes, for
+instance) -- never pass it against a real song build without meaning to.
 """
 from __future__ import annotations
 
@@ -31,8 +40,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from surge_bridge_client import call  # noqa: E402
 from planner.gain_stage import propose_gain_correction  # noqa: E402
+from planner import signoff  # noqa: E402
 
 PLAN_PATH = ROOT / "state/song_plan/song_plan.json"
+ESCALATIONS_PATH = ROOT / "state/song_build/escalations.json"
 BUILD_DIR = ROOT / "state/song_build"
 BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -120,12 +131,27 @@ def process_section(plan: dict, section_idx: int, report: list) -> None:
 
 
 def main() -> int:
+    args = sys.argv[1:]
+    force = "--force" in args
+    args = [a for a in args if a != "--force"]
+
     plan = json.loads(PLAN_PATH.read_text())
     n_sections = len(plan["section_root_ids"])
     report = []
 
-    if len(sys.argv) > 1:
-        sections = [int(sys.argv[1])]
+    if not force:
+        escalations = json.loads(ESCALATIONS_PATH.read_text()) if ESCALATIONS_PATH.is_file() else []
+        ready, problems = signoff.check_ready(plan, escalations)
+        if not ready:
+            print("REFUSING to gain-stage -- song is not ready:")
+            for p in problems:
+                print(f"  - {p}")
+            print("\nResolve these (scripts/section_signoff.py / scripts/resolve_escalation.py) "
+                  "or pass --force if this is a deliberate non-final run.")
+            return 1
+
+    if args:
+        sections = [int(args[0])]
     else:
         sections = list(range(n_sections))
 

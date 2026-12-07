@@ -21,6 +21,7 @@ of this prompt did exactly that, which is why nothing ever recursed).
 from __future__ import annotations
 
 import json
+import re
 
 from planner.node import Node, PROMINENCE_LEVELS
 
@@ -82,6 +83,26 @@ DECOMPOSE_TOOL = {
                                 "element_id here verbatim. Empty string "
                                 "otherwise (most children won't realize a "
                                 "recurring element -- that's normal)."
+                            ),
+                        },
+                        "roster_role_id": {
+                            "type": "string",
+                            "description": (
+                                "REQUIRED when is_leaf is true (every leaf "
+                                "needs a persistent track binding); leave "
+                                "empty when is_leaf is false (this child's "
+                                "own eventual leaf descendants will each "
+                                "declare their own). If a roster_context "
+                                "list was given below and this child IS the "
+                                "same instrument/sound as one of those "
+                                "existing roles, copy that role's role_id "
+                                "here VERBATIM to reuse its track -- do not "
+                                "invent a new track for something that's "
+                                "already the same sound. Only invent a NEW "
+                                "role_id (short slug, e.g. 'hi_hats') for a "
+                                "genuinely new persistent identity, or a "
+                                "rare one-off texture that has no business "
+                                "recurring."
                             ),
                         },
                         "prominence": {
@@ -161,18 +182,53 @@ def _validate(children, force_leaf: bool = False) -> list[dict]:
             c["prominence"] = "midground"
         if force_leaf:
             c["is_leaf"] = True
+        # roster_role_id (2026-08-01): required iff is_leaf, checked AFTER
+        # any force_leaf override above so a child hard-converted to a leaf
+        # (recursion budget exhausted) is judged by its FINAL is_leaf value,
+        # not what the model original guessed.
+        c["roster_role_id"] = str(c.get("roster_role_id") or "").strip()
+        if c["is_leaf"] and not c["roster_role_id"]:
+            # Edge case from planning, not a hypothetical: force_leaf can
+            # convert a child the model expected to stay composite (and so
+            # never bothered giving a roster_role_id) into a leaf. A hard
+            # failure here would kill the whole section build over one
+            # missing slug -- generate a synthetic one-off role instead,
+            # same philosophy as scheduler.py's FALLBACK_PRESET path
+            # (surface a real gap without blocking everything else).
+            c["roster_role_id"] = _slugify_one_off(c["own_purpose"])
     return children
+
+
+def _slugify_one_off(own_purpose: str) -> str:
+    """Synthetic role_id for a leaf that needed one but never got one from
+    the model (see force_leaf handling above) -- deliberately namespaced
+    ('oneoff_') so it can never collide with a real model-chosen or
+    human-forced role_id, and short enough to stay readable as a track
+    name."""
+    slug = re.sub(r"[^a-z0-9]+", "_", own_purpose.lower()).strip("_")[:40] or "leaf"
+    return f"oneoff_{slug}"
 
 
 def decompose(node: Node, client, *, duration_s: float, tempo_bpm: float = 120.0,
               time_signature_numerator: int = 4, retries: int = 2,
               recurring_context: list[dict] | None = None,
+              sibling_context: dict | None = None,
+              roster_context: list[dict] | None = None,
               force_leaf: bool = False) -> list[dict]:
     """Real Sonnet call. Returns a list of {own_purpose, spec, is_leaf,
-    realizes_element_id} dicts -- the caller is responsible for turning each
-    into a real Node (assigning node_id, acceptance_criteria, scope_chain, a
-    track) since those are structural/plumbing decisions, not part of what
-    the model is deciding.
+    realizes_element_id, roster_role_id} dicts -- the caller is responsible
+    for turning each into a real Node (assigning node_id, acceptance_criteria,
+    scope_chain, a track) since those are structural/plumbing decisions, not
+    part of what the model is deciding.
+
+    roster_context (new 2026-08-01, a DIFFERENT concern from
+    recurring_context -- see ARC_TOOL's own roster field docstring in
+    arc.py for the distinction): the song's persistent instrument roster
+    so far, each dict shaped {role_id, description}. Every leaf child MUST
+    set roster_role_id to one of these (to reuse that track) or a new slug
+    (to introduce one) -- scheduler.py's build_tree() is what actually
+    resolves that into a real track_index, reusing an existing one or
+    minting a fresh one.
 
     recurring_context (new 2026-07-27, following real user feedback that a
     song built section-by-section with zero cross-section memory reads as
@@ -182,8 +238,40 @@ def decompose(node: Node, client, *, duration_s: float, tempo_bpm: float = 120.0
     prior_realization (only present when is_recurrence=True) is what an
     earlier section actually built for this element -- preset_path and a
     short note-pattern summary -- so this call can ask for a recognizable
-    variation instead of describing the element only in the abstract."""
+    variation instead of describing the element only in the abstract.
+
+    sibling_context (new 2026-07-31, generalizing arc.py's sequential
+    section-abstract fix down to every Split node's children): only set
+    when THIS node is itself a composite child of another node's
+    concretize pass. Shaped {own_abstract, prev_realization, next_abstract}
+    -- own_abstract is what plan_sibling_abstracts() decided about this
+    node's relationship to ITS OWN siblings one level up; prev_realization
+    is the immediately preceding sibling's real trailing preset/note
+    summary (None if that sibling doesn't exist or wasn't a leaf/subtree
+    that bottomed out in one); next_abstract is the following sibling's
+    abstract. This node's own children should be decomposed with that
+    relationship in mind, not invented in a vacuum."""
     scope_summary = "; ".join(f"{s.level}: {s.summary}" for s in node.scope_chain)
+    sibling_block = ""
+    if sibling_context:
+        prev = sibling_context.get("prev_realization")
+        lines = [f"  Your relationship to your own siblings: {sibling_context.get('own_abstract') or '(none given)'}"]
+        if prev:
+            lines.append(
+                f"  The sibling immediately before you actually ended on preset "
+                f"'{prev.get('preset_path')}' playing this note pattern: "
+                f"{prev.get('note_summary')} -- your own children's opening should "
+                f"feel like it grew out of that, not an unrelated part."
+            )
+        next_abstract = sibling_context.get("next_abstract")
+        if next_abstract:
+            lines.append(f"  The sibling right after you: {next_abstract} -- set up a real handoff into it.")
+        sibling_block = f"""
+
+You are yourself one child within a larger node, with real siblings of \
+your own (not part of what you're deciding below -- this is context about \
+where you sit):
+{chr(10).join(lines)}"""
     recurring_block = ""
     if recurring_context:
         lines = []
@@ -214,6 +302,30 @@ passing). This is strongly encouraged, not mandatory: skip an element only \
 if nothing in this section could carry it without feeling forced.
 {chr(10).join(lines)}"""
 
+    roster_block = ""
+    if roster_context:
+        role_lines = "\n".join(
+            f"  - [{r['role_id']}] {r['description']}" for r in roster_context
+        )
+        roster_block = f"""
+
+This song's persistent instrument roster so far (each one is ONE real \
+track reused across the whole song, not just this section):
+{role_lines}
+For every child you mark is_leaf=true, set roster_role_id: if this leaf IS \
+one of the instruments above, copy its role_id VERBATIM to reuse that same \
+track -- do not invent a new one for the same sound. Only invent a new \
+role_id (short slug) if this is genuinely a new persistent identity, or a \
+rare one-off that has no business recurring."""
+    else:
+        roster_block = """
+
+No roster exists yet -- if any child you create is meant to be a real, \
+reusable instrument identity (most leaves should be, in a song built this \
+way), give it a short new role_id; later sections will be told about it \
+and can reuse it. For every child you mark is_leaf=true, roster_role_id is \
+required."""
+
     prompt = f"""You are decomposing one node in a recursive music-\
 composition tree (plan §3: recursive descent on the way down, a fold on \
 the way up). A node either splits into child problems or is a leaf that \
@@ -225,7 +337,9 @@ own_purpose: {node.own_purpose}
 spec: {node.spec}
 ancestor context (coarsest to finest): {scope_summary}
 duration: {duration_s} seconds, {tempo_bpm:.0f}bpm, {time_signature_numerator}/4
+{sibling_block}
 {recurring_block}
+{roster_block}
 
 You are deciding how many independent parts this section needs and what \
 each one's job is -- not the notes or preset for any of them (that's a \
@@ -318,3 +432,104 @@ sustained/evolving note that was never going to loop in the first place.{
     raise RuntimeError(
         f"decompose produced a malformed result {retries + 1} times in a row: {last_error}"
     )
+
+
+def _peer_summary_children(children: list[dict], exclude_idx: int) -> str:
+    """Cheap long-range awareness for the sibling-abstract pass, same
+    discipline as arc.py's _peer_summary one level up: one line per OTHER
+    child's skeleton role, not a second full pass over them."""
+    lines = []
+    for j, c in enumerate(children):
+        if j == exclude_idx:
+            continue
+        lines.append(f"  [{j}] {c['own_purpose']}")
+    return "\n".join(lines) if lines else "  (no other children)"
+
+
+SIBLING_ABSTRACT_TOOL = {
+    "name": "sibling_abstract",
+    "description": "Write a short abstract of one child's musical relationship to its siblings.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "abstract": {
+                "type": "string",
+                "description": (
+                    "1-3 sentences: how this child's part actually relates "
+                    "to its siblings musically -- register, rhythm, "
+                    "harmonic relationship (e.g. 'sits a third below the "
+                    "lead, syncopated against its rests'). Not full "
+                    "production detail -- that's decided at emission time."
+                ),
+            },
+        },
+        "required": ["abstract"],
+    },
+}
+
+
+def plan_sibling_abstracts(node: Node, children: list[dict], client, *,
+                            retries: int = 2) -> list[str]:
+    """Pass 2 of the 3-phase build_tree design (mirrors
+    arc._plan_section_abstracts one level down): SEQUENTIAL, one small call
+    per child in skeleton order. Child i sees its own own_purpose/spec from
+    the skeleton, a cheap peer summary of every other child's own_purpose,
+    and child i-1's just-decided abstract -- so the concretize pass in
+    scheduler.py has a real musical-relationship description to bake into
+    each leaf's spec, not just prose neighbors invented in the same
+    simultaneous decompose() call.
+
+    Returns one abstract string per child, same order as `children`."""
+    abstracts: list[str] = []
+    for i, child in enumerate(children):
+        prev = f"\"{abstracts[i - 1]}\"" if i > 0 else "(this is the first child -- nothing precedes it)"
+        prompt = f"""You are sketching child {i + 1} of {len(children)} within \
+one node of a recursive music-composition tree. A skeleton decomposition \
+already exists for all children (below); this is a short pass to describe \
+how THIS child actually relates to its siblings musically, before each \
+child gets built for real.
+
+parent own_purpose: {node.own_purpose}
+parent spec: {node.spec}
+
+this child's own_purpose: {child['own_purpose']}
+this child's spec: {child['spec']}
+
+immediately PRECEDING sibling's abstract (what you should actually relate \
+to -- this child's part should feel like it was written knowing this, not \
+an unrelated part that happens to sit next to it):
+{prev}
+
+other siblings in this node, for awareness only (don't restate these, just \
+avoid redundancy and consider whether this child should contrast or \
+complement them):
+{_peer_summary_children(children, i)}
+
+Write a 1-3 sentence abstract of how this child's part actually relates to \
+its siblings -- register, rhythm, harmonic relationship. Concrete and \
+musical, not vague ("works well together")."""
+
+        last_error: Exception | None = None
+        for _attempt in range(retries + 1):
+            response = client.messages.create(
+                model=MODEL, max_tokens=512,
+                tools=[SIBLING_ABSTRACT_TOOL],
+                tool_choice={"type": "tool", "name": "sibling_abstract"},
+                messages=[{"role": "user", "content": prompt}],
+            )
+            block = next(b for b in response.content if b.type == "tool_use")
+            try:
+                raw = block.input.get("abstract") if isinstance(block.input, dict) else None
+                if isinstance(raw, dict):
+                    raw = raw.get("abstract", raw)
+                if not isinstance(raw, str) or not raw.strip():
+                    raise TypeError(f"'abstract' was not a non-empty string: {raw!r}")
+                abstracts.append(raw.strip())
+                break
+            except TypeError as e:
+                last_error = e
+        else:
+            raise RuntimeError(
+                f"sibling_abstract malformed for child {i} {retries + 1} times in a row: {last_error}"
+            )
+    return abstracts
