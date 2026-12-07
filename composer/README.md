@@ -1,0 +1,40 @@
+# composer
+
+Phase 1 tooling for composing with Claude. `composer/llm.py` is the only way to
+call the API: prompt-cached system block, one ledger line per call, hard budget.
+
+## Venv
+
+Outside the repo, shared by every worktree. Do not install into the repo's `.venv`.
+
+```sh
+V=/secondary/deaf-composition-data/composer-venv
+uv venv -p 3.12 $V
+VIRTUAL_ENV=$V uv pip install -r composer/requirements.txt
+$V/bin/python -m unittest discover composer/tests    # no network
+```
+
+## Use
+
+```python
+from composer.llm import Client
+text = Client().call(system=SPEC, user="...", model="claude-sonnet-5-5",
+                     max_tokens=2000, purpose="patch", run_id="r1", seed=0)
+```
+
+Models: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`. Prices and their
+source are in `composer/pricing.py`.
+
+- Key: `ANTHROPIC_API_KEY` from the environment, else from the repo's `.env`. It is never
+  printed or written; it is redacted from error text before the ledger.
+- `DC_BUDGET_USD` (required; Phase 1 value 15): a call is refused with `BudgetExceeded`,
+  with no network traffic, if spend of the same `phase` plus the call's worst case
+  (input over-estimated at 2 characters per token, billed at the dearer of input and
+  cache-write rate, plus `max_tokens` of output) would exceed it.
+- `DC_LEDGER`: ledger path, default `/secondary/deaf-composition-data/ledger.jsonl`.
+  Append-only, locked with `flock`. Full responses are saved as
+  `responses/<request_sha256>.json` next to it. A malformed ledger line raises, naming
+  the line.
+- The system block is marked `cache_control: ephemeral` (5-minute cache); it must be at
+  least 512 tokens on these models to be cached. No retries: a failed call still
+  writes a line (with the usage the error reported, if any) and re-raises.
