@@ -291,7 +291,7 @@ def plots(faults, bounds, get, outdir):
         for t, lab in evs:
             col = "green" if kind == "clean" else ("orange" if "@" in lab else "red")
             for a in ax:
-                a.axvline(t, color=col, lw=0.9, ls="--")
+                a.axvline(t, color=col, lw=1.6, ls="--", alpha=0.9)
             ax[0].text(t, ax[0].get_ylim()[1], lab, fontsize=7, rotation=90, va="top")
         ax[-1].set_xlabel("time (s)")
         what = "red: fault start, orange: freeze/dropout end" if kind == "fault" else "green: real section boundaries"
