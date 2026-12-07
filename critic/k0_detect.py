@@ -315,9 +315,10 @@ def detect_glitch(an, p):
     return flags
 
 
-def detect_freeze(an, p):
-    """Freeze: a run of at least fz_bars bars of beats matching the beat one loop length later."""
-    tb, M, n = an["tb"], an["B"]["logmel"], len(an["tb"])
+def loop_distance(an):
+    """Per beat: the smallest mean |log-mel difference| (dB) to the beat one loop later
+    over FREEZE_LAGS (inf where no lag fits), and the lag that gave it."""
+    M, n = an["B"]["logmel"], len(an["tb"])
     dmin = np.full(n, np.inf)
     lag = np.zeros(n, int)
     for L in FREEZE_LAGS:
@@ -325,6 +326,13 @@ def detect_freeze(an, p):
         d[:n - L] = np.abs(M[L:] - M[:-L]).mean(axis=1)
         better = d < dmin
         dmin[better], lag[better] = d[better], L
+    return dmin, lag
+
+
+def detect_freeze(an, p):
+    """Freeze: a run of at least fz_bars bars of beats matching the beat one loop length later."""
+    tb, n = an["tb"], len(an["tb"])
+    dmin, lag = loop_distance(an)
     flags = []
     for a, b in _runs(dmin < p["fz_dist"]):
         if b - a + 1 >= p["fz_bars"] * an["bpb"]:
