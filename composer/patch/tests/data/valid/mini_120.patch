@@ -1,0 +1,20 @@
+# The patch the unit tests compile against tests/data/score/mini_120.score.meta.json.
+track mini
+tempo 120
+
+motif hook 0 . 3?50 . 7 . 5 .
+
+voice kick drum-kit level -3dB row kick
+  A x . . . x . . . x . . . x . x?75 .
+
+voice bass analog-voice level -6dB
+  rate 1/8
+  gate 50%
+  set octave-1 A1
+  A motif hook
+  B motif hook -12
+  snapshot dark cutoff 300Hz
+
+macro m1 bass.drive 0dB..12dB
+
+bank two bass B

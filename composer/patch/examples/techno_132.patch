@@ -1,0 +1,62 @@
+# Techno at 132 bpm for composer/cuescore's techno_132.cue: four-on-the-floor kick, a
+# sixteenth-note bass on the motif, offbeat hats, a backbeat clap, a pad for the break
+# and a lead that enters for the second drop.
+track techno_132
+tempo 132
+
+motif riff 0 . 0 12 . 0 3 . 0 . 7 . 0 12 . 10
+
+voice kick drum-kit level -3dB row kick
+  set kick-tune 48Hz
+  set kick-decay 380ms
+  A x . . . x . . . x . . . x . . .
+
+voice bass analog-voice level -8dB
+  set octave-1 A1
+  set octave-2 A1
+  set resonance 35%
+  set amp-release 60ms
+  gate 45%
+  A motif riff
+  B motif riff +5
+
+voice hat drum-kit level -12dB row chat
+  set hat-level -4dB
+  A . . x . . . x . . . x . . . x x?50
+  B . x x . . x x . . x x . . x x x?75
+
+voice clap drum-kit level -10dB row clap
+  A . . . . x . . . . . . . x . . .
+
+voice pad sequenced-part-sub level -12dB
+  rate 1/4
+  gate 95%
+  set wave saw
+  set attack 400ms
+  set release 1.2s
+  set tone 1.5kHz
+  A 0 . 3 . 7 . 5 .
+  snapshot wide tone 6kHz detune 35ct unison 4
+
+voice lead sequenced-part level -14dB
+  rate 1/8
+  gate 60%
+  set wave square
+  set attack 5ms
+  set release 180ms
+  set tone 1.2kHz
+  A 12 . 15 . 19 . 15 17
+  snapshot open tone 7kHz
+
+# m1 opens the bass filter, m2 drives the glue bus and wets the room into a drop,
+# m3 sweeps the glue bus's low-pass down for the break.
+macro m1 bass.cutoff 200Hz..3kHz
+macro m2 glue.drive 0dB..9dB space.room 8%..35%
+macro m3 glue.tone 18kHz..900Hz
+
+# The peak plays the hats' busier pattern and the bass up a fourth.
+bank peak hat B
+bank peak bass B
+
+bus glue trim -2dB
+bus sum return-level 0.9

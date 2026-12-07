@@ -1,0 +1,91 @@
+{
+  "activity": [
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ],
+    [
+      "kick",
+      "bass"
+    ]
+  ],
+  "cues": [
+    {
+      "index": 1,
+      "name": "one",
+      "voices": [
+        "kick"
+      ]
+    },
+    {
+      "index": 2,
+      "name": "two",
+      "voices": [
+        "kick",
+        "bass"
+      ]
+    }
+  ],
+  "hard_cuts": [],
+  "roster": [
+    "kick",
+    "bass"
+  ],
+  "schema": "kabl-score-meta/1",
+  "sections": [
+    {
+      "bars": 16,
+      "line": 11,
+      "name": "a",
+      "start_bar": 0
+    }
+  ]
+}

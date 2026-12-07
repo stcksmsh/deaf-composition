@@ -1,0 +1,264 @@
+"""Patch DSL compiler tests. Run: python3 -m unittest discover -s composer/patch/tests -t .
+
+The composite packages under data/kabl are copies of kabl's factory composites at the pinned
+commit, so these tests need no kabl checkout.
+"""
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from composer.patch import kabl, units
+from composer.patch.compile import StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
+
+DATA = Path(__file__).resolve().parent / "data"
+KABL = DATA / "kabl"
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+PIN, KINDS = kabl.load_modules()
+
+
+def score(name):
+    meta = DATA / "score" / f"{name}.score.meta.json"
+    return meta.read_text(encoding="utf-8"), json.loads((DATA / "score" / f"{name}.score.json").read_text(encoding="utf-8"))
+
+
+def build(text, name="mini_120", kabl_dir=KABL):
+    diags = []
+    meta, sc = score(name)
+    return compile_source(text, meta, sc, kabl_dir, PIN, diags), diags
+
+
+def mini():
+    return (DATA / "valid" / "mini_120.patch").read_text(encoding="utf-8")
+
+
+class Units(unittest.TestCase):
+    def test_musical_units_convert_to_kabl_units(self):
+        self.assertAlmostEqual(units.note_hz("A4"), 440.0)
+        self.assertAlmostEqual(units.note_hz("A1"), 55.0)
+        self.assertAlmostEqual(units.note_hz("C#4"), 277.1826, places=3)
+        self.assertEqual(units.to_raw("2kHz", "Hz", 20, 20000), 2000.0)
+        self.assertAlmostEqual(units.to_raw("A2", "Hz", 20, 20000), 110.0)
+        self.assertEqual(units.to_raw("1.5s", "ms", 0.1, 10000), 1500.0)
+        self.assertEqual(units.to_raw("-6dB", "dB", -60, 24), -6.0)
+        self.assertEqual(units.to_raw("35%", "", 0, 1), 0.35)
+        self.assertEqual(units.to_raw("saw", "", 0, 3, True, ["sine", "triangle", "saw", "square"]), 2.0)
+        self.assertAlmostEqual(units.db_to_level(-6.0), 0.501187, places=5)
+        self.assertEqual(units.db_to_level(None), 0.0)
+
+    def test_out_of_range_is_an_error_not_a_clamp(self):
+        with self.assertRaisesRegex(units.UnitError, "out of range 20Hz..20kHz"):
+            units.to_raw("30kHz", "Hz", 20, 20000)
+        with self.assertRaisesRegex(units.UnitError, "out of range"):
+            units.to_raw("120%", "", 0, 1)
+
+    def test_wrong_or_missing_unit_is_an_error(self):
+        with self.assertRaisesRegex(units.UnitError, "needs a unit"):
+            units.to_raw("400ms", "Hz", 20, 20000)
+        with self.assertRaisesRegex(units.UnitError, "whole number"):
+            units.to_raw("2.5", "", 1, 16, stepped=True)
+
+    def test_macro_depth_follows_the_param_taper(self):
+        # Exponential: 200 Hz..2 kHz is one decade of the three from 20 Hz to 20 kHz.
+        n = units.to_norm(2000, 20, 20000, "Exponential") - units.to_norm(200, 20, 20000, "Exponential")
+        self.assertAlmostEqual(n, 1 / 3)
+        self.assertAlmostEqual(units.to_norm(6, 0, 24, "Linear"), 0.25)
+
+
+class Patterns(unittest.TestCase):
+    def test_steps_rests_and_probability(self):
+        steps = parse_steps("0 . 3?50 . -12 . 24?100 .".split(), drum=False)
+        self.assertEqual(steps[0], (True, 0, 100))
+        self.assertEqual(steps[1], (False, 0, 100))
+        self.assertEqual(steps[2], (True, 3, 50))
+        self.assertEqual(steps[4], (True, -12, 100))
+        self.assertEqual(steps[6], (True, 24, 100))
+
+    def test_drum_steps(self):
+        steps = parse_steps("x . x?75 . x?25 . . .".split(), drum=True)
+        self.assertEqual([s[0] for s in steps], [True, False, True, False, True, False, False, False])
+        self.assertEqual(steps[2][2], 75)
+        with self.assertRaisesRegex(StepError, "one of 100, 75, 50, 25"):
+            parse_steps("x?60 . . . . . . .".split(), drum=True)
+        with self.assertRaisesRegex(StepError, "not a pitch"):
+            parse_steps("3 . . . . . . .".split(), drum=True)
+
+    def test_step_count_error(self):
+        with self.assertRaisesRegex(StepError, "7 steps; a pattern has 8 or 16 steps"):
+            parse_steps("0 . 3 . 7 . 5".split(), drum=False)
+        self.assertEqual(len(parse_steps(["."] * 16, drum=False)), 16)
+
+    def test_bad_tokens(self):
+        with self.assertRaisesRegex(StepError, "a rest has no probability"):
+            parse_steps(". .?50 . . . . . .".split(), drum=False)
+        with self.assertRaisesRegex(StepError, "out of range -24..24"):
+            parse_steps("25 . . . . . . .".split(), drum=False)
+        with self.assertRaisesRegex(StepError, "out of range -24..24"):
+            transpose(parse_steps("20 . . . . . . .".split(), drum=False), 5)
+
+    def test_drum_grid_packing(self):
+        # drum.grid packs four 5-bit codes per chunk; a full-velocity certain hit is code 4,
+        # a 75 % one is 8.
+        steps = parse_steps("x . . x?75 . x . . . . . . . . . x?25".split(), drum=True)
+        self.assertEqual(grid_cells(steps), [4 | 8 << 15, 4 << 5, 0, 16 << 15])
+
+
+class Composites(unittest.TestCase):
+    def test_insert_matches_the_package(self):
+        pkg = kabl.load_package(KABL, "analog-voice", KINDS)
+        src = pkg.patch
+        p = kabl.Patch()
+        p.add("clock", 0, 0)
+        gid, mmap, cmap = p.insert(pkg, 400)
+        self.assertEqual(len(p.modules), 1 + len(src["modules"]))
+        self.assertEqual(sorted(mmap), sorted(int(k) for k in src["modules"]))
+        self.assertEqual(sorted(mmap.values()), list(range(2, 2 + len(src["modules"]))))
+        for old, new in mmap.items():
+            self.assertEqual(p.modules[new]["kind"], src["modules"][str(old)]["kind"])
+        self.assertEqual(len(p.cables), len(src["cables"]))
+        for old, new in cmap.items():
+            a, z = src["cables"][str(old)], p.cables[new]
+            self.assertEqual(kabl.ref_id(z["from"])[1], mmap[kabl.ref_id(a["from"])[1]])
+        c = p.composites[gid]
+        self.assertEqual(c["members"], [mmap[m] for m in pkg.composite["members"]])
+        out = c["ports"]["3"]["target"] if "3" in c["ports"] else None
+        for k, e in c["controls"].items():
+            old = pkg.composite["controls"][k]["target"]
+            kind, rid, name = kabl.ref_id(old)
+            new = mmap[rid] if kind != "CableParam" else cmap[rid]
+            self.assertEqual(kabl.ref_id(e["target"]), (kind, new, name))
+        self.assertIsNotNone(out)
+
+    def test_compiled_voice_holds_the_package_modules(self):
+        (p, _, _, meta), diags = build(mini())
+        self.assertEqual(diags, [])
+        for voice, package in (("kick", "drum-kit"), ("bass", "analog-voice")):
+            pkg = json.loads((KABL / "composites" / package / "v1.json").read_text())
+            mods = meta["voices"][voice]["modules"]
+            added = 1 if package == "analog-voice" else 0  # the compiler's own seq
+            self.assertEqual(len(mods), len(pkg["patch"]["modules"]) + added)
+            kinds = sorted(p.modules[m]["kind"] for m in mods)
+            want = sorted([m["kind"] for m in pkg["patch"]["modules"].values()] + ["seq"] * added)
+            self.assertEqual(kinds, want)
+
+    def test_unknown_member_kind_names_the_composite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(KABL, tmp, dirs_exist_ok=True)
+            f = Path(tmp) / "composites" / "analog-voice" / "v1.json"
+            data = json.loads(f.read_text())
+            data["patch"]["modules"]["4"]["kind"] = "osc.nope"
+            f.write_text(json.dumps(data))
+            out, diags = build(mini(), kabl_dir=tmp)
+        self.assertIsNone(out)
+        self.assertEqual([(d.line, d.field) for d in diags], [(10, "composite")])
+        self.assertIn("composite 'analog-voice' has member module 4 of unknown kind 'osc.nope'", diags[0].reason)
+
+
+class Cues(unittest.TestCase):
+    def test_cue_banks_follow_the_score(self):
+        (p, stems, binding, meta), diags = build(mini())
+        self.assertEqual(diags, [])
+        cues = p.modules[meta["cues"]]["params"]
+        kick, bass = meta["voices"]["kick"]["seq"], meta["voices"]["bass"]["seq"]
+        # cue one: kick plays A, bass is silent (D); cue two: kick A, bass B as the DSL says.
+        self.assertEqual(cues[f"cue1.seq.{kick}"], 0.0)
+        self.assertEqual(cues[f"cue1.seq.{bass}"], 3.0)
+        self.assertEqual(cues[f"cue2.seq.{kick}"], 0.0)
+        self.assertEqual(cues[f"cue2.seq.{bass}"], 1.0)
+        self.assertEqual(cues["cue1.clock"], float(meta["clock"]))
+        self.assertEqual(p.labels[meta["cues"]], {"cue1": "one", "cue2": "two"})
+        # Bank D is all rests; B is the motif an octave down.
+        seq = p.modules[bass]["params"]
+        self.assertEqual([seq[f"d.g{n}"] for n in range(1, 9)], [0.0] * 8)
+        self.assertEqual(seq["b.p3"], -9.0)
+        self.assertEqual(seq["r3"], 50.0)
+
+    def test_binding_names_composite_and_snapshot(self):
+        (p, _, binding, meta), _ = build(mini())
+        bass = binding["morph"]["bass"]
+        c = p.composites[int(bass["composite"])]
+        self.assertEqual(c["name"], "Analog Voice")
+        snap = next(s for s in c["snapshots"] if s["name"] == "dark")
+        self.assertEqual(bass["snapshots"]["dark"], str(snap["id"]))
+        self.assertEqual(list(snap["values"].values()), [300.0])
+
+    def test_macro_routes_to_its_param(self):
+        (p, _, _, meta), _ = build(mini())
+        (m1,) = meta["macros"]["m1"]
+        cable = p.cables[m1["cable"]]
+        self.assertEqual(cable["from"], {"Module": {"id": meta["macro"], "port": "m1"}})
+        self.assertEqual(cable["to"], {"Param": {"id": m1["module"], "param": "drive_db"}})
+        self.assertEqual(p.modules[m1["module"]]["params"]["drive_db"], 0.0)
+        lo, hi = KINDS["drive"]["params"]["drive_db"][:2]
+        self.assertAlmostEqual(cable["params"]["amount"], 12 / (hi - lo), places=6)
+
+    def test_stems_silence_every_other_voice(self):
+        (p, stems, _, meta), _ = build(mini())
+        for voice, stem in stems.items():
+            for other, v in meta["voices"].items():
+                level = stem.modules[v["mixer"]["module"]]["params"][v["mixer"]["param"]]
+                self.assertEqual(level == 0.0, other != voice, (voice, other))
+
+    def test_voice_mismatch_names_both_files_lines(self):
+        text = mini().replace("voice kick", "voice snare")
+        _, diags = build(text)
+        meta, _ = score("mini_120")
+        lines = meta.splitlines()
+        roster_line = lines.index('  "roster": [') + 1
+        self.assertEqual(lines[roster_line].strip().rstrip(","), '"kick"')
+        got = {(d.line, d.field): d.reason for d in diags}
+        self.assertEqual(sorted(got), [(2, "voice"), (7, "voice")])
+        self.assertIn(f"score.meta.json line {roster_line + 1} has voice 'kick'", got[(2, "voice")])
+        self.assertIn(f"score.meta.json line {roster_line}", got[(7, "voice")])
+        self.assertIn("'snare' is not in the roster", got[(7, "voice")])
+
+    def test_every_error_is_reported_in_line_order(self):
+        text = mini().replace("tempo 120", "tempo 121").replace("rate 1/8", "rate 1/3").replace("-6dB", "+3dB")
+        _, diags = build(text)
+        self.assertEqual([(d.line, d.field) for d in diags], [(3, "tempo"), (10, "level"), (11, "rate")])
+        self.assertEqual(str(diags[0]), "line 3, field 'tempo': 121 does not match the cue score's tempo 120")
+
+
+class Invalid(unittest.TestCase):
+    EXPECTED = {
+        "step_count.patch": (9, "A", "7 steps"),
+        "out_of_range.patch": (9, "cutoff", "out of range 20Hz..20kHz"),
+        "tempo_mismatch.patch": (3, "tempo", "does not match"),
+        "not_in_roster.patch": (11, "voice", "not in the roster"),
+        "silent_bank.patch": (12, "voice", "silent in cue 'one'"),
+    }
+
+    def test_each_invalid_file_is_rejected_at_its_line_and_field(self):
+        files = sorted(p.name for p in (DATA / "invalid").glob("*.patch"))
+        self.assertEqual(files, sorted(self.EXPECTED))
+        for name, (line, fld, reason) in self.EXPECTED.items():
+            out, diags = build((DATA / "invalid" / name).read_text(encoding="utf-8"))
+            self.assertIsNone(out, name)
+            self.assertEqual([(d.line, d.field) for d in diags], [(line, fld)], name)
+            self.assertIn(reason, diags[0].reason, name)
+
+
+class Determinism(unittest.TestCase):
+    def test_recompiling_gives_identical_bytes(self):
+        text = (EXAMPLES / "techno_132.patch").read_text(encoding="utf-8")
+        trees = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for run in ("a", "b"):
+                (p, stems, binding, meta), diags = build(text, "techno_132")
+                self.assertEqual(diags, [])
+                write_outputs(Path(tmp) / run, "techno_132", p, stems, binding, meta)
+                root = Path(tmp) / run
+                trees.append({str(f.relative_to(root)): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()})
+        self.assertEqual(trees[0], trees[1])
+        self.assertIn("patch/log.jsonl", trees[0])
+        self.assertEqual(len([k for k in trees[0] if k.startswith("stems/")]), 6 * 4)
+
+    def test_examples_compile(self):
+        for name in ("techno_132", "ambient_80"):
+            out, diags = build((EXAMPLES / f"{name}.patch").read_text(encoding="utf-8"), name)
+            self.assertEqual(diags, [], name)
+
+
+if __name__ == "__main__":
+    unittest.main()

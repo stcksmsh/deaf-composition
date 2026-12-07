@@ -1,0 +1,66 @@
+# Ambient pulse at 80 bpm for composer/cuescore's ambient_80.cue: a held drone that warms,
+# an eighth-note pulse on the motif, a slow pad, a sine bell built from raw modules and a sub.
+track ambient_80
+tempo 80
+
+motif swell 0 . 7 . 12 . 7 . 3 . 10 . 7 . 5 .
+
+voice drone analog-voice level -10dB
+  rate 1/2
+  gate 100%
+  set octave-1 D2
+  set octave-2 D3
+  set cutoff 500Hz
+  set resonance 20%
+  set amp-attack 800ms
+  set amp-release 4s
+  A 0 . . . 0 . . . 0 . . . -2 . . .
+  snapshot warm cutoff 1.6kHz resonance 45% drive 6dB
+
+voice pulse sequenced-part level -16dB
+  rate 1/8
+  gate 30%
+  set wave triangle
+  set release 300ms
+  set tone 2kHz
+  A motif swell +12
+
+voice pad sequenced-part-sub level -14dB
+  rate 1/4
+  gate 90%
+  set wave saw
+  set attack 1.5s
+  set release 3s
+  A 0 . . . 5 . . . 3 . . . 7 . . .
+
+voice bell raw level -18dB
+  module 1 osc.va
+  module 2 env.adsr
+  module 3 vca
+  set 1.waveform sine
+  set 1.base_hz D5
+  set 2.attack_ms 2ms
+  set 2.decay_ms 900ms
+  set 2.sustain 0
+  set 2.release_ms 1.5s
+  cable 1.out 3.in
+  cable 2.out 3.cv
+  in pitch 1.pitch
+  in gate 2.gate
+  out 3.out
+  rate 1/8
+  A 0 . . 7 . . 12 . 0 . . 10 . . 7?50 .
+
+voice sub analog-voice level -12dB
+  rate 1/2
+  gate 90%
+  set octave-1 D1
+  set octave-2 D1
+  set cutoff 180Hz
+  A 0 . 0 . -2 . 0 . 0 . 0 . 3 . 0 .
+
+# m1 opens the pad's filter across the swell, m2 brings in the room.
+macro m1 pad.tone 600Hz..4kHz
+macro m2 space.room 10%..55% space.decay 2s..8s
+
+bus space echo 18%
