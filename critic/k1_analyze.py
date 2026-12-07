@@ -8,16 +8,21 @@ references/_boundaries/*.manifest.json. Writes /secondary/deaf-composition-data/
 Fixed before any fault result was looked at (also in K1_REPORT.md):
   lanes   surprisal L1..L4, arousal, selfsimilarity, coherence L1..L4 (10 lanes). Not used: gain/exponent (block-held functions of arousal),
           layer_mean_re (an oscillating trace whose beat mean carries no level), input_rms (an input, not a readout).
-  beats   the beats in each adapter JSON; lane value at beat i = mean of its samples in [b_i, b_i+1). A beat is valid when all 10 lanes are finite.
+  beats   each slice 2 bar (bars_s, madmom downbeats; every track is 4/4) split into 4 equal beats, on each file's own timeline, for clean and
+          faulted alike (the same grid is the model's beat-phase input, k1_run.py). Lane value at beat i = mean of its samples in
+          [b_i, b_i+1). A beat is valid when all 10 lanes are finite.
   z       per file and lane, robust z over valid beats: (x - median) / (1.4826 MAD).
   scores  deriv (primary)  mean over lanes of |z[i] - z[i-1]|
           cp               mean over lanes of |mean z[i..i+3] - mean z[i-4..i-1]|  (4-beat change point at beat i)
           surp             robust z of the beat's max of the mean of the L1 and L2 surprisal (the model's own short-horizon surprise)
-  event   score of an event (fault or boundary) = max score over the beats within +-1 bar (4 beats) of the beat holding the event time.
-          Excluded (counted) when any of those beats is invalid (warm-up NaN) or outside the track.
+  event   score of an event (fault or boundary) at time t = max score over the beats of bars b - 1, b, b + 1, b = the bar holding t
+          (+-1 bar). Excluded (counted) when any of those beats is invalid (warm-up NaN) or the window leaves the bar grid.
+          Faults are scored at their onset: start_s, but first_repeat_s (the first loop seam) for freeze;
+          freeze and dropout also at end_s, reported separately (freeze@end, dropout@end).
   colocation  mean event score over faults; null = the same number of positions per file drawn without replacement from that file's
-          eligible beats; one-sided permutation p, N permutations with --seed.
-  auc     P(fault event score > boundary event score), ties 0.5; boundaries = section starts of the 25 clean references, t = 0 dropped.
+          eligible bars; one-sided permutation p, N permutations with --seed.
+  auc     P(fault event score > boundary event score), ties 0.5; boundaries = section starts (references/_boundaries) of the 25 clean
+          originals, t = 0 dropped.
   pass    deriv: colocation p < 0.05 and AUC >= 0.7.
 """
 import argparse
@@ -28,11 +33,12 @@ import numpy as np
 
 CRITIC = Path("/secondary/deaf-composition-data/critic")
 K1 = CRITIC / "k1"
+MANIFEST = CRITIC / "manifest.json"
 BOUNDS = Path("/secondary/Programming/Github/ai-album/references/_boundaries")
 HERE = Path(__file__).resolve().parent
 LANES = (("surprisal", 0), ("surprisal", 1), ("surprisal", 2), ("surprisal", 3), ("arousal", None), ("selfsimilarity", None),
          ("coherence", 0), ("coherence", 1), ("coherence", 2), ("coherence", 3))
-BAR = 4
+BPB = 4    # beats per bar (every slice 2 track tracked 4/4)
 CP_W = 4
 SCORES = ("deriv", "cp", "surp")
 PRIMARY = "deriv"
@@ -89,18 +95,24 @@ def score_cp(Z, w=CP_W):
     return out
 
 
-def event_score(score, beat_idx, half=BAR):
-    """Max of score over [beat_idx - half, beat_idx + half]; None when that window leaves the track or holds NaN (excluded)."""
-    a, b = beat_idx - half, beat_idx + half + 1
-    if a < 0 or b > len(score):
+def bar_beats(bars, duration):
+    """Bar starts (s) + file duration -> beat starts: each bar split into BPB equal beats; the last bar ends at duration."""
+    edges = np.append(np.asarray(bars, float), float(duration))
+    return [float(b) for a, e in zip(edges[:-1], edges[1:]) for b in a + (e - a) * np.arange(BPB) / BPB]
+
+
+def event_score(score, bar):
+    """Max of the per-beat score over bars bar - 1 .. bar + 1 (beat i is in bar i // BPB); None when that window leaves the grid or holds NaN."""
+    a, b = BPB * (bar - 1), BPB * (bar + 2)
+    if bar < 1 or b > len(score):
         return None
     w = score[a:b]
     return None if np.isnan(w).any() else float(w.max())
 
 
-def eligible(score, half=BAR):
-    """Beat indices whose +-half window is inside the track and fully finite."""
-    return [i for i in range(len(score)) if event_score(score, i, half) is not None]
+def eligible(score):
+    """Bars whose +-1 bar window is inside the grid and fully finite."""
+    return [j for j in range(len(score) // BPB) if event_score(score, j) is not None]
 
 
 def auc(pos, neg):
@@ -139,8 +151,8 @@ def colocation(per_file, n_perm, rng):
 # ---- loading ---------------------------------------------------------------------------------------------------------------------------
 
 def lane_matrix(d):
-    """Adapter JSON -> beats (nb + 1,), Z (nb, 10) robust-z beat means (valid beats only), raw surprisal L1/L2 beat max."""
-    beats = np.asarray(d["beats"], float)
+    """Adapter JSON -> beat edges (nb + 1,: the beats + the file end), Z (nb, 10) robust-z beat means (valid beats only), raw surprisal L1/L2 beat max."""
+    beats = np.append(np.asarray(d["beats"], float), d["duration_s"])
     L = d["lanes"]
     cols = []
     for name, j in LANES:
@@ -161,26 +173,34 @@ def scores_of(d):
     return beats, {"deriv": score_deriv(Z), "cp": score_cp(Z), "surp": robust_z(sm)}
 
 
-def beat_of(beats, t):
-    return int(np.searchsorted(beats, t, side="right") - 1)
+def bar_of(bars, t):
+    """Index of the bar holding t (-1 before the first downbeat)."""
+    return int(np.searchsorted(np.asarray(bars, float), t, side="right") - 1)
 
 
-def load_faults():
-    """-> list of (adapter JSON path, [(t_s, fault_type)]) from the slice 2 manifest."""
-    m = json.loads((CRITIC / "manifest.json").read_text())
+def load_faults(m):
+    """Slice 2 manifest -> [(adapter JSON path, bars_s, [(t_s, kind)])]; kind is the fault type at its onset (start_s; for freeze the
+    first loop seam, first_repeat_s: start_s there is a seamless copy), '<type>@end' at end_s of freeze and dropout."""
     out = []
-    for e in m["files"]:
-        out.append((K1 / "faulted" / f"{Path(e['path']).stem}.json", [(float(f["t"]), f["type"]) for f in e["faults"]]))
+    for v in m["versions"]:
+        ev = []
+        for f in v["faults"]:
+            onset = f.get("first_repeat_s", f["params"].get("first_repeat_s")) if f["type"] == "freeze" else f["start_s"]
+            ev.append((float(onset), f["type"]))
+            if f["type"] in ("freeze", "dropout"):
+                ev.append((float(f["end_s"]), f["type"] + "@end"))
+        out.append((K1 / "faulted" / f"{v['id']}.json", v["bars_s"], ev))
     return out
 
 
-def load_boundaries():
-    """-> list of (adapter JSON path, [t_s]) section starts of the clean references (t = 0 dropped)."""
+def load_boundaries(m):
+    """-> [(adapter JSON path, bars_s, [t_s])]: section starts of the clean originals (t = 0 dropped)."""
+    neg = {Path(n["path"]).stem: n for n in m["negatives"]}
     out = []
     for p in sorted(BOUNDS.glob("*.manifest.json")):
         secs = json.loads(p.read_text())
-        stem = Path(secs[0]["source"]).stem
-        out.append((K1 / "clean" / f"{stem}.json", [float(s["start"]) for s in secs if float(s["start"]) > 0]))
+        n = neg[Path(secs[0]["source"]).stem]
+        out.append((K1 / "clean" / f"{n['track_id']}.json", n["bars_s"], [float(s["start"]) for s in secs if float(s["start"]) > 0]))
     return out
 
 
@@ -195,36 +215,38 @@ def analyse(seed, n_perm):
             cache[p] = scores_of(json.loads(p.read_text()))
         return cache[p]
 
-    faults = load_faults()
-    bounds = load_boundaries()
-    types = sorted({ty for _, fs in faults for _, ty in fs})
-    res = {"seed": seed, "n_perm": n_perm, "primary": PRIMARY, "thresholds": {"p": P_MAX, "auc": AUC_MIN}, "scores": {}}
+    m = json.loads(MANIFEST.read_text())
+    faults = load_faults(m)
+    bounds = load_boundaries(m)
+    kinds = sorted({k for _, _, ev in faults for _, k in ev})
+    res = {"seed": seed, "n_perm": n_perm, "primary": PRIMARY, "thresholds": {"p": P_MAX, "auc": AUC_MIN},
+           "faulted_files": len(faults), "clean_files": len(bounds), "scores": {}}
     for sc in SCORES:
         bvals, bexcl = [], 0
-        for p, ts in bounds:
-            beats, S = get(p)
+        for p, bars, ts in bounds:
+            _, S = get(p)
             for t in ts:
-                v = event_score(S[sc], beat_of(beats, t))
+                v = event_score(S[sc], bar_of(bars, t))
                 bexcl += v is None
                 if v is not None:
                     bvals.append(v)
-        r = {"boundaries": len(bvals), "boundaries_excluded": bexcl, "by_type": {}}
-        for ty in [None] + types:
+        r = {"boundaries": len(bvals), "boundaries_excluded": bexcl, "boundary_mean_score": float(np.mean(bvals)), "by_type": {}}
+        for kind in [None] + kinds:          # None: every fault at its start_s
             per_file, fvals = [], []
-            for p, fs in faults:
-                beats, S = get(p)
-                idx = [beat_of(beats, t) for t, fty in fs if ty is None or fty == ty]
+            for p, bars, ev in faults:
+                _, S = get(p)
+                idx = [bar_of(bars, t) for t, k in ev if (k == kind if kind else "@" not in k)]
                 if idx:
                     per_file.append((S[sc], idx))
-                    fvals += [v for v in (event_score(S[sc], i) for i in idx) if v is not None]
+                    fvals += [v for v in (event_score(S[sc], j) for j in idx) if v is not None]
             o, pv, n, ex = colocation(per_file, n_perm, rng)
             a = auc(fvals, bvals)
             row = {"faults": n, "faults_excluded": ex, "mean_fault_score": o, "colocation_p": pv, "auc_vs_boundaries": a,
                    "pass": bool(pv < P_MAX and a >= AUC_MIN)}
-            if ty is None:
+            if kind is None:
                 r.update(row)
             else:
-                r["by_type"][ty] = row
+                r["by_type"][kind] = row
         res["scores"][sc] = r
     res["verdict"] = "PASS" if res["scores"][PRIMARY]["pass"] else "FAIL"
     return res, faults, bounds, get
@@ -235,17 +257,16 @@ def plots(faults, bounds, get, outdir):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     outdir.mkdir(parents=True, exist_ok=True)
-    picks = []
-    seen = set()
-    for p, fs in faults:                       # one faulted file per fault type
-        ty = fs[0][1] if fs else None
-        if ty not in seen and p.exists():
-            seen.add(ty)
-            picks.append((p, fs, "fault"))
+    picks, seen = [], set()
+    for p, bars, ev in faults:                 # two faulted files that between them show as many fault types as possible
+        ty = {k for _, k in ev if "@" not in k}
+        if len(ty - seen) >= 2 and p.exists():
+            seen |= ty
+            picks.append((p, ev, "fault"))
         if len(picks) == 2:
             break
-    picks.append((bounds[0][0], [(t, "boundary") for t in bounds[0][1]], "clean"))
-    for k, (p, evs, kind) in enumerate(picks):
+    picks.append((bounds[0][0], [(t, "boundary") for t in bounds[0][2]], "clean"))
+    for i, (p, evs, kind) in enumerate(picks):
         d = json.loads(p.read_text())
         beats, S = get(p)
         L = d["lanes"]
@@ -255,27 +276,28 @@ def plots(faults, bounds, get, outdir):
         for j in range(4):
             ax[0].plot(t30, s[:, j], lw=0.6, label=f"L{j + 1}")
         ax[0].set_ylabel("surprisal (nats)")
-        ax[0].legend(fontsize=7, ncol=4)
+        ax[0].legend(fontsize=7, ncol=4, loc="lower right")
         ax[1].plot(t30, np.array(L["arousal"]["v"], float), lw=0.8, label="arousal")
         ax[1].plot(t30, np.array(L["selfsimilarity"]["v"], float), lw=0.8, label="selfsimilarity")
-        ax[1].legend(fontsize=7)
+        ax[1].legend(fontsize=7, loc="lower right")
         c = np.array(L["coherence"]["v"], float)
         for j in range(4):
             ax[2].plot(L["coherence"]["t"], c[:, j], lw=0.6, label=f"L{j + 1}")
         ax[2].set_ylabel("coherence")
-        mid = beats[:-1]
         for sc in SCORES:
-            ax[3].plot(mid, S[sc], lw=0.7, label=sc)
+            ax[3].plot(beats[:-1], S[sc], lw=0.7, label=sc)
         ax[3].set_ylabel("score / beat")
-        ax[3].legend(fontsize=7)
+        ax[3].legend(fontsize=7, loc="upper right")
         for t, lab in evs:
+            col = "green" if kind == "clean" else ("orange" if "@" in lab else "red")
             for a in ax:
-                a.axvline(t, color="red" if kind == "fault" else "green", lw=0.8, ls="--")
-            ax[0].text(t, ax[0].get_ylim()[1], lab, fontsize=6, rotation=90, va="top")
+                a.axvline(t, color=col, lw=0.9, ls="--")
+            ax[0].text(t, ax[0].get_ylim()[1], lab, fontsize=7, rotation=90, va="top")
         ax[-1].set_xlabel("time (s)")
-        fig.suptitle(f"{p.stem} ({'red: injected faults' if kind == 'fault' else 'green: real section boundaries'})", fontsize=9)
+        what = "red: fault start, orange: freeze/dropout end" if kind == "fault" else "green: real section boundaries"
+        fig.suptitle(f"{p.stem} ({what})", fontsize=9)
         fig.tight_layout()
-        fig.savefig(outdir / f"k1_{k}_{kind}.png", dpi=80)
+        fig.savefig(outdir / f"k1_{i}_{kind}.png", dpi=80)
         plt.close(fig)
 
 

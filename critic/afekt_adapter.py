@@ -4,7 +4,7 @@ Must run under the brain env: /secondary/hyst-env/brain/bin/python critic/afekt_
 
 The afekt repo is used read-only: its modules are imported (bytecode writing off), its checkpoint and corpus feature stats are read.
 The input pipeline is braindump's: fast_features -> standardise with the corpus feature_stats -> + beat-grid phase -> run_song -> export_arrays.
-Beats come from --beats (JSON {"beats": [...]} or a bare list, seconds) or, if not given, from synteza's analyze_mix, the tracker the
+Beats come from --beats (JSON {"beats": [...]} or a bare list, seconds; run() also takes a list) or, if not given, from synteza's analyze_mix, the tracker the
 training corpus grids were made with.
 
 Output JSON: every lane as {"hz", "t": [s], "v": [[per layer] or value]}; NaN (warm-up) is null. Timebases (braindump docstring):
@@ -90,6 +90,8 @@ def run(wav, beats=None, seed=0, threads=6):
     if beats is None:
         beats, tempo = track_beats(y)
         src = "synteza analyze_mix"
+    elif isinstance(beats, (list, tuple)):
+        beats, tempo, src = [float(b) for b in beats], None, "list"
     else:
         beats, tempo = read_beats(beats)
         src = "file"
