@@ -1,0 +1,53 @@
+# nonslop wiring for deaf-composition (ai-album).
+# Commands from README.md "Tests". No CI workflows and no lint config exist in the repo.
+
+[commands]
+# Absolute venv path: .venv is git-ignored, so builder worktrees have none of their own.
+test = "/secondary/Programming/Github/ai-album/.venv/bin/python -m unittest discover tests"
+lint = ""
+clean = ""
+
+[slop]
+# scripts/ insert src/ into sys.path before importing; E402 is the house pattern there.
+allow_suppress = ["E402"]
+
+[done]
+branch_prefix = "claude/"
+require = ["clean_tree", "pushed", "pr"]
+# No CI: the tests are the only gate, so they run here.
+run = ["test"]
+gate_timeout_s = 1800
+auto_clean = false
+min_free_gb = 0
+stop_retries = 2
+
+[done.expect]
+test = "Ran [1-9][0-9]* tests"
+
+[verify]
+run = []
+
+[merge]
+guard = true
+require = ["verify", "review", "ci"]
+# Owner's choice: the repo has no CI, so the guard would otherwise refuse every coordinator merge.
+allow_no_ci = true
+coordinator = "ask"
+
+[guard]
+secret_read = true
+
+[state]
+# The project's running handover/checkpoint file.
+file = "memory.md"
+
+[env]
+scratch = ".claude/tmp"
+
+[rules]
+notes = [
+  "Use .venv/bin/python, never bare python/python3: system Python lacks the project's packages.",
+  "Start REAPER only via `scripts/start_reaper_mcp_bridge.sh start` (headless, xvfb-run). Never launch REAPER on the real display.",
+  "Render only with `xvfb-run -a reaper -renderproject <path>`.",
+  "Read the top of memory.md before starting; it holds the current checkpoint and open questions.",
+]

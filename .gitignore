@@ -10,3 +10,4 @@ state/
 reference_library.json
 manifest.json
 .env
+.claude/tmp/
