@@ -6,20 +6,50 @@ should make IC go flat; a hard `splice` or unprepared `jump` should make it spik
 
 ## Result
 
-Primary run: `--seed 0`, 5-fold by source track, every track tested once by a
-model that never saw it; numbers pooled over the 5 folds. Thresholds from the brief.
+**Verdict grid: self-tracked beats** (`--grid tracked`, the default): every file,
+clean or faulted, is beat-synced on madmom beats tracked on that file itself, so
+the features cannot know where a fault is. The manifest grid (`--grid bars`) is
+shown next to it as a leak check. Primary run: `--seed 0`, 5-fold by source track,
+every track tested once by a model that never saw it, pooled over the 5 folds.
+Thresholds from the brief.
 
-| fault | test | n | result | threshold | verdict |
-|---|---|---|---|---|---|
-| freeze | IC variance in freeze window lower than in length-matched clean windows, AUC | 59 vs 369 clean windows | **AUC 0.766** | >= 0.8 | **FAIL** |
-| splice | IC spike within +-1 bar of the cut, within-file permutation test | 63 | **p = 0.047** | < 0.05 | **PASS (marginal)** |
-| jump | same | 45 | **p = 0.014** | < 0.05 | **PASS** |
-| dropout | onset spike / offset spike / flatness AUC | 54 / 58 / 58 | p = 0.0011 / p = 0.045 / AUC 0.26 | none | reported only |
+| fault | test | n | tracked grid (verdict) | bars grid (leak check) | bar | verdict |
+|---|---|---|---|---|---|---|
+| freeze | IC-variance flatness AUC vs length-matched clean windows | 59 (vs 382 / 369 clean windows) | **AUC 0.750** | 0.766 | >= 0.8 | **FAIL** |
+| splice | spike within +-1 bar, within-file permutation test | 63 | **p = 0.029** | p = 0.067 | < 0.05 | **PASS (marginal)** |
+| jump | same | 45 | **p = 0.0035** | p = 0.019 | < 0.05 | **PASS** |
+| dropout | onset spike / offset spike / flatness AUC | 53 / 58 / 58 | p = 0.022 / p = 0.11 / AUC 0.36 | p = 0.0099 / p = 0.081 / AUC 0.26 | none | reported only |
 
-K2 as built is a **partial pass**: it hears jumps, barely hears splices, and the
-freeze test fails its bar. The replication with `--seed 1` (new fold assignment,
-new init) gives the same picture: freeze AUC 0.777 (FAIL), splice p = 0.027,
-jump p = 0.021.
+Second split, `--seed 1` (new fold assignment and init), same models protocol:
+
+| fault | tracked grid | bars grid |
+|---|---|---|
+| freeze AUC | 0.753 (FAIL) | 0.777 (FAIL) |
+| splice p | 0.053 (FAIL) | 0.039 |
+| jump p | 0.027 (PASS) | 0.030 |
+| dropout on / off p, flat AUC | 0.052 / 0.082, 0.49 | 0.051 / 0.067, 0.34 |
+
+K2 as built is a **partial pass**: it hears jumps on both grids and both seeds;
+freeze fails its bar everywhere (AUC 0.75-0.78); splice is a coin toss around the
+threshold (p 0.029-0.067 over the four runs, passing in 2 of 4, and significant in
+only 1 of 5 folds on its own), so the splice pass is marginal and should not be
+relied on.
+
+**Grid leak check.** The manifest `bars_s` is the true output grid, so the bar
+holding a splice is irregular (the cut is at 0.25-0.75 of a bar and re-enters at an
+independent fraction) and a beat grid built from it could put a feature edge
+exactly at the fault. On the self-tracked grid the splice and jump results are no
+weaker (splice p 0.029 vs 0.067, jump p 0.0035 vs 0.019 at seed 0; mixed at seed
+1), so the bars grid did not create the detections. Note also that splices are
+injected **off-bar**, which shifts the beat phase at the cut; a beat tracker sees
+that phase jump and so does a beat-synced feature. Real joins in generated music
+made at bar lines would not do this, so the splice numbers here may overstate
+what K2 would catch on joins that keep the beat phase.
+
+**Determinism.** `eval --seed 0` (tracked grid) run twice gave the same metrics
+JSON, sha256
+`efb7feae23dc752b651b7208018f55add27e90ceff52e973609d0ef8f81a0575` both times;
+training `--seed 0` twice gave bit-identical weights for all 5 folds.
 
 ## Step 1: is the Bjare, Lattner & Widmer model usable here?
 
@@ -44,10 +74,18 @@ owner's yes; it would replace only the "model" box below, and the scoring in
 
 ## Method (fixed before any fault result was looked at)
 
-**Beat grid.** Each file's own bar grid `bars_s` (from the manifest; the last bar
-ends at the file end), each bar split into 4 equal beats. All 25 tracks are 4/4
-(the script checks this against the madmom grids in `beats/`). Clean originals and
-faulted versions get their grid the same way.
+**Beat grid.** Training: each clean original's bar grid `bars_s` (madmom
+downbeats from the manifest; the last bar ends at the file end), each bar split
+into 4 equal beats. All 25 tracks are 4/4 (the script checks this against the
+madmom grids in `beats/`). Evaluation, `--grid tracked` (verdict): madmom beats
+tracked on each file itself, `beats/<track>.json` for clean originals and
+`k0/beats/<track>-v<k>.json` (tracked by the K0 builder on the faulted file) for
+versions. `--grid bars`: the training rule applied to every file's own manifest
+`bars_s`. The same trained models are used for both; `bars_s` is used only to place
+scoring windows. The tracked grid was added after review (see Result); the models
+were not retrained or tuned for it. Tracked beats are real madmom beats rather than
+equal quarters of a madmom bar, a small shift from the training grid that applies
+equally to clean and faulted files.
 
 **Features, 42 per beat.** Mono mix, STFT with a 40 ms Hann window and 5 ms hop,
 40 HTK-mel bands 30 Hz - 16 kHz. Per beat: log of the mean mel power per band (40),
@@ -87,46 +125,49 @@ matched by construction, never by padding or cropping the freeze). AUC =
 P(freeze variance < clean variance), all freeze/clean pairs pooled.
 
 **Splice/jump test.** Scoring point t0 = `start_s` (= `end_s`). Spike score = max
-normalised IC over the beats starting within t0 +- 1 bar (bar length taken from
-`bars_s` at t0). Statistic = mean spike score over all faults of the type. Null:
-each fault's t0 replaced by a beat drawn uniformly from the same file's valid beats
-(past warm-up, window inside the file), 10,000 draws, seeded; p = (1 + #null >=
-observed) / 10,001, one-sided. Other faults in the file stay in the null pool, which
-makes the test conservative.
+normalised IC over a fixed 9-beat window: the beat containing t0 +- 4 beats (1 bar).
+Statistic = mean spike score over all faults of the type. Null: each fault's
+centre beat replaced by a beat drawn uniformly from the same file's valid centres
+(window past warm-up and inside the file), 10,000 draws, seeded; p = (1 + #null >=
+observed) / 10,001, one-sided. Observed and null windows have the same beat count.
+A file with no valid centre is skipped and counted (`excluded_no_candidates`; none
+here). Other faults in the file stay in the null pool, which makes the test
+conservative. (After review the window changed from "+-1 bar in seconds" to this
+fixed beat count; the bars-grid numbers above are re-run with it.)
 
 **Dropout.** Onset spike at `start_s` and offset spike at `end_s` (same test), and
 the flatness AUC over `start_s`..`end_s`. No pass bar.
 
-**Exclusions (warm-up).** A scoring point is excluded if t0 - 1 bar falls before the
-33rd beat or t0 + 1 bar after the last beat; a freeze/dropout window is excluded if
-it starts before the 33rd beat. Seed 0: 2 splices, 1 jump, 4 dropout onsets
-excluded; no freeze. The clean-window tiling also skips the warm-up.
+**Exclusions (warm-up).** A scoring point is excluded if its 9-beat window starts
+before beat 33 (index 32) or runs past the last beat; a freeze/dropout window is
+excluded if it starts before beat 33. Tracked grid: 2 splices, 1 jump, 5 dropout
+onsets excluded (bars grid: 2, 1, 4); no freeze. The clean-window tiling also
+skips the warm-up.
 
-## Numbers per fold (seed 0)
+## Numbers per fold (seed 0, tracked grid)
 
 | fold | test tracks | freeze AUC | splice p (n) | jump p (n) | dropout on p | dropout off p | dropout flat AUC |
 |---|---|---|---|---|---|---|---|
-| 0 | arca-held-apart, arca-now-you-know, hubble, objekt-tinderbox, rims | 0.611 | 0.250 (12) | 0.012 (9) | 0.002 | 0.230 | 0.285 |
-| 1 | blawan-fram, justice-phantom, perc-wicker-steel, ryoji-ikeda-data-matrix, u-09 | 0.791 | 0.156 (15) | 0.025 (9) | 0.022 | 0.079 | 0.256 |
-| 2 | boys-noize-shine, data-triplex, emptyset-function, gesaffelstein-pursuit, justice-genesis | 0.889 | 0.674 (11) | 0.027 (10) | 0.0002 | 0.158 | 0.226 |
-| 3 | actress-corner, actress-purple-splazsh, data-duplex, hate-or-glory, objekt-second-witness | 0.685 | 0.668 (12) | 0.118 (10) | 0.121 | 0.025 | 0.345 |
-| 4 | boys-noize-lava, justice-stress, rotting-sound, u-07, void-emptyset | 0.855 | 0.020 (13) | 0.016 (7) | 0.021 | 0.157 | 0.243 |
-| pooled | all 25 | **0.766** (59) | **0.047** (63) | **0.014** (45) | 0.0011 | 0.045 | 0.260 |
+| 0 | arca-held-apart, arca-now-you-know, hubble, objekt-tinderbox, rims | 0.557 | 0.612 (12) | 0.0006 (9) | 0.008 | 0.590 | 0.357 |
+| 1 | blawan-fram, justice-phantom, perc-wicker-steel, ryoji-ikeda-data-matrix, u-09 | 0.819 | 0.188 (15) | 0.034 (9) | 0.033 | 0.106 | 0.309 |
+| 2 | boys-noize-shine, data-triplex, emptyset-function, gesaffelstein-pursuit, justice-genesis | 0.818 | 0.361 (11) | 0.0011 (10) | 0.040 | 0.085 | 0.271 |
+| 3 | actress-corner, actress-purple-splazsh, data-duplex, hate-or-glory, objekt-second-witness | 0.675 | 0.491 (12) | 0.070 (10) | 0.198 | 0.013 | 0.425 |
+| 4 | boys-noize-lava, justice-stress, rotting-sound, u-07, void-emptyset | 0.864 | 0.016 (13) | 0.065 (7) | 0.153 | 0.241 | 0.408 |
+| pooled | all 25 | **0.750** (59) | **0.029** (63) | **0.0035** (45) | 0.022 | 0.110 | 0.356 |
 
-Pooled detail (seed 0): freeze median IC variance 0.69 vs clean 5.28. Splice
-mean spike 9.87 vs null mean 6.23 (null 95th pct 9.74), but the **median** splice
-spike is 3.14, below the null mean: the pass comes from a minority of splices with
-large spikes, not from a typical splice. Jump mean spike 16.8 (median 9.2) vs null
-mean 7.8 (95th pct 11.6).
+Pooled detail (seed 0, tracked): freeze median IC variance 0.69 vs clean 5.00.
+Splice mean spike 12.6 vs null mean 6.4 (null 95th pct 10.7), but the **median**
+splice spike is 4.5, below the null mean: the pass comes from a minority of splices
+with large spikes, not from a typical splice. Jump mean spike 20.3 (median 7.2) vs
+null mean 6.5 (95th pct 11.6).
 
-Second split, `--seed 1` (different fold assignment and init), pooled: freeze AUC
-0.777 (59 vs 369), splice p = 0.027 (median spike 3.19, null mean 6.71), jump
-p = 0.021, dropout onset p = 0.033, offset p = 0.048, dropout flat AUC 0.344.
-Per-fold freeze AUC 0.72-0.89; splice significant in 1 of 5 folds, jump in 5 of 5.
+Seed 1, tracked grid, per fold: freeze AUC 0.70-0.87; splice significant in 1 of 5
+folds, jump in 5 of 5. All four runs' full metrics are in
+`/secondary/deaf-composition-data/critic/k2/metrics_seed{0,1}_{tracked,bars}.json`.
 
 ## Plots
 
-- `critic/plots/k2_ic_freeze_splice.png`: raw IC (nats) for three test versions
+- `critic/plots/k2_ic_freeze_splice.png` (seed 0, tracked grid): raw IC (nats) for three test versions
   with freeze windows (blue), splices (red) and a jump (purple). In
   `actress-corner__v1` the freeze is easy to see by eye, but as a **regular
   oscillation** at the loop period, not a flat line.
@@ -147,7 +188,7 @@ Per-fold freeze AUC 0.72-0.89; splice significant in 1 of 5 folds, jump in 5 of 
   two beats with similar spectra. Beat-averaged log-mel barely moves; a human hears
   the broken rhythm, which these features do not encode. Jumps, chosen for a >= 6 dB
   RMS change, are seen.
-- **Dropouts are not flat either** (AUC 0.26, i.e. IC inside a dropout varies *more*
+- **Dropouts are not flat either** (AUC 0.36 tracked, 0.26 bars: IC inside a dropout varies *more*
   than clean IC): the model never saw -18 dB or high-passed material, so every beat
   in it is surprising by a different amount.
 - **Synthetic tests caught two feature problems before any real run was scored.**
@@ -165,13 +206,16 @@ Per-fold freeze AUC 0.72-0.89; splice significant in 1 of 5 folds, jump in 5 of 
 ```sh
 V=/secondary/deaf-composition-data/critic-venv
 $V/bin/python critic/k2_surprise.py train --seed 0              # ~4 min CPU
-$V/bin/python critic/k2_surprise.py eval --seed 0 --plots critic/plots
+$V/bin/python critic/k2_surprise.py eval --seed 0 --plots critic/plots   # --grid tracked (default)
+$V/bin/python critic/k2_surprise.py eval --seed 0 --grid bars
 $V/bin/python critic/k2_surprise.py train --seed 1              # second split
 $V/bin/python critic/k2_surprise.py eval --seed 1
+$V/bin/python critic/k2_surprise.py eval --seed 1 --grid bars
 $V/bin/python -m unittest critic/tests/test_k2_surprise.py      # synthetic, ~15 s
 ```
 
 Outputs: `/secondary/deaf-composition-data/critic/k2/` holds `features/*.npz`
-(cached per file, computed on first run), `model_seed<k>_fold<f>.pt`,
-`ic_seed<k>.npz` (IC per beat per file), `metrics_seed<k>.json`, and the run logs
+and `features_tracked/*.npz` (cached per file, computed on first run),
+`model_seed<k>_fold<f>.pt`, `ic_seed<k>_<grid>.npz` (IC per beat per file),
+`metrics_seed<k>_<grid>.json`, and the run logs
 `train_seed<k>.log` / `eval_seed<k>.log`, which record the seed and budget.

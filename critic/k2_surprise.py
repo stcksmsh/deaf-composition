@@ -7,7 +7,11 @@ originals of the train tracks; evaluated on every version of held-out tracks,
 5-fold by source track.
 
     python critic/k2_surprise.py train --seed 0
-    python critic/k2_surprise.py eval --seed 0
+    python critic/k2_surprise.py eval --seed 0              # --grid tracked (default) or bars
+
+Eval beat-syncs on madmom beats tracked on each file itself (k0/beats/), so the
+features cannot know where a fault is; --grid bars uses the manifest bar grid
+(the true output grid) as a leak check. bars_s only places the scoring windows.
 
 Features, models and IC curves are cached under --out
 (default /secondary/deaf-composition-data/critic/k2/).
@@ -98,43 +102,63 @@ def beat_features(x, sr, beats, duration_s=None):
     return out.astype(np.float32)
 
 
-def load_items(data_root):
-    """One item per audio file: clean originals and faulted versions, with their bar grids."""
+def tracked_beats(path):
+    bt = json.loads(path.read_text())
+    if not bt.get("ok"):
+        raise SystemExit(f"{path}: beat tracking failed")
+    return [b[0] for b in bt["beats"]]
+
+
+def load_items(data_root, grid="bars"):
+    """One item per audio file: clean originals and faulted versions, with their bar grids.
+
+    grid="tracked" also attaches each file's own madmom beats: beats/<track>.json for a
+    clean original, k0/beats/<track>-v<k>.json (tracked on the faulted file itself) for
+    a version. bars_s is still used for scoring windows."""
     m = json.loads((data_root / "manifest.json").read_text())
     items = []
     for n in m["negatives"]:
-        bt = json.loads((data_root / "beats" / f"{n['track_id']}.json").read_text())
+        bpath = data_root / "beats" / f"{n['track_id']}.json"
+        bt = json.loads(bpath.read_text())
         bpb = max(b[1] for b in bt["beats"])
         if bpb != BEATS_PER_BAR:
             raise SystemExit(f"{n['track_id']}: {bpb} beats per bar, K2 assumes {BEATS_PER_BAR}")
         items.append({"id": n["track_id"] + "__clean", "track_id": n["track_id"], "clean": True,
                       "path": n["path"], "bars_s": n["bars_s"], "faults": []})
+        if grid == "tracked":
+            items[-1]["tracked"] = tracked_beats(bpath)
     for v in m["versions"]:
         items.append({"id": v["id"], "track_id": v["track_id"], "clean": False, "path": v["path"],
                       "bars_s": v["bars_s"], "faults": v["faults"]})
+        if grid == "tracked":
+            items[-1]["tracked"] = tracked_beats(
+                data_root / "k0" / "beats" / f"{v['track_id']}-v{v['version']}.json")
     return items
 
 
 def _feature_job(args):
-    item, cache = args
+    item, cache, grid = args
     if cache.exists():
         return
     x, sr = sf.read(item["path"], dtype="float32", always_2d=True)
     dur = len(x) / sr
-    beats = beat_grid(item["bars_s"], dur)
+    if grid == "tracked":
+        beats = np.asarray([b for b in item["tracked"] if b < dur])
+    else:
+        beats = beat_grid(item["bars_s"], dur)
     feats = beat_features(x, sr, beats, dur)
     tmp = cache.with_suffix(".tmp.npz")
     np.savez(tmp, feats=feats, beats=beats, duration_s=dur)
     os.replace(tmp, cache)
 
 
-def compute_features(items, out, jobs):
-    fdir = out / "features"
+def compute_features(items, out, jobs, grid="bars"):
+    fdir = out / ("features" if grid == "bars" else "features_tracked")
     fdir.mkdir(parents=True, exist_ok=True)
-    todo = [(it, fdir / f"{it['id']}.npz") for it in items]
+    todo = [(it, fdir / f"{it['id']}.npz", grid) for it in items]
     with ProcessPoolExecutor(jobs) as ex:
         list(ex.map(_feature_job, todo))
-    for it, path in todo:
+    for it, path, _ in todo:
         z = np.load(path)
         it["feats"], it["beats"], it["duration_s"] = z["feats"], z["beats"], float(z["duration_s"])
 
@@ -222,34 +246,38 @@ def auc_lower(pos, neg):
     return float(((pos < neg).sum() + 0.5 * (pos == neg).sum()) / (pos.size * neg.size))
 
 
-def bar_len(bars_s, t):
-    b = np.asarray(bars_s)
-    i = int(np.clip(np.searchsorted(b, t, side="right") - 1, 0, len(b) - 2))
-    return float(b[i + 1] - b[i])
+HALF_WIN = BEATS_PER_BAR  # spike window: the beat containing t0 +- 1 bar of beats (9 beats)
 
 
-def spike_score(z, beats, t0, half):
-    """Max normalised IC over beats starting within [t0 - half, t0 + half]."""
-    sel = (beats >= t0 - half) & (beats <= t0 + half)
-    vals = z[sel]
-    return float(np.nanmax(vals)) if np.isfinite(vals).any() else np.nan
+def beat_index(beats, t):
+    """Index of the beat containing time t."""
+    return int(np.searchsorted(beats, t, side="right")) - 1
+
+
+def valid_centres(n_beats):
+    """Beat indices whose spike window lies past the warm-up and inside the file."""
+    return np.arange(CONTEXT + HALF_WIN, n_beats - HALF_WIN)
+
+
+def spike_score(z, i):
+    """Max normalised IC over beats i - HALF_WIN .. i + HALF_WIN (same width everywhere)."""
+    return float(np.max(z[i - HALF_WIN:i + HALF_WIN + 1]))
 
 
 def spike_test(entries, seed, n_perm=N_PERM):
-    """entries: (z, beats, bars_s, t0) per fault. Statistic = mean spike score.
+    """entries: (z, i0) per fault, i0 = the beat containing the scoring point.
+    Statistic = mean spike score.
 
-    Null: each fault's t0 replaced by a beat time drawn uniformly from the valid beats
-    (past warm-up, window inside the file) of the same file; p one-sided, add-one."""
+    Null: each fault's i0 replaced by a beat drawn uniformly from the valid centres
+    of the same file; p one-sided, add-one. Observed and null windows have the same
+    beat count."""
     if not entries:
         return {"n": 0}
     rng = np.random.default_rng(seed)
     obs, null = [], np.zeros(n_perm)
-    for z, beats, bars_s, t0 in entries:
-        half = bar_len(bars_s, t0)
-        obs.append(spike_score(z, beats, t0, half))
-        valid = beats[CONTEXT:][(beats[CONTEXT:] - half >= beats[CONTEXT]) & (beats[CONTEXT:] + half <= beats[-1])]
-        # spike score at every candidate beat, then sample
-        cand = np.array([spike_score(z, beats, t, half) for t in valid])
+    for z, i0 in entries:
+        obs.append(spike_score(z, i0))
+        cand = np.array([spike_score(z, i) for i in valid_centres(len(z))])
         null += cand[rng.integers(0, len(cand), n_perm)]
     k = len(entries)
     t_obs = float(np.mean(obs))
@@ -295,8 +323,8 @@ def evaluate(items, ics, seed):
     z = {it["id"]: (ics[it["id"]] - norm[it["track_id"]][0]) / norm[it["track_id"]][1] for it in items}
     clean_by_track = {it["track_id"]: z[it["id"]] for it in items if it["clean"]}
 
-    excluded = {}
-    spikes = {"splice": [], "jump": [], "dropout_on": [], "dropout_off": []}
+    excluded, no_cand = {}, {}
+    spikes ={"splice": [], "jump": [], "dropout_on": [], "dropout_off": []}
     flat = {"freeze": [], "dropout": []}
     for it in items:
         beats, zz = it["beats"], z[it["id"]]
@@ -309,12 +337,16 @@ def evaluate(items, ics, seed):
                 pts = [("dropout_on", f["start_s"]), ("dropout_off", f["end_s"])]
             else:
                 pts = []
+            centres = valid_centres(len(beats))
             for key, t0 in pts:
-                half = bar_len(it["bars_s"], t0)
-                if t0 - half < warm_end or t0 + half > beats[-1]:
+                if len(centres) == 0:  # file too short for any window: no null to draw from
+                    no_cand[key] = no_cand.get(key, 0) + 1
+                    continue
+                i0 = beat_index(beats, t0)
+                if not centres[0] <= i0 <= centres[-1]:
                     excluded[key] = excluded.get(key, 0) + 1
                     continue
-                spikes[key].append((zz, beats, it["bars_s"], t0))
+                spikes[key].append((zz, i0))
             if ty in ("freeze", "dropout"):
                 a = f["params"]["first_repeat_s"] if ty == "freeze" else f["start_s"]
                 idx = window_beats(beats, a, f["end_s"])
@@ -322,7 +354,7 @@ def evaluate(items, ics, seed):
                     excluded[ty] = excluded.get(ty, 0) + 1
                     continue
                 flat[ty].append((it["track_id"], zz[idx]))
-    out = {"excluded_warmup": excluded}
+    out = {"excluded_warmup": excluded, "excluded_no_candidates": no_cand}
     for key, ent in spikes.items():
         out[f"spike_{key}"] = spike_test(ent, seed)
     for key, ent in flat.items():
@@ -343,10 +375,11 @@ def setup(args):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
                         handlers=[logging.StreamHandler(sys.stderr),
                                   logging.FileHandler(out / f"{args.cmd}_seed{args.seed}.log")])
-    log.info("k2 %s seed=%d context=%d epochs=%d hidden=%d threads=%d",
-             args.cmd, args.seed, CONTEXT, EPOCHS, HIDDEN, THREADS)
-    items = load_items(Path(args.data_root))
-    compute_features(items, out, args.jobs)
+    grid = args.grid if args.cmd == "eval" else "bars"
+    log.info("k2 %s seed=%d grid=%s context=%d epochs=%d hidden=%d threads=%d",
+             args.cmd, args.seed, grid, CONTEXT, EPOCHS, HIDDEN, THREADS)
+    items = load_items(Path(args.data_root), grid)
+    compute_features(items, out, args.jobs, grid)
     return out, items
 
 
@@ -391,11 +424,11 @@ def cmd_eval(args):
         for it in fitems:
             ics[it["id"]] = information_content(model, (it["feats"] - ck["mean"]) / ck["std"])
         per_fold[f"fold{f}"] = {"test_tracks": test, **evaluate(fitems, ics, args.seed)}
-    metrics = {"seed": args.seed, "context_beats": CONTEXT, "epochs": EPOCHS, "n_perm": N_PERM,
+    metrics = {"seed": args.seed, "grid": args.grid, "context_beats": CONTEXT, "epochs": EPOCHS, "n_perm": N_PERM,
                "pooled": evaluate(items, ics, args.seed), "folds": per_fold}
-    np.savez(out / f"ic_seed{args.seed}.npz", **ics)
+    np.savez(out / f"ic_seed{args.seed}_{args.grid}.npz", **ics)
     text = json.dumps(metrics, indent=1, sort_keys=True)
-    (out / f"metrics_seed{args.seed}.json").write_text(text + "\n")
+    (out / f"metrics_seed{args.seed}_{args.grid}.json").write_text(text + "\n")
     print(text)
     if args.plots:
         plots(items, ics, Path(args.plots))
@@ -446,6 +479,10 @@ def main(argv=None):
     p.add_argument("--out", default=str(DATA_ROOT / "k2"))
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--plots", default=None, help="directory for PNG plots (eval only)")
+    p.add_argument("--grid", choices=["tracked", "bars"], default="tracked",
+                   help="eval only: beat grid for features. tracked = madmom run on each file itself"
+                   " (k0/beats/); bars = the manifest bar grid split into 4 (knows where faults are)."
+                   " Training always uses bars_s of the clean originals.")
     args = p.parse_args(argv)
     {"train": cmd_train, "eval": cmd_eval}[args.cmd](args)
 
