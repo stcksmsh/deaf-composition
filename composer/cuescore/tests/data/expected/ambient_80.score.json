@@ -1,0 +1,103 @@
+{
+  "events": [
+    {
+      "bar": 0,
+      "cue": 1,
+      "type": "cue"
+    },
+    {
+      "bar": 8,
+      "beats": 32,
+      "composite": "drone-1",
+      "snapshot": "drone-1/warm",
+      "type": "morph"
+    },
+    {
+      "bar": 16,
+      "cue": 2,
+      "type": "cue"
+    },
+    {
+      "bar": 24,
+      "cue": 3,
+      "type": "cue"
+    },
+    {
+      "bar": 32,
+      "bars": 16,
+      "curve": "smooth",
+      "from": 0.2,
+      "macro": 1,
+      "to": 0.6,
+      "type": "macro"
+    },
+    {
+      "bar": 48,
+      "bars": 8,
+      "curve": "lin",
+      "from": 0.0,
+      "macro": 2,
+      "to": 0.3,
+      "type": "macro"
+    },
+    {
+      "bar": 58,
+      "cue": 4,
+      "type": "cue"
+    },
+    {
+      "bar": 61,
+      "cue": 5,
+      "type": "cue"
+    },
+    {
+      "bar": 64,
+      "cue": 6,
+      "type": "cue"
+    },
+    {
+      "bar": 66,
+      "bars": 12,
+      "curve": "log",
+      "from": 0.6,
+      "macro": 1,
+      "to": 0.3,
+      "type": "macro"
+    },
+    {
+      "bar": 88,
+      "cue": 7,
+      "type": "cue"
+    }
+  ],
+  "meter": [
+    4,
+    4
+  ],
+  "schema": "kabl-score/1",
+  "sections": [
+    {
+      "bars": 16,
+      "name": "dawn",
+      "start_bar": 0
+    },
+    {
+      "bars": 48,
+      "name": "swell",
+      "start_bar": 16
+    },
+    {
+      "bars": 24,
+      "name": "hush",
+      "start_bar": 64
+    },
+    {
+      "bars": 16,
+      "name": "fade",
+      "start_bar": 88
+    }
+  ],
+  "seed": 3,
+  "tempo_bpm": 80.0,
+  "total_bars": 104
+}
