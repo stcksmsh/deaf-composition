@@ -52,3 +52,17 @@ Beat tracker: madmom (RNN downbeat activations + DBN tracker, 3/4 or 4/4).
 All-in-one (`allin1` 1.1.0) was tried first, but it needs the old natten
 `natten1dav` API (natten < 0.17.4); there is no CPU wheel of it for current
 torch and the natten 0.17.3 source build fails, so allin1 does not run here.
+
+## K2: surprise sensor
+
+```sh
+$V/bin/python critic/k2_surprise.py train --seed 0
+$V/bin/python critic/k2_surprise.py eval --seed 0 --plots critic/plots
+$V/bin/python -m unittest critic/tests/test_k2_surprise.py
+```
+
+A small GRU predicts the next beat's features (log-mel, RMS, flux) from the last
+32 beats; a beat's information content is the Gaussian NLL of what it heard.
+5-fold by source track, trained on clean originals only. Features, models, IC
+curves and `metrics_seed<k>.json` go under `/secondary/deaf-composition-data/critic/k2/`.
+Needs torch (CPU wheel, see `requirements.txt`). Results: `critic/K2_REPORT.md`.
