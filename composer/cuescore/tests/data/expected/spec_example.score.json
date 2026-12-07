@@ -1,0 +1,65 @@
+{
+  "events": [
+    {
+      "bar": 0,
+      "cue": 1,
+      "type": "cue"
+    },
+    {
+      "bar": 8,
+      "cue": 2,
+      "type": "cue"
+    },
+    {
+      "bar": 12,
+      "bars": 4,
+      "curve": "exp",
+      "from": 0.2,
+      "macro": 1,
+      "to": 0.8,
+      "type": "macro"
+    },
+    {
+      "bar": 24,
+      "beats": 32,
+      "composite": "pad-1",
+      "snapshot": "pad-1/bright",
+      "type": "morph"
+    },
+    {
+      "bar": 32,
+      "cue": 3,
+      "type": "cue"
+    }
+  ],
+  "meter": [
+    4,
+    4
+  ],
+  "schema": "kabl-score/1",
+  "sections": [
+    {
+      "bars": 16,
+      "name": "intro",
+      "start_bar": 0
+    },
+    {
+      "bars": 16,
+      "name": "build",
+      "start_bar": 16
+    },
+    {
+      "bars": 32,
+      "name": "drop",
+      "start_bar": 32
+    },
+    {
+      "bars": 32,
+      "name": "outro",
+      "start_bar": 64
+    }
+  ],
+  "seed": 7,
+  "tempo_bpm": 132.0,
+  "total_bars": 96
+}

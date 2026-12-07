@@ -1,0 +1,8 @@
+{
+  "morph": {
+    "pad": {"composite": "pad-1", "snapshots": {"bright": "pad-1/bright", "dark": "pad-1/dark", "wide": "pad-1/wide"}},
+    "lead": {"composite": "lead-1", "snapshots": {"open": "lead-1/open", "closed": "lead-1/closed"}},
+    "drone": {"composite": "drone-1", "snapshots": {"warm": "drone-1/warm", "cold": "drone-1/cold"}},
+    "bass": {"composite": "bass-1", "snapshots": {"grit": "bass-1/grit"}}
+  }
+}
