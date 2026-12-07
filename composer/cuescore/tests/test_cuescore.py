@@ -214,6 +214,14 @@ class Structural(unittest.TestCase):
         self.assertIn(("S11", 2), codes("roster a\ncue x: a b\n"))
         self.assertIn(("S01", 1), codes("cue x a b\n"))
 
+    def test_morph_at_most_16_beats(self):
+        lead_in = "14 m1 0.3->0.5 over 2 bars lin"
+        self.assertEqual(codes(track(lead_in, "20 morph pad dark over 16 beats")), [])
+        _, diags = check(track(lead_in, "20 morph pad dark over 17 beats"))
+        self.assertEqual([(d.code, d.line, d.field) for d in diags], [("S12", 14, "over")])
+        # A 16-beat morph is still a lead-in on its own.
+        self.assertEqual(codes(track("12 morph pad dark over 16 beats")), [])
+
     def test_unknown_morph_voice(self):
         self.assertIn(("S11", 13), codes(track("14 morph lead open over 8 beats")))
 
@@ -241,8 +249,13 @@ class Compile(unittest.TestCase):
             {"bar": 14, "type": "morph", "composite": "pad-1", "snapshot": "pad-1/dark", "beats": 8},
             {"bar": 16, "type": "cue", "cue": 2},
         ])
+        self.assertEqual(meta["tempo_bpm"], 132.0)  # the patch compiler checks its tempo against this
+        self.assertEqual(meta["first_cue"], 1)  # the patch compiler's startup banks follow it
         self.assertEqual(meta["activity"][15], ["kick", "bass"])
         self.assertEqual(meta["activity"][16], ["kick", "bass", "hat"])
+        _, meta, diags = compile_score(track("0 cue b", "14 morph pad dark over 8 beats", "16 cue c"), BINDING)
+        self.assertEqual(diags, [])
+        self.assertEqual(meta["first_cue"], 2)  # of two cues at bar 0 the later one plays
 
     def test_cli_byte_identical(self):
         src = DATA / "valid" / "techno_132.cue"
@@ -255,6 +268,21 @@ class Compile(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 outs.append((out.read_bytes(), (out.parent / "score.meta.json").read_bytes()))
             self.assertEqual(outs[0], outs[1])
+
+    def test_cli_meta_matches_compile_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("techno_132", "ambient_80", "spec_example"):
+                with self.subTest(name):
+                    src = str(DATA / "valid" / f"{name}.cue")
+                    out = Path(tmp) / f"{name}.score.json"
+                    self.assertEqual(main(["compile", src, "--binding", str(DATA / "binding.json"), "--out", str(out)]), 0)
+                    alone = Path(tmp) / f"{name}.alone.meta.json"
+                    self.assertEqual(main(["meta", src, "--out", str(alone)]), 0)
+                    self.assertEqual(alone.read_bytes(), (Path(tmp) / f"{name}.score.meta.json").read_bytes())
+            bad = Path(tmp) / "bad.cue"
+            bad.write_text(track())
+            self.assertEqual(main(["meta", str(bad), "--out", str(Path(tmp) / "bad.meta.json")]), 1)
+            self.assertFalse((Path(tmp) / "bad.meta.json").exists())
 
     def test_cli_check_fails_on_errors(self):
         with tempfile.TemporaryDirectory() as tmp:

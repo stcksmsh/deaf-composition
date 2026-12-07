@@ -19,7 +19,7 @@ section hush   64 24
 section fade   88 16
 
 at 0  cue A
-at 8  morph drone warm over 32 beats    # drone warms up over the last 8 bars of dawn
+at 12 morph drone warm over 16 beats    # drone warms up over the last 4 bars of dawn
 at 16 cue B                             # pulse enters
 at 24 cue C                             # pad enters
 at 32 m1 0.2->0.6 over 16 bars smooth   # swell is 48 bars, so every 16-bar window needs a cue or ramp

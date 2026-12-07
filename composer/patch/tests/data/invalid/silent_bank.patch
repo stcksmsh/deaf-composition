@@ -1,0 +1,12 @@
+# The bass is silent in cue 'one', so it cannot be given bank B there.
+track mini
+tempo 120
+
+voice kick drum-kit row kick
+  A x . . . x . . .
+
+voice bass analog-voice
+  A 0 . 3 . 7 . 5 .
+  B 0 . . . 0 . . .
+
+bank one bass B

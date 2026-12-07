@@ -1,0 +1,287 @@
+{
+  "schema": 4,
+  "root": 1,
+  "patch": {
+    "composites": {
+      "1": {
+        "name": "Stereo Sum",
+        "help": "Open internals to inspect the real modules and routes. Editing affects this instance only.",
+        "definition": {
+          "id": "kabl.stereo-sum",
+          "version": 1
+        },
+        "parent": null,
+        "members": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pos": {
+          "x": 24.0,
+          "y": 20.0
+        },
+        "ports": {
+          "1": {
+            "label": "In",
+            "target": {
+              "Module": {
+                "id": 1,
+                "port": "in"
+              }
+            }
+          },
+          "2": {
+            "label": "Dry In",
+            "target": {
+              "Module": {
+                "id": 2,
+                "port": "in2"
+              }
+            },
+            "also": [
+              {
+                "Module": {
+                  "id": 3,
+                  "port": "in2"
+                }
+              }
+            ]
+          },
+          "3": {
+            "label": "Out",
+            "target": {
+              "Module": {
+                "id": 4,
+                "port": "out"
+              }
+            }
+          }
+        },
+        "controls": {
+          "4": {
+            "label": "Return level",
+            "target": {
+              "Param": {
+                "id": 2,
+                "param": "level1"
+              }
+            },
+            "also": [
+              {
+                "Param": {
+                  "id": 3,
+                  "param": "level1"
+                }
+              }
+            ],
+            "mapping": {
+              "display": {
+                "lo": 0.0,
+                "hi": 1.0,
+                "curve": "linear"
+              },
+              "scales": [
+                {
+                  "lo": 0.0,
+                  "hi": 1.0,
+                  "curve": "linear"
+                },
+                {
+                  "lo": 0.0,
+                  "hi": 1.0,
+                  "curve": "linear"
+                }
+              ]
+            }
+          },
+          "5": {
+            "label": "Dry level",
+            "target": {
+              "Param": {
+                "id": 2,
+                "param": "level2"
+              }
+            },
+            "also": [
+              {
+                "Param": {
+                  "id": 3,
+                  "param": "level2"
+                }
+              }
+            ],
+            "mapping": {
+              "display": {
+                "lo": 0.0,
+                "hi": 1.0,
+                "curve": "linear"
+              },
+              "scales": [
+                {
+                  "lo": 0.0,
+                  "hi": 1.0,
+                  "curve": "linear"
+                },
+                {
+                  "lo": 0.0,
+                  "hi": 1.0,
+                  "curve": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "next_interface": 6,
+        "panel": {
+          "width": 300.0,
+          "placements": {
+            "1": {
+              "kind": "jack",
+              "x": 8.0,
+              "y": 248.0,
+              "width": 78.0,
+              "height": 58.0
+            },
+            "2": {
+              "kind": "jack",
+              "x": 92.0,
+              "y": 248.0,
+              "width": 88.0,
+              "height": 58.0
+            },
+            "3": {
+              "kind": "jack",
+              "x": 220.0,
+              "y": 248.0,
+              "width": 72.0,
+              "height": 58.0
+            },
+            "4": {
+              "kind": "knob",
+              "x": 45.0,
+              "y": 64.0,
+              "width": 80.0,
+              "height": 110.0
+            },
+            "5": {
+              "kind": "knob",
+              "x": 175.0,
+              "y": 64.0,
+              "width": 80.0,
+              "height": 110.0
+            }
+          },
+          "light": null,
+          "dark": null
+        }
+      }
+    },
+    "modules": {
+      "1": {
+        "kind": "split",
+        "pos": {
+          "x": 24.0,
+          "y": 20.0
+        },
+        "params": {}
+      },
+      "2": {
+        "kind": "mixer",
+        "pos": {
+          "x": 214.0,
+          "y": 20.0
+        },
+        "params": {
+          "level1": 1.0,
+          "level2": 0.6
+        }
+      },
+      "3": {
+        "kind": "mixer",
+        "pos": {
+          "x": 214.0,
+          "y": 420.0
+        },
+        "params": {
+          "level1": 1.0,
+          "level2": 0.6
+        }
+      },
+      "4": {
+        "kind": "join",
+        "pos": {
+          "x": 404.0,
+          "y": 20.0
+        },
+        "params": {}
+      }
+    },
+    "cables": {
+      "1": {
+        "from": {
+          "Module": {
+            "id": 1,
+            "port": "left"
+          }
+        },
+        "to": {
+          "Module": {
+            "id": 2,
+            "port": "in1"
+          }
+        },
+        "params": {},
+        "steps": []
+      },
+      "2": {
+        "from": {
+          "Module": {
+            "id": 1,
+            "port": "right"
+          }
+        },
+        "to": {
+          "Module": {
+            "id": 3,
+            "port": "in1"
+          }
+        },
+        "params": {},
+        "steps": []
+      },
+      "3": {
+        "from": {
+          "Module": {
+            "id": 2,
+            "port": "out"
+          }
+        },
+        "to": {
+          "Module": {
+            "id": 4,
+            "port": "left"
+          }
+        },
+        "params": {},
+        "steps": []
+      },
+      "4": {
+        "from": {
+          "Module": {
+            "id": 3,
+            "port": "out"
+          }
+        },
+        "to": {
+          "Module": {
+            "id": 4,
+            "port": "right"
+          }
+        },
+        "params": {},
+        "steps": []
+      }
+    }
+  }
+}

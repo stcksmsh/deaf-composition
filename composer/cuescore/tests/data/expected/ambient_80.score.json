@@ -6,8 +6,8 @@
       "type": "cue"
     },
     {
-      "bar": 8,
-      "beats": 32,
+      "bar": 12,
+      "beats": 16,
       "composite": "drone-1",
       "snapshot": "drone-1/warm",
       "type": "morph"

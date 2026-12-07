@@ -1,0 +1,10 @@
+# The ladder filter's cutoff stops at 20 kHz: 30kHz is an error, not a clamp.
+track mini
+tempo 120
+
+voice kick drum-kit row kick
+  A x . . . x . . .
+
+voice bass analog-voice
+  set cutoff 30kHz
+  A 0 . 3 . 7 . 5 .

@@ -1,0 +1,9 @@
+# The cue score runs at 120 bpm.
+track mini
+tempo 128
+
+voice kick drum-kit row kick
+  A x . . . x . . .
+
+voice bass analog-voice
+  A 0 . 3 . 7 . 5 .

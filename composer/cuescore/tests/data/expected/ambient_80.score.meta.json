@@ -496,6 +496,7 @@
       ]
     }
   ],
+  "first_cue": 1,
   "hard_cuts": [
     {
       "bar": 88,
@@ -536,5 +537,6 @@
       "name": "fade",
       "start_bar": 88
     }
-  ]
+  ],
+  "tempo_bpm": 80.0
 }
