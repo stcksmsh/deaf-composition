@@ -76,6 +76,8 @@ section starts in the clean originals. Fixed before any fault result was seen (c
 | dropout | 55 | 0.0531 | 0.587 |
 | freeze (first seam) | 59 | 0.9998 | 0.205 |
 
+K0's 135 real boundaries (ramp analysis, K0 report) and K1's 136 scored boundaries are different sets: K1 scores the real section starts of the 25 clean originals (140, minus 4 excluded in the warm-up), K0 counts the annotated boundaries for its ramp statistic. The K0 report does not say why it has 135.
+
 Bar: p < 0.05 AND AUC >= 0.7. **FAIL.** The readouts move at faults more than at random bars but not more than at
 real, prepared boundaries (AUC 0.448). No fault type reaches 0.7, nor do the other scores (`cp` all-onset AUC 0.458,
 `surp` 0.462). Per lane, all-onset AUC lies in 0.434-0.545 (post-hoc diagnostic).
@@ -85,7 +87,7 @@ What did not work:
 - Freeze scores below chance: a loop is predictable and the per-beat lanes go flat.
 - K1 beat-synced the faulted files on manifest `bars_s`, the grid that leaks splice positions. That could only
   inflate scores, so the FAIL stands.
-- Two tracks have long tail bars where madmom stopped tracking.
+- Two tracks have long tail bars where madmom stopped tracking. Found in the PR #3 code review (boys-noize-shine-shine 75.5 s tail bar, objekt-second-witness 23.7 s; `k1_run`/`k1_analyze` `bar_beats`), not stated in a K report.
 - Untested observation: during a freeze the brain shows an arousal plateau and periodic coherence
   (`plots/k1_1_fault.png`). A regime readout might catch freezes; this is not a result.
 
@@ -99,15 +101,15 @@ The verdict grid is madmom beats tracked on each file itself (`--grid tracked`);
 Splice/jump: max IC over a 9-beat window vs a within-file permutation null (10,000 draws). Freeze: IC-variance
 flatness AUC vs length-matched clean windows.
 
-| fault | n | seed 0 tracked (verdict) | seed 0 bars | seed 1 tracked | bar | verdict |
-|---|---|---|---|---|---|---|
-| freeze AUC | 59 | **0.750** | 0.766 | 0.753 | >= 0.8 | **FAIL** |
-| jump p | 45 | **0.0035** | 0.019 | 0.027 | < 0.05 | **PASS** |
-| splice p | 63 | **0.029** | 0.067 | 0.053 | < 0.05 | marginal |
-| dropout onset p | 53 | 0.022 | 0.0099 | 0.052 | none | reported only |
+| fault | n | seed 0 tracked (verdict) | seed 0 bars | seed 1 tracked | seed 1 bars | bar | verdict |
+|---|---|---|---|---|---|---|---|
+| freeze AUC | 59 | **0.750** | 0.766 | 0.753 | 0.777 | >= 0.8 | **FAIL** |
+| jump p | 45 | **0.0035** | 0.019 | 0.027 | 0.030 | < 0.05 | **PASS** |
+| splice p | 63 | **0.029** | 0.067 | 0.053 | 0.039 | < 0.05 | marginal |
+| dropout onset p | 53 | 0.022 | 0.0099 | 0.052 | 0.051 | none | reported only |
 
 Jump is robust: the cuts land on bar lines, it passes on both grids and both seeds, and it is significant in 5 of 5
-folds at seed 1. Splice passes in 2 of 4 seed x grid runs and is significant in 1 of 5 folds (seed 0); its median spike
+folds at seed 1. Splice passes (p < 0.05) in 2 of 4 seed x grid runs (seed 0 tracked, seed 1 bars) and is significant in 1 of 5 folds (seed 0); its median spike
 (4.5) is below the null mean (6.4), so the pass comes from a minority of large spikes. It may partly ride on the
 off-bar injection artefact (the tracker can stumble).
 
@@ -132,7 +134,7 @@ Detectable now (injected faults, held-out or out-of-fold):
   8+ bars in real music trigger the freeze detector (4 false alarms held out).
 
 Not detectable (no critic passes):
-- **Splice:** 27% with K0 no-glitch, K2 marginal, K1 below chance. Do not rely on any critic for splices.
+- **Splice:** 27% with K0 no-glitch, K2 marginal, K1: co-location p 0.044 but AUC 0.43 vs real boundaries. Do not rely on any critic for splices.
 - Telling a broken transition from a prepared one: the K0 ramp and all K1 readouts fail this.
 
 Untested but promising:
