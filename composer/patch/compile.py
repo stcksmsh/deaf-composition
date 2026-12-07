@@ -22,6 +22,7 @@ STEP = re.compile(r"(\.|x|[+-]?\d+)(?:\?(\d+))?")
 # kabl's route amount (panels::ROUTE_AMOUNT): a CableParam control's raw range.
 ROUTE_AMOUNT = (-1.0, 1.0, 0.25, "", "Linear")
 X_STEP = 210.0
+HELD_GAIN = "the output vca's gain is 0 so the rest bank D is silent; the compiler sets it, open the vca through its cv"
 
 
 class StepError(ValueError):
@@ -144,6 +145,7 @@ class Built:
     raw_ids: dict = field(default_factory=dict)  # raw: n -> module id
     snapshots: dict = field(default_factory=dict)
     mixer: tuple = None
+    held: tuple = None  # raw: ref_id of the output vca's gain, which the compiler owns
 
 
 class Compiler:
@@ -281,27 +283,43 @@ class Compiler:
         if not v.modules:
             self.err(v.line, "voice", "a raw voice lists its modules with 'module <n> <kind>'")
             return
+        if v.out is None:
+            self.err(v.line, "out", "a raw voice names its audio output with 'out <n.port>'")
+            return
+        b.out = self.raw_ref(b, v.out[0], v.out[1], "Output")
+        vca = None
+        if b.out is not None:
+            vca = b.out["Module"]["id"]
+            if self.patch.modules[vca]["kind"] != "vca":
+                self.err(v.out[1], "out", f"a raw voice's out is a vca's out, so the rest bank D is silent; this is a {self.patch.modules[vca]['kind']}")
+                vca = None
+            else:
+                b.held = ("Param", vca, "gain")
+                self.write({"Param": {"id": vca, "param": "gain"}}, 0.0, v.out[1], "out")
         for key, text, line in v.sets:
             ref = self.raw_ref(b, key, line, "Param")
             if ref is None:
+                continue
+            if kabl.ref_id(ref) == b.held:
+                self.err(line, key, HELD_GAIN)
                 continue
             try:
                 self.write(ref, self.convert(ref, text), line, key)
             except units.UnitError as e:
                 self.err(line, key, str(e))
+        cables = []
         for frm, to, line in v.cables:
             a, z = self.raw_ref(b, frm, line, "Output"), self.raw_ref(b, to, line, "Input")
             if a and z:
                 self.patch.connect(a, z)
-        if v.out is None:
-            self.err(v.line, "out", "a raw voice names its audio output with 'out <n.port>'")
-            return
-        b.out = self.raw_ref(b, v.out[0], v.out[1], "Output")
+                cables.append((a, z, line))
         ins = {}
         for port in ("pitch", "gate"):
             if port in v.inputs:
                 ref = self.raw_ref(b, v.inputs[port][0], v.inputs[port][1], "Input")
                 ins[port] = {"target": ref} if ref else {"target": None}
+        if vca is not None:
+            self.check_gated(v, vca, cables, ins)
         if b.out is None or any(e["target"] is None for e in ins.values()):
             return
         seq = self.patch.add("seq", 24 + X_STEP * len(v.modules), y)
@@ -309,6 +327,26 @@ class Compiler:
         for port, e in ins.items():
             self.patch.connect({"Module": {"id": seq, "port": port}}, e["target"])
         b.seq = seq
+
+    def check_gated(self, v, vca, cables, ins):
+        """A raw voice is silent on the rest bank D: its output vca (gain 0) opens only by
+        env.* outputs whose gate is the voice's `in gate`."""
+        cv = {"Module": {"id": vca, "port": "cv"}}
+        for port, e in ins.items():
+            if e["target"] == cv:
+                self.err(v.inputs[port][1], "in", f"the output vca's cv takes only env.* outputs; route {port} through an env")
+        feeds = [(a, line) for a, z, line in cables if z == cv]
+        if not feeds and not any(e["target"] == cv for e in ins.values()):
+            self.err(v.out[1], "out", "nothing opens the output vca; cable an env.* out to its cv")
+        gate_in = ins.get("gate", {}).get("target")
+        for a, line in feeds:
+            src = a["Module"]["id"]
+            kind = self.patch.modules[src]["kind"]
+            env_gate = {"Module": {"id": src, "port": "gate"}}
+            if not kind.startswith("env."):
+                self.err(line, "cable", f"the output vca's cv takes only env.* outputs, so the rest bank D is silent; this is a {kind}")
+            elif gate_in != env_gate or any(z == env_gate for _, z, _ in cables) or ins.get("pitch", {}).get("target") == env_gate:
+                self.err(line, "cable", "the env opening the output vca takes its gate from the voice's 'in gate' only")
 
     def raw_ref(self, b, text, line, want):
         """'<n>.<port or param>' of a raw voice to a PortRef; `want` is Param, Input or Output."""
@@ -402,6 +440,16 @@ class Compiler:
             for bank in "BCD":
                 m["params"][BANK_PREFIX[bank] + name] = value
 
+    def per_bank_gate(self, b, ref):
+        """Why moving `ref` at runtime would desync the banks, or None: kabl reads gate length
+        and mode per bank, a control moves bank A's only, and this voice also plays B or C."""
+        kind, rid, name = kabl.ref_id(ref)
+        played = sorted(b.banks & {"B", "C"})
+        if kind == "Param" and rid == b.seq and name in ("gate_len", "gate_mode") and played:
+            return (f"moves bank A's gate only, and this voice also plays bank {' and '.join(played)}; "
+                    "set the gate with 'gate' or 'set gate' instead")
+        return None
+
     def snapshots(self, v, b, y):
         if not v.snapshots:
             return
@@ -423,6 +471,10 @@ class Compiler:
                     self.err(line, key, f"'{v.composite}' has no control '{key}'; it has {', '.join(b.controls)}")
                     continue
                 xid, e = b.controls[key]
+                why = self.per_bank_gate(b, e["target"])
+                if why:
+                    self.err(line, key, f"a snapshot of '{key}' {why}")
+                    continue
                 if str(xid) in values:
                     self.err(line, key, "control named twice in one snapshot")
                     continue
@@ -448,26 +500,20 @@ def load_meta(meta_text):
         raise MetaError(f"not JSON: {e}") from None
     if not isinstance(meta, dict):
         raise MetaError("not a JSON object")
-    for key in ("roster", "cues", "activity"):
+    regen = "regenerate it with 'python -m composer.cuescore meta'"
+    for key in ("roster", "cues"):
         if not isinstance(meta.get(key), list):
-            raise MetaError(f"missing or malformed field '{key}'; regenerate it with 'python -m composer.cuescore meta'")
+            raise MetaError(f"missing or malformed field '{key}'; {regen}")
     if not all(isinstance(v, str) for v in meta["roster"]):
         raise MetaError("field 'roster' must list voice names")
     for cue in meta["cues"]:
         if not (isinstance(cue, dict) and isinstance(cue.get("index"), int) and isinstance(cue.get("name"), str)
                 and isinstance(cue.get("voices"), list)):
             raise MetaError("field 'cues' must list objects with index, name and voices")
-    if not meta["activity"] or not isinstance(meta["activity"][0], list):
-        raise MetaError("field 'activity' must list the active voices of every bar")
+    first = meta.get("first_cue")
+    if type(first) is not int or first not in [cue["index"] for cue in meta["cues"]]:
+        raise MetaError(f"missing or malformed field 'first_cue' (the index of the cue launched at bar 0); {regen}")
     return meta
-
-
-def first_cue(meta):
-    """The cue the score launches at bar 0. score.meta.json does not name it, so it is the
-    cue whose voices are bar 0's; of several such cues, the lowest index."""
-    bar0 = set(meta["activity"][0])
-    match = [cue for cue in meta["cues"] if set(cue["voices"]) == bar0]
-    return min(match, key=lambda cue: cue["index"]) if match else {"index": None, "voices": []}
 
 
 def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
@@ -606,6 +652,11 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
             if ref is None:
                 continue
             key = kabl.ref_id(ref)
+            owner = voices.get(target.partition(".")[0])
+            why = owner and c.per_bank_gate(owner, ref)
+            if why:
+                diags.append(Diag(line, target, f"a macro on '{target}' {why}"))
+                continue
             if key in snap_targets:
                 diags.append(Diag(line, target, f"a snapshot on line {snap_targets[key]} also sets this control; a macro owns its param"))
                 continue
@@ -666,7 +717,7 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
             bank = picked.get((n, v.name), ("A",))[0] if v.name in cue["voices"] else "D"
             params[f"cue{n}.seq.{b.seq}"] = float(BANK_INDEX[bank])
         p.label(cues, f"cue{n}", cue["name"])
-    first = first_cue(meta)
+    first = next(cue for cue in meta["cues"] if cue["index"] == meta["first_cue"])
     for v, b in built:
         bank = picked.get((first["index"], v.name), ("A",))[0] if v.name in first["voices"] else "D"
         p.modules[b.seq]["params"]["pattern" if p.modules[b.seq]["kind"] == "drum.grid" else "bank"] = float(BANK_INDEX[bank])
@@ -710,7 +761,11 @@ def macro_target(c, voices, bus, target, line):
     if head in bus:
         controls = bus[head][2]
     elif head in voices and voices[head].composite is None:
-        return c.raw_ref(voices[head], rest, line, "Param")
+        ref = c.raw_ref(voices[head], rest, line, "Param")
+        if ref and kabl.ref_id(ref) == voices[head].held:
+            c.err(line, target, HELD_GAIN)
+            return None
+        return ref
     elif head in voices:
         controls = voices[head].controls
     else:

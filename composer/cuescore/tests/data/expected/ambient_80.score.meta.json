@@ -496,6 +496,7 @@
       ]
     }
   ],
+  "first_cue": 1,
   "hard_cuts": [
     {
       "bar": 88,

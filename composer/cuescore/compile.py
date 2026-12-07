@@ -35,7 +35,14 @@ def score_meta(score):
         "hard_cuts": [{"bar": e.bar, "reason": e.reason, "line": e.line}
                       for e in score.events if e.kind == "hard_cut"],
         "tempo_bpm": float(score.tempo),
+        "first_cue": first_cue(score),
     }
+
+
+def first_cue(score):
+    """Index of the cue launched at bar 0; of several on bar 0 the last in the file, as in activity()."""
+    at0 = [e for e in score.events if e.kind == "cue" and e.bar == 0 and e.cue in score.cues]
+    return score.cues[max(at0, key=lambda e: e.line).cue].index
 
 
 def meta_only(text):

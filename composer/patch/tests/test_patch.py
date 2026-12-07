@@ -15,7 +15,7 @@ from unittest import mock
 
 from composer.patch import __main__ as cli, kabl, units
 from composer.patch.catalogue import catalogue
-from composer.patch.compile import MetaError, StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
+from composer.patch.compile import VOICE_COMPOSITES, MetaError, StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
 
 DATA = Path(__file__).resolve().parent / "data"
 KABL = DATA / "kabl"
@@ -274,11 +274,154 @@ class Banks(unittest.TestCase):
         self.assertEqual(seq_params(text, "bass")["bank"], 3.0)
         # A score opening on cue 'two' starts bass on the bank it names there, B.
         meta = json.loads(score_meta("mini_120"))
-        meta["activity"][0] = ["kick", "bass"]
+        meta["first_cue"] = 2
         self.assertEqual(seq_params(text, "bass", json.dumps(meta))["bank"], 1.0)
         # A drum voice's startup pattern follows its named bank too.
         kick_b = text.replace("row kick\n", "row kick\n  B x . x . x . x . x . x . x . x .\n") + "bank one kick B\n"
         self.assertEqual(seq_params(kick_b, "kick")["pattern"], 1.0)
+
+    def test_runtime_gate_on_a_multi_bank_voice_is_an_error(self):
+        # A control moves bank A's gate only; on a voice that also plays B it would desync.
+        text = SEQ_PART.replace("bank two", "  snapshot short gate 20%\nbank two") + "macro m1 bass.gate 10%..90%\n"
+        diags = []
+        self.assertIsNone(compile_source(text, score_meta("mini_120"), KABL, PIN, diags))
+        self.assertEqual([(d.line, d.field) for d in diags], [(8, "gate"), (10, "bass.gate")])
+        self.assertIn("also plays bank B", diags[0].reason)
+        self.assertIn("also plays bank B", diags[1].reason)
+        # A bank-A-only voice may still move its gate at runtime.
+        one_bank = SEQ_PART.replace("  B 0 . . . 7 . . .\n", "").replace("bank two bass B\n", "")
+        seq_params(one_bank + "macro m1 bass.gate 10%..90%\n")
+
+
+RAW = """track mini
+tempo 120
+voice kick drum-kit row kick
+  A x . . . x . . .
+voice bass raw
+  module 1 osc.va
+  module 2 env.adsr
+  module 3 vca
+  cable 1.out 3.in
+  cable 2.out 3.cv
+  in pitch 1.pitch
+  in gate 2.gate
+  out 3.out
+  A 0 . 3 . 7 . 5 .
+"""
+
+
+class RawSilence(unittest.TestCase):
+    """A raw voice must be silent on the rest bank D: its out is a vca the compiler holds at
+    gain 0, opened only by env.* outputs gated from the voice's `in gate`."""
+
+    def errors(self, text):
+        out, diags = build(text)
+        self.assertIsNone(out)
+        return [(d.line, d.field, d.reason) for d in diags]
+
+    def test_compiler_holds_the_output_vca_at_gain_0(self):
+        p, _, _, pm = build(RAW)[0]
+        vca = pm["voices"]["bass"]["modules"][2]
+        self.assertEqual((p.modules[vca]["kind"], p.modules[vca]["params"]["gain"]), ("vca", 0.0))
+
+    def test_out_must_be_a_vca(self):
+        [(line, fld, why)] = self.errors(RAW.replace("cable 1.out 3.in\n  cable 2.out 3.cv\n", "").replace("out 3.out", "out 1.out"))
+        self.assertEqual((line, fld), (11, "out"))
+        self.assertIn("is a vca's out", why)
+
+    def test_set_or_macro_on_the_held_gain_is_an_error(self):
+        errs = self.errors(RAW.replace("  out 3.out", "  set 3.gain 1\n  out 3.out") + "macro m1 bass.3.gain 0..1\n")
+        self.assertEqual([e[:2] for e in errs], [(13, "3.gain"), (16, "bass.3.gain")])
+        self.assertTrue(all("the compiler sets it" in e[2] for e in errs), errs)
+
+    def test_vca_cv_takes_only_envs_gated_by_the_voice(self):
+        cases = (
+            (RAW.replace("cable 2.out 3.cv", "cable 1.out 3.cv"), (10, "cable"), "only env.* outputs"),
+            (RAW.replace("cable 2.out 3.cv\n", ""), (12, "out"), "nothing opens the output vca"),
+            (RAW.replace("in gate 2.gate", "in gate 1.sync"), (10, "cable"), "'in gate' only"),
+            (RAW.replace("in gate 2.gate", "in gate 3.cv"), (12, "in"), "takes only env.* outputs"),
+            (RAW.replace("  in pitch", "  cable 1.out 2.gate\n  in pitch"), (10, "cable"), "'in gate' only"),
+        )
+        for text, at, why in cases:
+            errs = self.errors(text)
+            self.assertIn(at, [e[:2] for e in errs], (text, errs))
+            self.assertTrue(any(why in e[2] for e in errs), (errs, why))
+
+
+def silent_on_rest(pkg):
+    """Problems that would let a composite voice sound while its sequencer rests: walk upstream
+    from its Out port through module inputs; every path must end at an env-gated vca held at
+    gain 0, a drum voice fed only by drum.grid, or a processor between them."""
+    patch = pkg["patch"]
+    comp = next(iter(patch["composites"].values()))
+    mods = {int(k): m for k, m in patch["modules"].items()}
+    into = {}
+    for cable in patch["cables"].values():
+        if "Module" in cable["to"]:
+            into.setdefault(cable["to"]["Module"]["id"], []).append(cable)
+    ports = {e["label"]: e for e in comp["ports"].values()}
+    outside = [t for e in ports.values() for t in [e["target"]] + e.get("also", [])  # module inputs only
+               if "Module" in t and KINDS[mods[t["Module"]["id"]]["kind"]]["ports"][t["Module"]["port"]][1] == "Input"]
+    gate_in = [ports["Gate"]["target"]] + ports["Gate"].get("also", []) if "Gate" in ports else []
+    held = {(t["Param"]["id"], t["Param"]["param"]) for e in comp["controls"].values()
+            for t in [e["target"]] + e.get("also", []) if "Param" in t}
+    problems, seen = [], set()
+    todo = [ports["Out"]["target"]["Module"]["id"]]
+    while todo:
+        mid = todo.pop()
+        if mid in seen:
+            continue
+        seen.add(mid)
+        kind, feeds = mods[mid]["kind"], into.get(mid, [])
+        if any(t.get("Module", {}).get("id") == mid and kind != "vca" for t in outside):
+            problems.append(f"{kind} {mid} takes an outside input that bypasses the gates")
+        if kind == "vca":
+            if mods[mid]["params"].get("gain", 1.0) != 0.0 or (mid, "gain") in held:
+                problems.append(f"vca {mid} gain is not held at 0")
+            if any(t.get("Module") == {"id": mid, "port": "cv"} for t in outside):
+                problems.append(f"vca {mid} cv takes an outside input")
+            cv = [c["from"]["Module"]["id"] for c in feeds if c["to"]["Module"]["port"] == "cv"]
+            if not cv:
+                problems.append(f"vca {mid} has nothing on its cv")
+            for env in cv:
+                gates = [c["from"]["Module"] for c in into.get(env, []) if c["to"]["Module"]["port"] == "gate"]
+                from_port = {"Module": {"id": env, "port": "gate"}} in gate_in
+                from_seq = gates and all(mods[g["id"]]["kind"] == "seq" and g["port"] == "gate" for g in gates)
+                if not mods[env]["kind"].startswith("env.") or from_port == bool(gates) or (gates and not from_seq):
+                    problems.append(f"vca {mid} cv module {env} is not an env gated by the voice")
+        elif kind.startswith("drum.") and kind != "drum.grid":
+            if not feeds or any(mods[c["from"]["Module"]["id"]]["kind"] != "drum.grid" for c in feeds):
+                problems.append(f"{kind} {mid} is triggered by something other than drum.grid")
+        elif kind in ("mixer", "gain", "drive") or kind.startswith("filter."):
+            todo += [c["from"]["Module"]["id"] for c in feeds]
+        else:
+            problems.append(f"{kind} {mid} reaches the output ungated")
+    return problems
+
+
+class CompositeSilence(unittest.TestCase):
+    """Each composite the DSL allows is silent while its sequencer rests (bank D), so a
+    factory package that breaks this fails here rather than in a render."""
+
+    def load(self, name):
+        return json.loads((KABL / "composites" / name / "v1.json").read_text(encoding="utf-8"))
+
+    def test_every_voice_composite_is_silent_on_the_rest_bank(self):
+        for name in VOICE_COMPOSITES:
+            self.assertEqual(silent_on_rest(self.load(name)), [], name)
+
+    def test_the_check_catches_an_ungated_voice(self):
+        pkg = self.load("analog-voice")
+        for m in pkg["patch"]["modules"].values():
+            if m["kind"] == "vca":
+                m["params"]["gain"] = 1.0
+        self.assertIn("gain is not held at 0", " ".join(silent_on_rest(pkg)))
+        pkg = self.load("sequenced-part")
+        osc = next(k for k, m in pkg["patch"]["modules"].items() if m["kind"].startswith("osc."))
+        filt = next(k for k, m in pkg["patch"]["modules"].items() if m["kind"].startswith("filter."))
+        pkg["patch"]["cables"]["999"] = ({"from": {"Module": {"id": int(osc), "port": "out"}},
+                                       "to": {"Module": {"id": int(filt), "port": "in"}}})
+        self.assertIn("reaches the output ungated", " ".join(silent_on_rest(pkg)))
 
 
 class Meta(unittest.TestCase):
@@ -287,7 +430,9 @@ class Meta(unittest.TestCase):
         for text, want in (("{not json", "not JSON"), ("[]", "not a JSON object"),
                            (json.dumps({k: v for k, v in meta.items() if k != "roster"}), "'roster'"),
                            (json.dumps({k: v for k, v in meta.items() if k != "cues"}), "'cues'"),
-                           (json.dumps(dict(meta, cues=[{"name": "one"}])), "index, name and voices")):
+                           (json.dumps(dict(meta, cues=[{"name": "one"}])), "index, name and voices"),
+                           (json.dumps({k: v for k, v in meta.items() if k != "first_cue"}), "'first_cue'"),
+                           (json.dumps(dict(meta, first_cue=9)), "'first_cue'")):
             with self.assertRaises(MetaError, msg=want) as cm:
                 compile_source(mini(), text, KABL, PIN, [])
             self.assertIn(want, str(cm.exception))
@@ -361,7 +506,7 @@ class Cli(unittest.TestCase):
     def test_malformed_meta_exits_2_naming_file_and_field(self):
         with tempfile.TemporaryDirectory() as tmp:
             for name, text, want in (("bad.json", "{", "not JSON"),
-                                     ("noroster.json", json.dumps({"cues": [], "activity": [[]]}), "'roster'")):
+                                     ("noroster.json", json.dumps({"cues": [], "first_cue": 1}), "'roster'")):
                 meta = Path(tmp) / name
                 meta.write_text(text)
                 rc, err = self.run_cli(Path(tmp) / "out", meta=meta)

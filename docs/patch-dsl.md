@@ -12,10 +12,10 @@ python3 -m composer.patch compile <track.patch> --score-meta <score.meta.json> -
 - `--score-meta` is the cue score's `score.meta.json`, from `composer.cuescore meta` (which
   needs no binding) or `compile`. The patch's tempo must equal the score's `tempo_bpm`, its
   voices must equal the score's roster, and its `bank` statements name the score's cues.
-  A meta that is not JSON or lacks `roster`, `cues` or `activity` is refused with exit 2.
-  Every voice starts on the bank the bar-0 cue gives it (the rest bank D if that cue leaves
-  it out), so the patch's state at sample 0 matches the first cue. The meta does not name
-  the bar-0 cue: it is the cue whose voices are bar 0's, the lowest index if several are.
+  A meta that is not JSON or lacks `roster`, `cues` or `first_cue` is refused with exit 2.
+  Every voice starts on the bank the meta's `first_cue` (the cue launched at bar 0) gives it,
+  or the rest bank D if that cue leaves it out, so the patch's state at sample 0 matches the
+  first cue.
 - `--kabl` is a kabl checkout at the commit pinned in `composer/patch/data/modules.json`; the
   compiler reads `composites/<name>/v1.json` from it and refuses another commit.
 - `--out` receives `patch/`, `stems/<voice>/` (the full patch with every other voice's mixer
@@ -66,6 +66,13 @@ Voice lines (indented):
 | `cable <n.port> <n.port>` | Raw voice: a cable from an output to an input. |
 | `in <pitch\|gate> <n.port>` | Raw voice: where the voice's sequencer pitch and gate go. |
 | `out <n.port>` | Raw voice: the voice's audio out to the mixer. |
+
+A raw voice must be silent on the rest bank D, as every composite voice is. Its `out` is a
+`vca`'s `out`; the compiler holds that vca's `gain` at 0, so a `set` or macro on it is an
+error. The vca opens only through its `cv`, fed only by `env.*` outputs whose `gate` comes
+from the voice's `in gate` and nothing else. Release and reverb tails after a voice leaves
+are expected. The tests check the same property of each composite above from its
+`v1.json`, so a kabl package that would sound on bank D fails them.
 
 A control or param is set in one place only: a second `set`, a macro on a param a `set` or a
 snapshot already sets, or a pattern that writes a sequencer param a `set` wrote, is an error
@@ -138,7 +145,8 @@ The compiler writes the sequencer's step count and step params from the patterns
 `set steps` on a sequenced part is an error. Its `gate` control and the voice's `gate` line
 write the same param: use one. kabl's seq reads gate length and gate mode per bank, so the
 compiler copies bank A's (from `gate`, `set gate` or the composite) to banks B, C and D. A
-macro or snapshot on `gate` still moves bank A only.
+macro or snapshot moves bank A's gate only, so one on `gate` is an error when the voice also
+plays bank B or C.
 
 ## Updating the kabl pin
 

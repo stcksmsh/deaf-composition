@@ -214,8 +214,10 @@ same score always gives byte-identical files.
 
 For the patch compiler and the critics: `roster`, `cues` (`index`, `name`, `voices`),
 `activity` (one list of sounding voices per bar, in roster order), `sections` (with their
-DSL `line`), `hard_cuts` (`bar`, `reason`, `line`), and `tempo_bpm`, which the patch
-compiler checks its own tempo against. `meta` and `compile` write the same file.
+DSL `line`), `hard_cuts` (`bar`, `reason`, `line`), `tempo_bpm`, which the patch
+compiler checks its own tempo against, and `first_cue`, the index of the cue launched at
+bar 0 (the last one in the file if several are), which sets the patch's startup banks.
+`meta` and `compile` write the same file.
 
 ### binding.json
 

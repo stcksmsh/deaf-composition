@@ -250,8 +250,12 @@ class Compile(unittest.TestCase):
             {"bar": 16, "type": "cue", "cue": 2},
         ])
         self.assertEqual(meta["tempo_bpm"], 132.0)  # the patch compiler checks its tempo against this
+        self.assertEqual(meta["first_cue"], 1)  # the patch compiler's startup banks follow it
         self.assertEqual(meta["activity"][15], ["kick", "bass"])
         self.assertEqual(meta["activity"][16], ["kick", "bass", "hat"])
+        _, meta, diags = compile_score(track("0 cue b", "14 morph pad dark over 8 beats", "16 cue c"), BINDING)
+        self.assertEqual(diags, [])
+        self.assertEqual(meta["first_cue"], 2)  # of two cues at bar 0 the later one plays
 
     def test_cli_byte_identical(self):
         src = DATA / "valid" / "techno_132.cue"
