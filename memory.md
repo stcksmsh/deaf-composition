@@ -1,5 +1,29 @@
 # memory.md — deaf composition project
 
+## Session checkpoint (2026-12-07, Phase 0 critic complete)
+
+**Read this first if resuming.** Phase 0 asked: before building any generator, can a critic detect splice,
+jump, freeze and dropout faults? Done in PRs #2-#6 (archive, faults, K1, K0, K2) plus this report PR.
+Full write-up: `critic/PHASE0_REPORT.md`. No generator, kabl CLI, DSL, MAP-Elites, UI or LLM work is started.
+
+**Results (one line each)**
+- K0 cut detector, held out: with glitch cue PASS 71.6% / 0.88 FA/min, but that rests on the injector's off-bar
+  splices. No-glitch is the verdict: FAIL, 67.0% / 0.68 FA/min. Freeze 88%, dropout 87%, jump 59%, splice 27%.
+- K1 afekt brain readouts: FAIL. Co-location p 0.0009 but AUC 0.448 vs real boundaries; freeze below chance.
+  Untested: arousal plateau / periodic coherence during a freeze.
+- K2 surprise sensor (self-tracked beats): freeze AUC 0.750 FAIL (IC oscillates, try periodicity); jump p 0.0035
+  PASS; splice p 0.029 marginal. Audio-surprisal model (Sony CSL / CPJKU) is CC BY-NC 4.0, not integrated.
+- Corpus: 96 faulted versions, 228 faults, 25 clean negatives; madmom beats (allin1 fails on CPU: natten).
+- Also: K1 tests converted to unittest (adapter tests skip outside the brain env).
+
+**Where things live**
+- Data: `/secondary/deaf-composition-data/` (`critic/` manifest, faulted wavs, beats, `k0/`, `k1/`, `k2/` outputs).
+- Critic venv: `/secondary/deaf-composition-data/critic-venv` (K0, K2, tests). K1 brain env: `/secondary/hyst-env/brain`.
+- Tests: `critic-venv/bin/python -m unittest discover critic/tests`; K1 under the brain env from `critic/tests`.
+
+**Next step**: the owner sends `critic/PHASE0_REPORT.md` to the planning agent to decide Phase 1. Open questions
+there: fairer splice injection (cut on beat lines), CC BY-NC licence, kabl render access.
+
 ## Session checkpoint (2026-12-07, seventh session — re-planning, no build work)
 
 **Read this first if resuming.** No music or pipeline code changed this
