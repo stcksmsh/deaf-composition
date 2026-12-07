@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .compile import compile_source, write_outputs
+from .compile import MetaError, compile_source, write_outputs
 
 
 def main(argv=None):
@@ -36,8 +36,12 @@ def main(argv=None):
         print(f"error: {args.kabl}: not a kabl git checkout", file=sys.stderr)
         return 2
     diags = []
-    result = compile_source(patch.read_text(encoding="utf-8"), meta.read_text(encoding="utf-8"),
-                            args.kabl, head.stdout.strip(), diags)
+    try:
+        result = compile_source(patch.read_text(encoding="utf-8"), meta.read_text(encoding="utf-8"),
+                                args.kabl, head.stdout.strip(), diags)
+    except MetaError as e:
+        print(f"error: {meta}: {e}", file=sys.stderr)
+        return 2
     if result is None:
         for d in diags:
             print(f"{patch}: {d}", file=sys.stderr)

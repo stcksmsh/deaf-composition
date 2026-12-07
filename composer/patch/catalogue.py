@@ -14,7 +14,7 @@ def control_range(pkg, e, kinds):
     if m:
         d = m["display"]
         unit = m.get("unit", "")
-        text = f"{units.show(min(d['lo'], d['hi']), unit)}..{units.show(max(d['lo'], d['hi']), unit)}"
+        text = f"{units.show(min(d['lo'], d['hi']), unit)}..{units.show(max(d['lo'], d['hi']), unit)} (scaled)"
     else:
         kind, rid, name = kabl.ref_id(e["target"])
         if kind == "CableParam":

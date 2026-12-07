@@ -12,6 +12,10 @@ python3 -m composer.patch compile <track.patch> --score-meta <score.meta.json> -
 - `--score-meta` is the cue score's `score.meta.json`, from `composer.cuescore meta` (which
   needs no binding) or `compile`. The patch's tempo must equal the score's `tempo_bpm`, its
   voices must equal the score's roster, and its `bank` statements name the score's cues.
+  A meta that is not JSON or lacks `roster`, `cues` or `activity` is refused with exit 2.
+  Every voice starts on the bank the bar-0 cue gives it (the rest bank D if that cue leaves
+  it out), so the patch's state at sample 0 matches the first cue. The meta does not name
+  the bar-0 cue: it is the cue whose voices are bar 0's, the lowest index if several are.
 - `--kabl` is a kabl checkout at the commit pinned in `composer/patch/data/modules.json`; the
   compiler reads `composites/<name>/v1.json` from it and refuses another commit.
 - `--out` receives `patch/`, `stems/<voice>/` (the full patch with every other voice's mixer
@@ -105,7 +109,7 @@ Values are written in musical units and converted to the raw value of the param 
 
 A value with the wrong unit, a fraction for a stepped param, or a value outside the param's
 range is an error. A mixer `level` in dB becomes the linear gain `10^(dB/20)`. Controls that
-kabl maps through a display scale (several of `space` and `glue-bus`) take their display
+kabl maps through a display scale, marked "(scaled)" in the catalogue below, take their display
 units, and each target moves along its own scale as kabl's knob would. A macro's depth is
 `norm(hi) - norm(lo)` in the param's taper (linear, exponential or cubic), so `200Hz..2kHz` on
 an exponential 20Hz..20kHz param is a third of the knob.
@@ -114,7 +118,7 @@ an exponential 20Hz..20kHz param is a third of the knob.
 
 Controls by `set`/`snapshot`/`macro` name and range, generated from kabl's `v1.json` packages
 at the pinned commit by `python3 -m composer.patch.catalogue <kabl dir>`. "(+1 more)" marks a
-control that moves more than one target.
+control that moves more than one target; "(scaled)" one that kabl maps through a display scale.
 
 **analog-voice** (9 modules): `wave-1` sine / triangle / saw / square, `octave-1` 20Hz..20kHz, `unison` 1..16, `detune` 0ct..100ct, `wave-2` sine / triangle / saw / square, `octave-2` 20Hz..20kHz, `mix-2` 0..1, `drive` 0dB..36dB, `cutoff` 20Hz..20kHz, `resonance` 0..1, `filter-attack` 0.1ms..10000ms, `filter-decay` 0.1ms..10000ms, `filter-sustain` 0..1, `filter-release` 0.1ms..10000ms, `amp-attack` 0.1ms..10000ms, `amp-decay` 0.1ms..10000ms, `amp-sustain` 0..1, `amp-release` 0.1ms..10000ms, `level` -60dB..24dB, `env-depth` -1..1
 
@@ -128,11 +132,13 @@ control that moves more than one target.
 
 **space (bus `space`)** (3 modules): `echo` 0%..100%, `time` 20ms..4000ms, `sync` 0..4, `feedback` 0%..95%, `tone` 500Hz..16kHz, `room` 0%..100%, `decay` 0.3s..30s, `damp` 500Hz..16kHz, `width` 0%..100%, `predelay` 0ms..250ms
 
-**stereo-sum (bus `sum`)** (4 modules): `return-level` 0..1 (+1 more), `dry-level` 0..1 (+1 more)
+**stereo-sum (bus `sum`)** (4 modules): `return-level` 0..1 (scaled) (+1 more), `dry-level` 0..1 (scaled) (+1 more)
 
 The compiler writes the sequencer's step count and step params from the patterns, so
 `set steps` on a sequenced part is an error. Its `gate` control and the voice's `gate` line
-write the same param: use one.
+write the same param: use one. kabl's seq reads gate length and gate mode per bank, so the
+compiler copies bank A's (from `gate`, `set gate` or the composite) to banks B, C and D. A
+macro or snapshot on `gate` still moves bank A only.
 
 ## Updating the kabl pin
 

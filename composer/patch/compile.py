@@ -391,6 +391,17 @@ class Compiler:
                 params[f"{pre}k{n}"] = 1.0
         params["bank"] = 0.0
 
+    def mirror_gate(self, b):
+        """kabl's seq reads gate_len and gate_mode per bank, but `gate`, `set gate` and the
+        composites' own values write bank A's: copy them to B, C and D."""
+        m = self.patch.modules[b.seq]
+        if m["kind"] != "seq":
+            return
+        for name in ("gate_len", "gate_mode"):
+            value = m["params"].get(name, self.kinds["seq"]["params"][name][2])
+            for bank in "BCD":
+                m["params"][BANK_PREFIX[bank] + name] = value
+
     def snapshots(self, v, b, y):
         if not v.snapshots:
             return
@@ -425,14 +436,48 @@ class Compiler:
             b.snapshots[name] = (sid, line, pairs)
 
 
+class MetaError(Exception):
+    """score.meta.json is not what composer.cuescore writes."""
+
+
+def load_meta(meta_text):
+    """Parse score.meta.json and check the fields the compiler reads."""
+    try:
+        meta = json.loads(meta_text)
+    except json.JSONDecodeError as e:
+        raise MetaError(f"not JSON: {e}") from None
+    if not isinstance(meta, dict):
+        raise MetaError("not a JSON object")
+    for key in ("roster", "cues", "activity"):
+        if not isinstance(meta.get(key), list):
+            raise MetaError(f"missing or malformed field '{key}'; regenerate it with 'python -m composer.cuescore meta'")
+    if not all(isinstance(v, str) for v in meta["roster"]):
+        raise MetaError("field 'roster' must list voice names")
+    for cue in meta["cues"]:
+        if not (isinstance(cue, dict) and isinstance(cue.get("index"), int) and isinstance(cue.get("name"), str)
+                and isinstance(cue.get("voices"), list)):
+            raise MetaError("field 'cues' must list objects with index, name and voices")
+    if not meta["activity"] or not isinstance(meta["activity"][0], list):
+        raise MetaError("field 'activity' must list the active voices of every bar")
+    return meta
+
+
+def first_cue(meta):
+    """The cue the score launches at bar 0. score.meta.json does not name it, so it is the
+    cue whose voices are bar 0's; of several such cues, the lowest index."""
+    bar0 = set(meta["activity"][0])
+    match = [cue for cue in meta["cues"] if set(cue["voices"]) == bar0]
+    return min(match, key=lambda cue: cue["index"]) if match else {"index": None, "voices": []}
+
+
 def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
     """Compile DSL `text` against a cue score's score.meta.json text.
     Appends every problem to `diags`, sorted by line; returns the outputs only when there are none:
-    (patch, stems {voice: patch}, binding, patch_meta)."""
+    (patch, stems {voice: patch}, binding, patch_meta). Raises MetaError for a malformed meta."""
     pinned, kinds = kabl.load_modules()
     bpm = None
     src = parse(text, diags)
-    meta = json.loads(meta_text)
+    meta = load_meta(meta_text)
     track_line = src.track[1] if src.track else 1
     if src.track is None:
         diags.append(Diag(1, "track", "the patch names its track with 'track <name>'"))
@@ -575,6 +620,8 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
             cable = p.connect({"Module": {"id": macro, "port": mk}}, ref, {"amount": amount})
             entries.append({"target": target, "module": key[1], "param": key[2], "lo": a, "hi": z, "amount": amount, "cable": cable})
         macro_meta[mk] = entries
+    for v, b in built:
+        c.mirror_gate(b)
 
     # ---- roster and cues ---------------------------------------------------------------
     roster_line, roster = meta_lines(meta_text, "roster")
@@ -619,6 +666,10 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
             bank = picked.get((n, v.name), ("A",))[0] if v.name in cue["voices"] else "D"
             params[f"cue{n}.seq.{b.seq}"] = float(BANK_INDEX[bank])
         p.label(cues, f"cue{n}", cue["name"])
+    first = first_cue(meta)
+    for v, b in built:
+        bank = picked.get((first["index"], v.name), ("A",))[0] if v.name in first["voices"] else "D"
+        p.modules[b.seq]["params"]["pattern" if p.modules[b.seq]["kind"] == "drum.grid" else "bank"] = float(BANK_INDEX[bank])
     for v, b in built:
         for snap in p.composites.get(b.composite, {}).get("snapshots", []):
             snap["clock"] = clock

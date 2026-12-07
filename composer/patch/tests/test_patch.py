@@ -14,7 +14,8 @@ from pathlib import Path
 from unittest import mock
 
 from composer.patch import __main__ as cli, kabl, units
-from composer.patch.compile import StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
+from composer.patch.catalogue import catalogue
+from composer.patch.compile import MetaError, StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
 
 DATA = Path(__file__).resolve().parent / "data"
 KABL = DATA / "kabl"
@@ -230,6 +231,74 @@ class Cues(unittest.TestCase):
         self.assertIn("no tempo_bpm", diags[0].reason)
 
 
+SEQ_PART = """track mini
+tempo 120
+voice kick drum-kit row kick
+  A x . . . x . . .
+voice bass sequenced-part
+  A 0 . 3 . 7 . 5 .
+  B 0 . . . 7 . . .
+bank two bass B
+"""
+
+
+def seq_params(text, voice="bass", meta=None):
+    diags = []
+    out = compile_source(text, meta or score_meta("mini_120"), KABL, PIN, diags)
+    assert diags == [], diags
+    p, _, _, pm = out
+    return p.modules[pm["voices"][voice]["seq"]]["params"]
+
+
+class Banks(unittest.TestCase):
+    def test_gate_line_reaches_every_bank(self):
+        params = seq_params(mini().replace("gate 50%", "gate 45%"))
+        for pre in ("", "b.", "c.", "d."):
+            self.assertEqual((params[pre + "gate_len"], params[pre + "gate_mode"]), (45.0, 1.0), pre)
+
+    def test_sequenced_part_keeps_length_mode_in_every_bank(self):
+        params = seq_params(SEQ_PART)
+        self.assertEqual(params["gate_mode"], 1.0)  # v1.json sets bank A's only
+        for pre in ("b.", "c.", "d."):
+            self.assertEqual((params[pre + "gate_len"], params[pre + "gate_mode"]), (params["gate_len"], 1.0), pre)
+
+    def test_set_gate_reaches_every_bank(self):
+        params = seq_params(SEQ_PART.replace("  A 0 .", "  set gate 30%\n  A 0 ."))
+        for pre in ("", "b.", "c.", "d."):
+            self.assertEqual(params[pre + "gate_len"], 30.0, pre)
+
+    def test_voices_start_on_the_bar_0_cue_bank(self):
+        text = mini()
+        # Bar 0 launches cue 'one' (kick only): kick starts on A, bass on the rest bank D.
+        self.assertEqual(seq_params(text, "kick")["pattern"], 0.0)
+        self.assertEqual(seq_params(text, "bass")["bank"], 3.0)
+        # A score opening on cue 'two' starts bass on the bank it names there, B.
+        meta = json.loads(score_meta("mini_120"))
+        meta["activity"][0] = ["kick", "bass"]
+        self.assertEqual(seq_params(text, "bass", json.dumps(meta))["bank"], 1.0)
+        # A drum voice's startup pattern follows its named bank too.
+        kick_b = text.replace("row kick\n", "row kick\n  B x . x . x . x . x . x . x . x .\n") + "bank one kick B\n"
+        self.assertEqual(seq_params(kick_b, "kick")["pattern"], 1.0)
+
+
+class Meta(unittest.TestCase):
+    def test_malformed_meta_is_a_meta_error(self):
+        meta = json.loads(score_meta("mini_120"))
+        for text, want in (("{not json", "not JSON"), ("[]", "not a JSON object"),
+                           (json.dumps({k: v for k, v in meta.items() if k != "roster"}), "'roster'"),
+                           (json.dumps({k: v for k, v in meta.items() if k != "cues"}), "'cues'"),
+                           (json.dumps(dict(meta, cues=[{"name": "one"}])), "index, name and voices")):
+            with self.assertRaises(MetaError, msg=want) as cm:
+                compile_source(mini(), text, KABL, PIN, [])
+            self.assertIn(want, str(cm.exception))
+
+    def test_catalogue_in_docs_is_generated(self):
+        doc = (Path(__file__).resolve().parents[3] / "docs" / "patch-dsl.md").read_text(encoding="utf-8")
+        self.assertIn(catalogue(KABL), doc)
+        self.assertIn("`return-level` 0..1 (scaled)", doc)
+        self.assertNotIn("`glue` and `space`", doc)
+
+
 class Invalid(unittest.TestCase):
     EXPECTED = {
         "step_count.patch": (9, "A", "7 steps"),
@@ -250,14 +319,14 @@ class Invalid(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
-    def run_cli(self, out, *extra):
+    def run_cli(self, out, *extra, meta=DATA / "score" / "mini_120.score.meta.json"):
         """main() against the vendored packages, with git reporting the pinned kabl commit."""
         pinned = subprocess.CompletedProcess([], 0, stdout=PIN + "\n", stderr="")
         err = io.StringIO()
         with mock.patch.object(cli.subprocess, "run", return_value=pinned), \
                 contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             rc = cli.main(["compile", str(DATA / "valid" / "mini_120.patch"),
-                           "--score-meta", str(DATA / "score" / "mini_120.score.meta.json"),
+                           "--score-meta", str(meta),
                            "--kabl", str(KABL), "--out", str(out), *extra])
         return rc, err.getvalue()
 
@@ -288,6 +357,18 @@ class Cli(unittest.TestCase):
             self.assertEqual(self.run_cli(tmp, "--force"), (0, ""))
             self.assertFalse(stale.exists())
             self.assertEqual(sorted(p.name for p in (Path(tmp) / "stems").iterdir()), ["bass", "kick"])
+
+    def test_malformed_meta_exits_2_naming_file_and_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text, want in (("bad.json", "{", "not JSON"),
+                                     ("noroster.json", json.dumps({"cues": [], "activity": [[]]}), "'roster'")):
+                meta = Path(tmp) / name
+                meta.write_text(text)
+                rc, err = self.run_cli(Path(tmp) / "out", meta=meta)
+                self.assertEqual(rc, 2, name)
+                self.assertIn(f"error: {meta}: ", err)
+                self.assertIn(want, err)
+                self.assertFalse((Path(tmp) / "out").exists())
 
 
 class Determinism(unittest.TestCase):
