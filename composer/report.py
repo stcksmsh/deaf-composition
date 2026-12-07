@@ -96,7 +96,9 @@ def build(failures, events):
             rep["events_not_shown"] += 1
             break
     rep["events"].sort(key=lambda e: (e["bar"], e["type"]))
-    return rep, text(rep)
+    txt = text(rep)
+    assert count_numbers(rep) <= MAX_NUMBERS and count_numbers(txt) <= MAX_NUMBERS  # holds by construction
+    return rep, txt
 
 
 def text(rep):

@@ -108,6 +108,14 @@ class GateTest(unittest.TestCase):
         mix, stems = self.render(mix=np.full(int(8.0 * 1.12 * SR), np.nan))
         self.assertEqual(self.checks(gate.check(mix, stems, SCORE, ROSTER)), ["invalid_samples", "runtime"])
 
+    def test_zero_frame_files_are_silent(self):
+        mix, stems = self.render(stems={"pad": np.zeros(0)})
+        f = gate.check(mix, stems, SCORE, ROSTER)
+        self.assertEqual(self.checks(f), ["silent_stem"])
+        self.assertIn("'pad'", f[0]["detail"])
+        mix, stems = self.render(mix=np.zeros(0))
+        self.assertEqual(self.checks(gate.check(mix, stems, SCORE, ROSTER)), ["silent_mix", "runtime"])
+
     def test_float_clipping_is_measured_not_clamped(self):
         x = tone(amp=2.0)
         mix, _ = self.render(mix=x)
