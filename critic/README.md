@@ -56,7 +56,7 @@ torch and the natten 0.17.3 source build fails, so allin1 does not run here.
 ## K0 cut detector
 
 ```sh
-$V/bin/python critic/k0_detect.py --seed 0   # --data-root, --jobs, --n-test
+$V/bin/python critic/k0_detect.py --seed 0   # --data-root, --jobs, --n-test, --no-glitch
 $V/bin/python critic/k0_plots.py --seed 0    # critic/plots/k0_*.png
 ```
 

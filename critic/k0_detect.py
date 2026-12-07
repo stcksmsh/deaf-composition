@@ -366,9 +366,11 @@ def detect_dropout(an, p):
 DETECTORS = {"cut": detect_cuts, "glitch": detect_glitch, "freeze": detect_freeze, "dropout": detect_dropout}
 
 
-def detect(an, p=PARAMS):
-    """All flags for one analysed file: dicts with t (s), type, onset (bool) and score."""
-    return sorted((f for d in DETECTORS.values() for f in d(an, p)), key=lambda f: f["t"])
+def detect(an, p=PARAMS, skip=()):
+    """All flags for one analysed file: dicts with t (s), type, onset (bool) and score.
+    Detectors named in `skip` are left out."""
+    return sorted((f for name, d in DETECTORS.items() if name not in skip for f in d(an, p)),
+                  key=lambda f: f["t"])
 
 
 # ---------------------------------------------------------------- scoring
@@ -502,6 +504,9 @@ def main(argv=None):
     ap.add_argument("--data-root", type=Path, default=DATA_ROOT)
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--n-test", type=int, default=10, help="held-out source tracks")
+    ap.add_argument("--no-glitch", action="store_true",
+                    help="tune as usual, then score without the beat-stumble cue (which keys on the "
+                         "injected off-bar phase shift); writes flags_no_glitch.json, summary_no_glitch.json")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     log.info("seed=%d data_root=%s", args.seed, args.data_root)
@@ -527,23 +532,25 @@ def main(argv=None):
     manifest = {**manifest, "versions": [v for v in manifest["versions"] if v["id"] in analyses]}
     params = tune(analyses, manifest, set(train))
     log.info("tuned on %d train tracks: %s", len(train), params)
-    flags = {k: detect(a, params) for k, a in analyses.items()}
+    skip = ("glitch",) if args.no_glitch else ()
+    flags = {k: detect(a, params, skip) for k, a in analyses.items()}
     summary = {
-        "seed": args.seed, "split": {"train": train, "test": test}, "params": _jsonable(params),
+        "seed": args.seed, "skipped_detectors": list(skip), "split": {"train": train, "test": test}, "params": _jsonable(params),
         "train_fa_budget": TRAIN_FA_BUDGET, "excluded_files": failed,
         "train": evaluate(flags, manifest, set(train)), "test": evaluate(flags, manifest, set(test)),
     }
     t = summary["test"]
     summary["pass"] = bool(t["recall"] >= 0.7 and t["fa_per_min"] <= 1.0)
-    (out / "flags.json").write_text(json.dumps(flags, indent=1) + "\n")
-    (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    sfx = "_no_glitch" if args.no_glitch else ""
+    (out / f"flags{sfx}.json").write_text(json.dumps(flags, indent=1) + "\n")
+    (out / f"summary{sfx}.json").write_text(json.dumps(summary, indent=1) + "\n")
     for part in ("train", "test"):
         s = summary[part]
         log.info("%s: recall %.3f (%s), fa/min %.2f", part, s["recall"],
                  ", ".join(f"{k} {v['recall']:.2f}" for k, v in s["per_type"].items() if v["n"]),
                  s["fa_per_min"])
     log.info("%s; wrote %s and %s (%.0f s)", "PASS" if summary["pass"] else "FAIL",
-             out / "flags.json", out / "summary.json", time.time() - t0)
+             out / f"flags{sfx}.json", out / f"summary{sfx}.json", time.time() - t0)
 
 
 if __name__ == "__main__":

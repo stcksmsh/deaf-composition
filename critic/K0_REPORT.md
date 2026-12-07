@@ -1,17 +1,31 @@
 # K0: cut detector, phase 0 slice 3
 
-**Result: PASS, by a thin margin, on the held-out tracks. Held-out recall is
-71.6% (bar: 70%) and there are 0.88 false alarms per minute (bar: 1.0).** The
-pass comes from the freeze and dropout detectors and from novelty measured
-against each file's own peaks. The pre-boundary ramp, the method's central
+**Held-out verdict (bars: recall >= 70%, <= 1.0 false alarm/min):**
+
+- **With the glitch cue: PASS (71.6%, 0.88/min). This relies on an injection
+  artefact.**
+- **Without the glitch cue (same tuned thresholds, not retuned): FAIL (67.0%,
+  0.68/min).**
+
+`inject_faults.py` draws every splice's cut and target positions uniformly in
+0.25-0.75 of a bar, so every injected splice shifts the beat phase. The glitch
+cue (the beat tracker stumbling) detects exactly that shift. A join at a bar
+or beat boundary in real generated music would not cause it. The splice
+result (45% held out, against 27% without the cue), and with it the PASS,
+therefore rests on a property of the injector, not on something the ear needs.
+Without the cue the method fails the bar.
+
+The rest of the recall comes from the freeze and dropout detectors and from
+novelty measured against each file's own peaks. The pre-boundary ramp, the method's central
 idea, does **not** tell real boundaries from injected cuts on this corpus (see
-"What didn't work"). Splices are the weak type: 45% held-out recall.
+"What didn't work"). Splices are the weak type: 45% held-out recall with the glitch cue, 27% without it.
 
 ## Command
 
 ```sh
 V=/secondary/deaf-composition-data/critic-venv
 OMP_NUM_THREADS=1 $V/bin/python critic/k0_detect.py --seed 0   # ~70 s with cached beats and features
+OMP_NUM_THREADS=1 $V/bin/python critic/k0_detect.py --seed 0 --no-glitch   # same tuning, glitch flags dropped
 $V/bin/python critic/k0_plots.py --seed 0
 $V/bin/python -m unittest discover critic/tests
 ```
@@ -20,7 +34,9 @@ This writes `/secondary/deaf-composition-data/critic/k0/flags.json` (the flags
 for all 121 files) and `summary.json` (split, tuned thresholds, train and
 held-out metrics). The first run also tracks beats on each of the 96 faulted
 files with madmom (~11 min on 10 processes) and caches them in `k0/beats/`.
-Frame features are cached in `k0/frames/`.
+Frame features are cached in `k0/frames/`. `--no-glitch` tunes exactly as
+the default run (same thresholds), then drops the glitch detector's flags and
+writes `flags_no_glitch.json` and `summary_no_glitch.json`.
 
 ## Method
 
@@ -46,7 +62,9 @@ Frame features are cached in `k0/frames/`.
 - **Glitch (splice timing).** Flags a beat interval that differs from the local
   median by at least `irr`, relative. An off-bar cut makes the tracker stumble.
   This cue is not in the brief's feature list. I added it because splices
-  between similar material have almost no timbral novelty.
+  between similar material have almost no timbral novelty. **It keys on an
+  artefact of the injector** (every injected splice is off-bar, so the beat
+  phase shifts). See the verdict at the top and the no-glitch numbers.
 - **Loudness/flux jump.** These are part of the SSM vector (RMS and flux). The
   dropout detector uses the 1-bar level step directly.
 - **Freeze.** For each beat, the loop distance is the minimum, over lags of
@@ -63,7 +81,9 @@ Frame features are cached in `k0/frames/`.
 - **Tuning.** All thresholds are tuned jointly by grid search on the training
   tracks only (`GRID` in `k0_detect.py`). The search maximises onset recall
   with false alarms on the training originals capped at **0.8/min**, a margin
-  under the 1.0 bar that I chose before the final run. Ties go to fewer false
+  under the 1.0 bar. I set it when I wrote the tuning code, before the
+  exploratory run that showed held-out numbers (see the process disclosure),
+  and I never changed it. Ties go to fewer false
   alarms.
 
 Tuned values (seed 0, also `PARAMS` in the code, which the tests use):
@@ -111,7 +131,23 @@ as a false alarm.
 | false alarms | 55 in 70.5 min = 0.78/min | **43 in 48.6 min = 0.88/min** |
 | false alarms by type | cut 43, glitch 6, dropout 6 | cut 29, glitch 10, freeze 4 |
 
-**Held out: recall 71.6% ≥ 70% and 0.88 false alarms/min ≤ 1.0, so PASS.**
+**Held out: recall 71.6% ≥ 70% and 0.88 false alarms/min ≤ 1.0, so PASS, but
+the PASS relies on the glitch cue (see below).**
+
+Without the glitch cue (`--no-glitch`, the same tuned thresholds, no
+retuning):
+
+| | train (15 tracks) | **held out (10 tracks)** |
+|---|---|---|
+| splice | 18/43 = 42% | **6/22 = 27%** |
+| jump | 17/29 = 59% | **10/17 = 59%** |
+| freeze (onset) | 28/33 = 85% | **23/26 = 88%** |
+| dropout (onset) | 28/35 = 80% | **20/23 = 87%** |
+| **overall recall** | 91/140 = 65.0% | **59/88 = 67.0%** |
+| false alarms | 49 in 70.5 min = 0.70/min | **33 in 48.6 min = 0.68/min** |
+
+**Without the glitch cue, held out: recall 67.0% < 70%, so FAIL** (false
+alarms pass at 0.68/min).
 
 On the held-out originals, false alarms cluster by track: boys-noize-shine 10,
 u-07 8, hate-or-glory 7, rims 7, u-09 4, blawan 3, gesaffelstein 3, void 1,
@@ -200,8 +236,11 @@ Caveats:
 
 `critic/tests/test_k0_detect.py` builds synthetic 120 BPM tracks with per-bar
 variation and gives the detector the nominal beat grid, with the tuned
-`PARAMS`. The tests check that:
+`PARAMS`. The exception is the glitch test, which gets the true, stumbling
+grid of the spliced output. The tests check that:
 - a hard off-bar splice between two sections is flagged within ±1 bar
+- an off-bar splice within one section, on its true beat grid, is flagged
+  by the glitch cue, and with glitch skipped no glitch flag remains
 - a 4-bar −18 dB drop has its onset and offset flagged as `dropout`
 - a 1-bar loop repeated 20 times is flagged as `freeze` at the first seam
 - an A→B switch at a bar line prepared by an 8-bar riser is **not** flagged,

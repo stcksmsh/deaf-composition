@@ -3,7 +3,8 @@
 Tracks are built at 120 BPM in 4/4 (2 s bars) from a kick, hats, a snare and a
 pad, with per-bar random variation so that only an injected freeze repeats
 exactly. The detector gets the nominal beat grid (what an ideal tracker would
-report), so these tests exercise the features and thresholds, not madmom.
+report), so these tests exercise the features and thresholds, not madmom; the
+glitch test passes the true, stumbling grid of a spliced output instead.
 """
 import sys
 import unittest
@@ -82,6 +83,22 @@ class K0SyntheticTest(unittest.TestCase):
         y = np.concatenate([a[:cut_a], b[cut_b:]])
         flags = k0.detect(analyse(y))
         self.assertTrue(flagged_near(flags, cut_a / SR), flags)
+
+    def test_offbar_splice_flagged_by_glitch(self):
+        """A splice inside one section, off-bar on both sides, given its true (stumbling)
+        beat grid: the glitch cue flags it; with glitch skipped no glitch flag remains."""
+        a, b = track("A" * 40, seed=11), track("A" * 40, seed=12)
+        cut_t, src_t = 20.6 * BAR, 12.45 * BAR
+        y = np.concatenate([a[:int(cut_t * SR)], b[int(src_t * SR):]])
+        n_a = int(np.ceil(cut_t / BEAT))
+        k0_b = int(np.ceil(src_t / BEAT))
+        beats = [[i * BEAT, i % 4 + 1] for i in range(n_a)]
+        beats += [[cut_t + k * BEAT - src_t, k % 4 + 1] for k in range(k0_b, int((len(b) / SR) / BEAT))]
+        fr = k0.frame_features(y.astype(np.float32))
+        fr["duration"] = np.float64(len(y) / SR)
+        an = k0.beat_analysis(fr, {"beats": beats})
+        self.assertTrue(flagged_near(k0.detect(an), cut_t, {"glitch"}))
+        self.assertFalse(flagged_near(k0.detect(an, skip=("glitch",)), cut_t, {"glitch"}))
 
     def test_dropout_flagged(self):
         y = track("A" * 36, seed=3)
