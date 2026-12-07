@@ -20,3 +20,14 @@ setuptools==84.2.1
 soundfile==0.14.0
 typing-extensions==4.16.0
 wheel==0.48.0
+# K2 (critic/k2_surprise.py): torch 2.15.0+cpu as a direct wheel URL (linux x86_64,
+# cp312), so no CUDA packages are pulled in; plus its dependencies.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+filelock==4.2.4
+fsspec==2026.9.0
+jinja2==3.1.6
+markupsafe==3.0.3
+mpmath==1.3.0
+networkx==3.7
+sympy==1.14.0
+tzdata==2026.6

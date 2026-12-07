@@ -67,3 +67,18 @@ faulted file itself (cached in `<data-root>/k0/beats/`), splits the source
 tracks by seed, tunes thresholds on the training tracks and scores the
 held-out ones. Writes `<data-root>/k0/flags.json` and `summary.json`; features
 are cached in `<data-root>/k0/frames/`. Results: `critic/K0_REPORT.md`.
+
+## K2: surprise sensor
+
+```sh
+$V/bin/python critic/k2_surprise.py train --seed 0
+$V/bin/python critic/k2_surprise.py eval --seed 0 --plots critic/plots   # --grid tracked (default) or bars
+$V/bin/python -m unittest critic/tests/test_k2_surprise.py
+```
+
+A small GRU predicts the next beat's features (log-mel, RMS, flux) from the last
+32 beats; a beat's information content is the Gaussian NLL of what it heard.
+5-fold by source track, trained on clean originals only. Eval beat-syncs on madmom
+beats tracked on each file itself (`k0/beats/`) by default. Features, models, IC
+curves and `metrics_seed<k>_<grid>.json` go under `/secondary/deaf-composition-data/critic/k2/`.
+Needs torch (CPU wheel, see `requirements.txt`). Results: `critic/K2_REPORT.md`.
