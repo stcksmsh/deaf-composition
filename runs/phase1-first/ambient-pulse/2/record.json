@@ -1,0 +1,46 @@
+{
+  "brief": "ambient-pulse",
+  "seed": 2,
+  "run_id": "phase1-first/ambient-pulse/2",
+  "repaired": false,
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "outcome": "first_try",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [
+    {
+      "bar": 2,
+      "duration_bars": 23,
+      "strength": 1.0,
+      "type": "freeze"
+    }
+  ],
+  "critic_counts": {
+    "freeze": 1,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 2,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/ambient-pulse/2/first/mix.wav",
+  "mix_sha256": "8a3711edae27c24b9e26542d8cd3c702511108ffe383b7dadfeac56683508d4c",
+  "render": {
+    "events_applied": {
+      "cue": 10,
+      "macro": 5,
+      "morph": 4
+    },
+    "frames": 16128000,
+    "realtime_factor": 17.87956307760876,
+    "render_seconds": 18.792405527,
+    "seconds": 336.0,
+    "sections": 5,
+    "seed": 2,
+    "warnings": []
+  }
+}

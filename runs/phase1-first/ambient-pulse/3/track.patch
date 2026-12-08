@@ -1,0 +1,99 @@
+# ambient-pulse: D Dorian, 80 bpm
+track ambient-pulse
+tempo 80
+
+motif bellmotif 0 . 7 . 10 . 9 . 12 . . 5?50 . 3 . .
+
+voice drone analog-voice level -12dB
+  A 0 . . . . . . . . . . . . . . .
+  set wave-1 saw
+  set octave-1 D2
+  set wave-2 sine
+  set octave-2 A2
+  set mix-2 0.3
+  set unison 1
+  set cutoff 250Hz
+  set resonance 0.1
+  set amp-attack 3s
+  set amp-decay 500ms
+  set amp-sustain 1
+  set amp-release 4s
+  gate 100%
+  snapshot warm cutoff 900Hz mix-2 0.6
+
+voice pad analog-voice level -16dB
+  A 0 . 3 . 7 . 9 .
+  B -2 . 2 . 5 . 9 .
+  rate 1/2
+  gate 95%
+  set wave-1 saw
+  set octave-1 D3
+  set wave-2 triangle
+  set octave-2 D4
+  set mix-2 0.3
+  set unison 6
+  set detune 20ct
+  set resonance 0.15
+  set env-depth 0.3
+  set filter-attack 1500ms
+  set filter-decay 2s
+  set filter-sustain 0.5
+  set filter-release 2s
+  set amp-attack 2s
+  set amp-decay 1s
+  set amp-sustain 0.8
+  set amp-release 3s
+  snapshot warm wave-1 triangle mix-2 0.2 env-depth 0.1
+  snapshot glass wave-1 saw wave-2 square mix-2 0.5 resonance 0.4 env-depth 0.6 filter-sustain 0.8
+  snapshot dark wave-1 saw wave-2 triangle mix-2 0.15 resonance 0.15 env-depth 0.3 filter-sustain 0.2
+
+voice pulse sequenced-part level -14dB
+  A 0 . 0 . 0 . 0 . 0 . 0 . 0?50 . 7?50 .
+  rate 1/8
+  gate 30%
+  set transpose -10st
+  set wave sine
+  set attack 15ms
+  set decay 180ms
+  set sustain 0
+  set release 200ms
+
+voice bell sequenced-part level -14dB
+  A motif bellmotif
+  B 0 . 7?75 . 10 . 9?50 . 12 . . 5?50 . 3?75 . .
+  rate 1/16
+  gate 25%
+  set transpose 14st
+  set wave triangle
+  set attack 1ms
+  set decay 900ms
+  set sustain 0
+  set release 1.5s
+  set tone 6kHz
+
+voice sub sequenced-part-sub level -10dB
+  A 0 . . . -2 . -5 .
+  rate 1/2
+  gate 90%
+  set transpose -22st
+  set wave sine
+  set attack 400ms
+  set decay 500ms
+  set sustain 1
+  set release 1.2s
+  set tone 200Hz
+
+macro m1 pad.cutoff 150Hz..5kHz
+macro m2 space.room 10%..90% space.echo 0%..50%
+macro m3 pulse.tone 300Hz..6kHz
+
+bank cbellb bell B
+bank chush pad B
+
+bus glue trim -3dB
+bus space time 750ms
+bus space feedback 45%
+bus space decay 9s
+bus space damp 5kHz
+bus space width 90%
+bus space predelay 40ms

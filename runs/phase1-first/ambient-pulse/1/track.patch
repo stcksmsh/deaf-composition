@@ -1,0 +1,119 @@
+# Ambient pulse, 80 bpm, D Dorian. No kick: a drone, a pad that morphs between snapshots,
+# a soft pulse, a bell motif and a slow sub.
+track ambient-pulse
+tempo 80
+
+motif bellmotif 0 . 7 . 10 . 9 . 12 . . 5?50 . 3 . .
+
+# Drone: held D, saw plus a sine a fifth up. It plays every half-note step so the slow
+# 3s attack keeps re-swelling and the drone never gaps.
+voice drone analog-voice level -16dB
+  A 0 0 0 0 0 0 0 0
+  rate 1/2
+  gate 100%
+  set wave-1 saw
+  set octave-1 D2
+  set unison 2
+  set detune 8ct
+  set wave-2 sine
+  set octave-2 A2
+  set mix-2 0.35
+  set drive 0dB
+  set cutoff 300Hz
+  set resonance 0.1
+  set env-depth 0
+  set amp-attack 3s
+  set amp-decay 1s
+  set amp-sustain 1
+  set amp-release 4s
+  snapshot warm cutoff 900Hz mix-2 0.6
+
+# Pad: Dorian chord tones at 1/2, bank B a step lower. Cutoff is on m1, so the snapshots
+# shape the timbre through wave, mix, resonance and the filter envelope instead.
+voice pad analog-voice level -18dB
+  A 0 . 3 . 7 . 9 .
+  B -2 . 2 . 5 . 9 .
+  rate 1/2
+  gate 100%
+  set wave-1 saw
+  set octave-1 D3
+  set unison 6
+  set detune 20ct
+  set wave-2 sine
+  set octave-2 A3
+  set mix-2 0.3
+  set drive 0dB
+  set resonance 0.15
+  set env-depth 0.25
+  set filter-attack 1s
+  set filter-decay 2s
+  set filter-sustain 0.5
+  set filter-release 2s
+  set amp-attack 2s
+  set amp-decay 800ms
+  set amp-sustain 0.8
+  set amp-release 3s
+  snapshot warm wave-1 triangle mix-2 0.25 filter-sustain 0.5 env-depth 0.2
+  snapshot glass wave-2 square mix-2 0.5 resonance 0.4 filter-sustain 0.9 env-depth 0.6
+  snapshot dark wave-1 saw wave-2 sine mix-2 0.15 resonance 0.1 filter-sustain 0.2 env-depth 0.1
+
+# Soft pulse on D3 at 1/8, tone on m3.
+voice pulse sequenced-part level -12dB
+  A 0 . 0 . 0 . 0 . 0 . 0 . 0?50 . 7?50 .
+  rate 1/8
+  gate 30%
+  set transpose -10st
+  set wave sine
+  set attack 15ms
+  set decay 180ms
+  set sustain 0
+  set release 150ms
+
+# Bell: the motif on bank A, a more broken version on bank B.
+voice bell sequenced-part level -16dB
+  A motif bellmotif
+  B 0 . 7?75 . 10 . 9?50 . 12 . . 5?50 . 3?75 . .
+  rate 1/16
+  gate 60%
+  set transpose 14st
+  set wave triangle
+  set attack 1ms
+  set decay 900ms
+  set sustain 0
+  set release 1.5s
+  set tone 6kHz
+
+# Slow sub: D, C, A on half-note steps.
+voice sub sequenced-part-sub level -14dB
+  A 0 . . . -2 . -5 .
+  rate 1/2
+  gate 90%
+  set transpose -22st
+  set wave sine
+  set attack 400ms
+  set decay 300ms
+  set sustain 0.9
+  set release 1.2s
+  set tone 200Hz
+
+# m1 opens the pad filter and m3 brightens the pulse. m2 widens room and echo together.
+macro m1 pad.cutoff 400Hz..5kHz
+macro m2 space.room 20%..90% space.echo 8%..60%
+macro m3 pulse.tone 150Hz..4kHz
+
+bank c_drift bell B
+bank c_hush pad B
+
+bus glue threshold -18dB
+bus glue ratio 3
+bus glue attack 30ms
+bus glue release 400ms
+bus glue trim -3dB
+
+bus space time 562ms
+bus space feedback 40%
+bus space tone 4kHz
+bus space decay 10s
+bus space damp 5kHz
+bus space width 90%
+bus space predelay 30ms

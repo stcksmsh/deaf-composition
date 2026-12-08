@@ -1,0 +1,52 @@
+{
+  "brief": "techno",
+  "seed": 4,
+  "run_id": "phase1-first/techno/4",
+  "repaired": false,
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "outcome": "first_try",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [
+    {
+      "bar": 2,
+      "duration_bars": 14,
+      "strength": 1.0,
+      "type": "freeze"
+    },
+    {
+      "bar": 129,
+      "duration_bars": 14,
+      "strength": 1.0,
+      "type": "freeze"
+    }
+  ],
+  "critic_counts": {
+    "freeze": 2,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 4,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/techno/4/first/mix.wav",
+  "mix_sha256": "55a95fb5bba372eac28a72efa482a91ef97ac46ecf5ca44770f30f7a3621f63c",
+  "render": {
+    "events_applied": {
+      "cue": 12,
+      "macro": 10,
+      "morph": 2
+    },
+    "frames": 12567273,
+    "realtime_factor": 16.812795809651124,
+    "render_seconds": 15.572555003,
+    "seconds": 261.8181875,
+    "sections": 7,
+    "seed": 4,
+    "warnings": []
+  }
+}

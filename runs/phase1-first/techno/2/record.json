@@ -1,0 +1,54 @@
+{
+  "brief": "techno",
+  "seed": 2,
+  "run_id": "phase1-first/techno/2",
+  "repaired": true,
+  "first": {
+    "stage": "gate",
+    "errors": [
+      "silent_stem: stem 'hat' is silent (peak -66.7 dBFS)"
+    ]
+  },
+  "outcome": "after_repair",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [
+    {
+      "bar": 2,
+      "duration_bars": 14,
+      "strength": 1.0,
+      "type": "freeze"
+    },
+    {
+      "bar": 129,
+      "duration_bars": 14,
+      "strength": 1.0,
+      "type": "freeze"
+    }
+  ],
+  "critic_counts": {
+    "freeze": 2,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 2,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/techno/2/repair/mix.wav",
+  "mix_sha256": "ee4c69c86a3622542a1885c11764fafa246d71f2b6604f0f08566b1f4258c354",
+  "render": {
+    "events_applied": {
+      "cue": 12,
+      "macro": 9,
+      "morph": 2
+    },
+    "frames": 12567273,
+    "realtime_factor": 15.55156186335316,
+    "render_seconds": 16.835491496,
+    "seconds": 261.8181875,
+    "sections": 7,
+    "seed": 2,
+    "warnings": []
+  }
+}

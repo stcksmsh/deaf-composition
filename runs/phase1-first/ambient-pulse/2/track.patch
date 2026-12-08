@@ -1,0 +1,90 @@
+# Ambient pulse, 80 bpm, D Dorian: drone, pad morphs, soft pulse, bell motif, slow sub.
+track ambient-pulse
+tempo 80
+
+motif bellmotif 0 . 7 . 10 . 9 . 12 . . 5?50 . 3 . .
+
+voice drone analog-voice level -10dB
+  A 0 . 0 . 0 . 0 .
+  rate 1/2
+  gate 100%
+  set wave-1 saw
+  set octave-1 D2
+  set wave-2 sine
+  set octave-2 A2
+  set mix-2 0.4
+  set cutoff 300Hz
+  set env-depth 0.2
+  set amp-attack 1400ms
+  set amp-sustain 1
+  set amp-release 4s
+  snapshot warm cutoff 900Hz mix-2 0.6
+
+voice pad analog-voice level -12dB
+  A 0 . 3 . 7 . 9 .
+  B -2 . 2 . 5 . 9 .
+  rate 1/2
+  gate 100%
+  set wave-1 saw
+  set octave-1 D3
+  set wave-2 sine
+  set octave-2 D3
+  set mix-2 0.4
+  set unison 6
+  set detune 20ct
+  set resonance 0.15
+  set env-depth 0.4
+  set filter-sustain 0.4
+  set amp-attack 1200ms
+  set amp-sustain 1
+  set amp-release 3s
+  snapshot warm wave-1 triangle env-depth 0.3 filter-sustain 0.5
+  snapshot glass resonance 0.4 wave-2 square mix-2 0.6 env-depth 0.7
+  snapshot dark filter-sustain 0.2 env-depth 0.1 wave-2 sine mix-2 0.2 resonance 0.1
+
+voice pulse sequenced-part level -3dB
+  A 0 . 0 . 0 . 0 . 0 . 0 . 0?50 . 7?50 .
+  rate 1/8
+  gate 30%
+  set transpose 2st
+  set wave sine
+  set attack 15ms
+  set decay 180ms
+  set sustain 0
+  set level -12dB
+
+voice bell sequenced-part level -10dB
+  A motif bellmotif 2
+  B 2 . 9?75 . 12 . 11?50 . 14 . . 7?50 . 5?75 . .
+  rate 1/16
+  gate 25%
+  set transpose 24st
+  set wave triangle
+  set attack 1ms
+  set decay 900ms
+  set sustain 0
+  set release 1500ms
+  set tone 6kHz
+
+voice sub sequenced-part-sub level -9dB
+  A 0 . . . -2 . -5 .
+  rate 1/2
+  gate 90%
+  set transpose -22st
+  set wave sine
+  set attack 400ms
+  set sustain 1
+  set release 1200ms
+  set tone 200Hz
+
+macro m1 pad.cutoff 250Hz..3kHz
+macro m2 space.room 10%..70% space.echo 0%..50%
+macro m3 pulse.tone 500Hz..5kHz
+
+bank swell1 drone A
+bank bloom3 bell B
+bank hush pad B
+
+bus space decay 8s
+bus space feedback 45%
+bus space damp 5kHz

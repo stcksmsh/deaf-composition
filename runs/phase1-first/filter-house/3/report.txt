@@ -1,0 +1,3 @@
+Gate: PASS
+Critic over 128 bars: 0 freeze (0 bars), 0 dropout, 0 jump
+freeze = N bars without change; intended or not is your call.

@@ -1,0 +1,97 @@
+{
+  "id": "filter-house",
+  "run_id": "phase1-first/filter-house",
+  "row": {
+    "id": "filter-house",
+    "tempo_bpm": 124,
+    "key": "A minor",
+    "constraints": [
+      "chopped chord loop under a slow low-pass sweep on a macro",
+      "octave bass",
+      "claps on 2 and 4",
+      "a section where the filter opens fully"
+    ]
+  },
+  "tempo_bpm": 124,
+  "key": "A minor",
+  "root": "A",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 16,
+      "plan": "kick and closed hat from bar 0. The chord loop enters at bar 8 with m1 near closed (0.1). m1 ramps 0.1->0.3 over bars 12-15 as the lead-in to the build."
+    },
+    {
+      "name": "build",
+      "bars": 16,
+      "plan": "The octave bass enters at bar 16 and the clap on 2 and 4 at bar 20. m1 holds at 0.3, then ramps 0.3->0.5 over bars 28-31 into the groove. m2 (echo send) ramps 0.0->0.3 over the same bars."
+    },
+    {
+      "name": "groove",
+      "bars": 32,
+      "plan": "All five voices play. The chords switch to bank B (busier chop) at bar 32. The slow low-pass sweep continues: m1 rises 0.5->0.7 over bars 40-55. Bars 56-63 bring m1 back down 0.7->0.2, and kick, hat and clap leave in stages (hat at bar 58, clap at bar 61) to lead into the break."
+    },
+    {
+      "name": "break",
+      "bars": 16,
+      "plan": "Chords and bass play alone. The chords morph to snapshot 'soft' (long amp release) over 16 beats at bar 64. From bar 68, m1 sweeps 0.2->1.0 over 12 bars (exp), so the filter is fully open on bar 80."
+    },
+    {
+      "name": "open",
+      "bars": 32,
+      "plan": "The filter-open section. m1 holds at 1.0: chords and bass are at full cutoff the whole time. Kick, hat and clap return at bar 80, and the chords play bank B. A cue at bar 96 restarts the bass on bank B (octave jumps with probability steps). m1 closes 1.0->0.4 over bars 104-111 as the lead-in to the outro."
+    },
+    {
+      "name": "outro",
+      "bars": 16,
+      "plan": "At bar 112 the bass and clap leave and kick, hat and chords stay. m1 closes 0.4->0.0 over bars 112-123. The chords drop out at bar 120, leaving kick and hat for the last 8 bars."
+    }
+  ],
+  "motif": {
+    "name": "chop",
+    "steps": "0 . 0?75 . . 3 . 0 . . 7?50 . 0 . 3 .",
+    "voice": "chords"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "four-on-the-floor, a hit on every quarter note: x . . . x . . . x . . . x . . ."
+    },
+    {
+      "voice": "clap",
+      "composite": "drum-kit",
+      "row": "clap",
+      "part": "claps on beats 2 and 4: . . . . x . . . . . . . x . . ."
+    },
+    {
+      "voice": "hat",
+      "composite": "drum-kit",
+      "row": "chat",
+      "part": "closed hat on the offbeat 8ths with a ghost 16th: . . x . . . x . . . x . . . x x?50"
+    },
+    {
+      "voice": "bass",
+      "composite": "sequenced-part-sub",
+      "part": "Octave bass on A1, root and upper octave alternating on 8ths. Bank A: 0 . 12 . 0 . 12 . 0 . 12 . 0 . 12 . Bank B: 0 . 12 . 0 12?50 . 12 -2 . 10 . 0 . 12 12?75. Wave saw, short gate 40%, tone also on macro m1."
+    },
+    {
+      "voice": "chords",
+      "composite": "analog-voice",
+      "part": "Chopped A minor chord loop: the motif 'chop' (A, C, E stabs) in bank A, rooted on A3, with saw plus a square second oscillator a fifth up (octave-2) for chord colour. Unison 4, detune 15ct, short amp decay (120ms, sustain 0.2) so the stabs sound chopped. Bank B adds stabs: 0 0?50 0 . . 3 . 0 3?50 . 7 . 0 . 3 7?50. The low-pass cutoff is on macro m1 (300Hz closed to 18kHz fully open)."
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "chords cutoff 300Hz..18kHz and bass tone 200Hz..8kHz",
+      "use": "The slow low-pass sweep over the chopped chord loop. It rises in the intro, build and groove, opens fully (1.0) by bar 80 and stays open through the 'open' section, then closes over the outro."
+    },
+    {
+      "macro": "m2",
+      "target": "space echo 0%..35%",
+      "use": "Echo send on the mix bus. It ramps up into the groove to thicken the chop, and serves as a second lead-in ramp at section boundaries."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+Gate: PASS
+Critic over 112 bars: 1 freeze (22 bars), 0 dropout, 0 jump
+- freeze at bar 2 for 22 bars, strength 1
+freeze = N bars without change; intended or not is your call.

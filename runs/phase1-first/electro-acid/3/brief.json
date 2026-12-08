@@ -1,0 +1,101 @@
+{
+  "id": "electro-acid",
+  "run_id": "phase1-first/electro-acid",
+  "row": {
+    "id": "electro-acid",
+    "tempo_bpm": 118,
+    "key": "E Phrygian",
+    "constraints": [
+      "distorted saw bass with an accent pattern",
+      "resonant acid line using per-step probability",
+      "hard, loud drum kit"
+    ]
+  },
+  "tempo_bpm": 118,
+  "key": "E Phrygian",
+  "root": "E",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 16,
+      "plan": "Bars 0-15. kick and chat play bank A. snare enters at bar 8. From bar 12, m2 ramps 0.0->0.4 over 4 bars to raise bass drive before the bass enters on bar 16."
+    },
+    {
+      "name": "build",
+      "bars": 16,
+      "plan": "Bars 16-31. bass enters on bar 16 with its accent pattern, bank A. acid enters on bar 24 with the motif, cutoff low. From bar 24, m1 ramps 0.0->0.5 over 8 bars exp, opening the acid filter into the drop."
+    },
+    {
+      "name": "drop",
+      "bars": 32,
+      "plan": "Bars 32-63. Full roster. kick and snare switch to bank B, which adds extra hits. m2 holds at 0.4. From bar 48, m1 ramps 0.5->0.8 over 8 bars lin. From bar 56, m3 ramps 0.0->0.7 over 8 bars smooth, raising the echo send into the break."
+    },
+    {
+      "name": "break",
+      "bars": 16,
+      "plan": "Bars 64-79. Only acid and chat sound, with the acid echo up on m3. Over bars 64-71, m1 falls 0.8->0.3 log. Over bars 72-75, the acid morphs to snapshot 'squelch' (resonance 0.92) over 16 beats. bass returns at bar 74 and kick at bar 76, a staged re-entry."
+    },
+    {
+      "name": "drop2",
+      "bars": 32,
+      "plan": "Bars 80-111. Full roster. bass plays bank B, which has more accent octave jumps. From bar 80, m3 falls 0.7->0.1 over 4 bars. From bar 88, m2 ramps 0.4->1.0 over 8 bars exp, taking bass drive to its maximum. From bar 96, m1 ramps 0.3->1.0 over 8 bars exp."
+    },
+    {
+      "name": "outro",
+      "bars": 16,
+      "plan": "Bars 112-127. From bar 104, m1 falls 1.0->0.2 over 8 bars into the outro. acid and snare drop out at bar 112, bass leaves at bar 120, and kick and chat play to the end."
+    }
+  ],
+  "motif": {
+    "name": "acid",
+    "steps": "0 0?75 12 . 1 0?50 3 . 0 7?60 . 13?40 0 . 10?70 1",
+    "voice": "acid"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "Hard, loud kick. Bank A plays four-on-the-floor: x . . . x . . . x . . . x . . . . Bank B adds a pickup hit on step 15. Settings: kick-tune 48Hz, kick-decay 380ms, kick-drive 24dB, mixer level 0dB."
+    },
+    {
+      "voice": "snare",
+      "composite": "drum-kit",
+      "row": "snare",
+      "part": "Snare on beats 2 and 4, loud. Bank A: . . . . x . . . . . . . x . . . . Bank B adds a ghost hit x?50 on step 15. Settings: snare-decay 180ms, snare-level +6dB, mixer level 0dB."
+    },
+    {
+      "voice": "chat",
+      "composite": "drum-kit",
+      "row": "chat",
+      "part": "Closed hat on the offbeat 8ths: . . x . . . x . . . x . . . x . . Bank B fills all 16ths with x?75 on the in-between steps. Settings: hat-level +3dB, bus-tone 9kHz, mixer level -3dB."
+    },
+    {
+      "voice": "bass",
+      "composite": "analog-voice",
+      "part": "Distorted saw bass, root E1. Accent pattern, bank A: 0 . 0 12 . 0 1 . 0 . 0 12 . 0 . 1. The octave-up steps (12) on steps 4 and 12 are the accents, and the env-depth filter envelope punches them. Bank B: 0 12 0 . 12 0 1 . 0 12 0 12 . 0 13 1. Settings: wave-1 saw, wave-2 saw, mix-2 0.5, detune 12ct, drive 18dB (moved by m2), cutoff 600Hz, resonance 0.35, filter-decay 140ms, amp-sustain 0.8, gate 60%."
+    },
+    {
+      "voice": "acid",
+      "composite": "analog-voice",
+      "part": "Resonant acid line, root E2, playing the motif in bank A. Its per-step probability gives steps 2, 6, 10, 12 and 15 their 75/50/60/40/70% chances. Settings: wave-1 saw, unison 1, drive 9dB, cutoff 350Hz (opened by m1), resonance 0.8, env-depth 0.7, filter-decay 120ms, amp-release 40ms, gate 45%. Snapshot 'squelch' sets resonance 0.92 and filter-decay 260ms."
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "acid cutoff 350Hz..5kHz",
+      "use": "Opens the acid filter into each drop (bars 24-31 and 96-103) and closes it in the break and outro."
+    },
+    {
+      "macro": "m2",
+      "target": "bass drive 12dB..32dB",
+      "use": "Raises bass distortion before the bass enters, then to maximum in drop2 (bars 88-95)."
+    },
+    {
+      "macro": "m3",
+      "target": "space echo 0%..60%",
+      "use": "Raises the echo send into the break (bars 56-63) and brings it back down at the start of drop2 (bars 80-83)."
+    }
+  ]
+}

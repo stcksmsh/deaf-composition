@@ -1,0 +1,75 @@
+# filter-house: A minor, 124 bpm
+track filter-house
+tempo 124
+
+motif chop 0 . 0?75 . . 3 . 0 . . 7?50 . 0 . 3 .
+
+voice kick drum-kit level -6dB row kick
+  A x . . . x . . . x . . . x . . .
+  set kick-tune 50Hz
+  set kick-decay 320ms
+  set kick-drive 6dB
+
+voice clap drum-kit level -11dB row clap
+  A . . . . x . . . . . . . x . . .
+  set clap-level -3dB
+
+voice hat drum-kit level -15dB row chat
+  A . . x . . . x . . . x . . . x x?50
+  set hat-level -6dB
+
+voice bass sequenced-part-sub level -9dB
+  A 0 . 12 . 0 . 12 . 0 . 12 . 0 . 12 .
+  B 0 . 12 . 0 12?50 . 12 -2 . 10 . 0 . 12 12?75
+  rate 1/16
+  gate 40%
+  set transpose -15st
+  set wave saw
+  set unison 1
+  set attack 2ms
+  set decay 180ms
+  set sustain 0.7
+  set release 80ms
+
+voice chords analog-voice level -13dB
+  A motif chop 0
+  B 0 0?50 0 . . 3 . 0 3?50 . 7 . 0 . 3 7?50
+  rate 1/16
+  set wave-1 saw
+  set octave-1 A3
+  set wave-2 square
+  set octave-2 E4
+  set mix-2 0.35
+  set unison 4
+  set detune 15ct
+  set drive 6dB
+  set resonance 0.25
+  set env-depth 0
+  set amp-attack 2ms
+  set amp-decay 120ms
+  set amp-sustain 0.2
+  set amp-release 60ms
+  snapshot soft amp-release 1800ms
+  snapshot tight amp-release 60ms
+
+macro m1 chords.cutoff 300Hz..18kHz bass.tone 200Hz..8kHz
+macro m2 space.echo 0%..35%
+
+bank groove chords B
+bank groove2 chords B
+bank groove3 chords B
+bank open chords B
+bank open2 chords B
+bank open2 bass B
+
+bus glue threshold -14dB
+bus glue ratio 3
+bus glue attack 20ms
+bus glue release 150ms
+bus glue trim -2dB
+
+bus space time 363ms
+bus space feedback 40%
+bus space tone 4kHz
+bus space room 12%
+bus space decay 2s
