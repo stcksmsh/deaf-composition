@@ -1,0 +1,58 @@
+desc:deaf-composition dynamics: compressor, then ducking keyed from channels 3/4
+// Written by composer/mix; the slider order is the order composer/mix writes the values in.
+slider1:-18<-60,0,0.01>Comp threshold (dB)
+slider2:1<1,20,0.01>Comp ratio (1 = off)
+slider3:10<0.1,500,0.01>Comp attack (ms)
+slider4:100<1,5000,0.1>Comp release (ms)
+slider5:6<0,24,0.01>Comp knee (dB)
+slider6:0<-24,24,0.01>Comp makeup (dB)
+slider7:0<0,24,0.01>Duck amount (dB, 0 = off)
+slider8:5<0.1,500,0.01>Duck attack (ms)
+slider9:150<1,5000,0.1>Duck release (ms)
+slider10:-30<-120,24,0.01>Key threshold (dBFS)
+
+in_pin:left
+in_pin:right
+in_pin:key left
+in_pin:key right
+out_pin:left
+out_pin:right
+
+@init
+comp_env = 0;
+duck_env = 0;
+key_env = 0;
+// The key's peak follower falls with a 30 ms time constant, so the low-frequency zero
+// crossings of a kick do not open and close the duck within one cycle.
+key_fall = exp(-1 / (0.030 * srate));
+
+@slider
+c_att = exp(-1 / (0.001 * slider3 * srate));
+c_rel = exp(-1 / (0.001 * slider4 * srate));
+d_att = exp(-1 / (0.001 * slider8 * srate));
+d_rel = exp(-1 / (0.001 * slider9 * srate));
+key_thr = 10 ^ (slider10 / 20);
+slope = 1 / slider2 - 1;
+
+@sample
+g_db = slider6;
+slider2 > 1 ? (
+  lvl = max(abs(spl0), abs(spl1));
+  over = (lvl > 0.000000001 ? 20 * log10(lvl) : -180) - slider1;
+  red = 2 * over < -slider5 ? 0 :
+        slider5 > 0 && 2 * abs(over) <= slider5 ? -slope * sqr(over + slider5 / 2) / (2 * slider5) :
+        -slope * over;
+  comp_env = red > comp_env ? red + c_att * (comp_env - red) : red + c_rel * (comp_env - red);
+  g_db -= comp_env;
+);
+slider7 > 0 ? (
+  key_env = max(max(abs(spl2), abs(spl3)), key_env * key_fall);
+  want = key_env > key_thr ? slider7 : 0;
+  duck_env = want > duck_env ? want + d_att * (duck_env - want) : want + d_rel * (duck_env - want);
+  g_db -= duck_env;
+);
+g = 10 ^ (g_db / 20);
+spl0 *= g;
+spl1 *= g;
+spl2 = 0;
+spl3 = 0;
