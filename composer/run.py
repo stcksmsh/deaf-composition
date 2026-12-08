@@ -6,6 +6,8 @@ gate and score a patch plus a cue score.
     python -m composer.run all [--brief B]...       # briefs, then seeds 1-5 of each; skips recorded attempts
     python -m composer.run rerender <brief> <seed>  # render the committed DSL again, compare sha256
     python -m composer.run summary                  # runs/phase1-first/summary.md from the run records
+    python -m composer.run loop <slate> <i>         # Phase 1b critic loop on a slate brief (composer/loop.py)
+    python -m composer.run rerender-loop <slate> <i> <round>  # render a loop round again, compare sha256
 
 --kabl-pin (kabl checkout at the commit composer/patch pins) and --kabl-render (kabl-render
 binary), each defaulting to the KABL_PIN / KABL_RENDER environment variable; DC_BUDGET_USD and the API key (composer/llm.py). The composer never hears audio: it
@@ -173,7 +175,7 @@ def free_text(b):
 def concept_errors(b, client, run_id):
     """One Haiku call: [] if the brief's words are plain musical fact, else one error. An
     answer that is not the JSON asked for fails the check, with the raw text in the error."""
-    fields = "\n".join(f"{k}: {v}" for k, v in free_text(b)).replace("brief_fields>", "brief_fields")
+    fields = re.sub(r"(?i)brief_fields\s*>", "brief_fields", "\n".join(f"{k}: {v}" for k, v in free_text(b)))
     text = client.call(system=CONCEPT_SYSTEM, user=CONCEPT_PROMPT.format(fields=fields), model=HAIKU,
                        max_tokens=4000, purpose="concept", run_id=run_id)
     m = re.search(r"\{.*\}", text, re.DOTALL)
@@ -305,11 +307,26 @@ def _render(runner, kabl_render, source, score, seed, wav, what):
     return json.loads(p.stdout.strip().splitlines()[-1]), None
 
 
-def _mix(stem_dir, patch_meta, roster, wav, spec_path, reaper):
-    """Mix and master the stems with the default spec (composer/mix): (report, None), or
-    (None, a render_failure) when REAPER fails."""
-    voices = json.loads(patch_meta.read_text(encoding="utf-8"))["voices"]
+def _merge(base, over):
+    """`over` merged into `base`: objects key by key, anything else (lists included) replaced."""
+    if not isinstance(base, dict) or not isinstance(over, dict):
+        return over
+    return {**base, **{k: _merge(base[k], v) if k in base else v for k, v in over.items()}}
+
+
+def mix_spec(patch_meta, roster, over=None):
+    """The mix spec of an attempt: the default for the roster's packages (patch.meta.json's
+    voices), with the composer's own spec, if any, merged over it."""
+    voices = patch_meta["voices"]
     spec = mix.default_spec({v: voices.get(v, {}).get("package") for v in roster})
+    return spec if over is None else _merge(spec, over)
+
+
+def _mix(stem_dir, patch_meta, roster, wav, spec_path, reaper, over):
+    """Mix and master the stems (composer/mix) with the default spec and the composer's
+    `over` merged in: (report, None), or (None, a render_failure) when the spec is bad or
+    REAPER fails."""
+    spec = mix_spec(json.loads(patch_meta.read_text(encoding="utf-8")), roster, over)
     spec_path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     try:
         return mix.render(stem_dir, spec, wav, runner=reaper), None
@@ -317,13 +334,9 @@ def _mix(stem_dir, patch_meta, roster, wav, spec_path, reaper):
         return None, {"check": "render_failure", "detail": f"mix: {e}"}
 
 
-def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, reaper=mix.run_reaper,
-          critic=report.run_critic):
-    """Compile, render the stems, mix and master them in REAPER, gate and (when the gate
-    passes and critic is given) score one patch plus cue score in `work`. Returns {stage,
-    errors, ...}: errors are DSL errors or hard-gate failures as text for the repair call;
-    [] means the mastered mix passed the gate. reaper: the REAPER runner (composer.mix)."""
-    work.mkdir(parents=True, exist_ok=True)
+def _compile(patch_text, cue_text, work, kabl_pin, runner):
+    """Write the two files to `work` and compile them: None, or {stage, errors} for the
+    first step that fails."""
     patch, cue = work / "track.patch", work / "track.cue"
     patch.write_text(patch_text, encoding="utf-8")
     cue.write_text(cue_text, encoding="utf-8")
@@ -340,13 +353,42 @@ def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, 
             lines = [ln.replace(f"{work}/", "") for ln in (p.stdout + p.stderr).splitlines()
                      if ln.strip() and not ln.startswith("ok:")]
             return {"stage": stage, "errors": lines or [f"{stage} step exited with status {p.returncode}"]}
+    return None
 
-    s = json.loads(score.read_text(encoding="utf-8"))
-    roster = json.loads(meta.read_text(encoding="utf-8"))["roster"]
-    stem_dir, mix_wav = work / "stems", work / "mix.wav"
+
+def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, reaper=mix.run_reaper,
+          critic=report.run_critic, mix_over=None, check=None):
+    """Compile, render the stems, mix and master them in REAPER, gate and (when the gate
+    passes and critic is given) score one patch plus cue score in `work`; the critic gets
+    the stems for its per-voice features. Returns {stage, errors, ...}: errors are DSL
+    errors, `check` errors or hard-gate failures as text for the repair call; [] means the
+    mastered mix passed the gate. reaper: the REAPER runner (composer.mix). mix_over: the
+    composer's mix spec, merged over the default. check(score meta, patch meta): errors
+    found after the compile and before any render (stage "intent")."""
+    work.mkdir(parents=True, exist_ok=True)
+    failed = _compile(patch_text, cue_text, work, kabl_pin, runner)
+    if failed:
+        return failed
+    meta, out = work / "score.meta.json", work / "build"
+    m = json.loads(meta.read_text(encoding="utf-8"))
+    if check is not None:
+        errs = check(m, json.loads((out / "patch.meta.json").read_text(encoding="utf-8")))
+        if errs:
+            return {"stage": "intent", "errors": errs}
+    stem_dir = work / "stems"
     if stem_dir.exists():  # the mix takes every WAV in here
         shutil.rmtree(stem_dir)
     stem_dir.mkdir()
+    try:
+        return _listen(work, m["roster"], kabl_render, runner, reaper, critic, mix_over)
+    finally:
+        shutil.rmtree(stem_dir)  # each stem is hundreds of MB; the gate and the critic were their last use
+
+
+def _listen(work, roster, kabl_render, runner, reaper, critic, mix_over):
+    """Render the stems, mix, gate and score: the rest of `build`."""
+    out, score, stem_dir, mix_wav = work / "build", work / "score.json", work / "stems", work / "mix.wav"
+    s = json.loads(score.read_text(encoding="utf-8"))
     mix_wav.unlink(missing_ok=True)
     wavs = {v: stem_dir / f"{v}.wav" for v in roster}
     with ThreadPoolExecutor(len(roster)) as ex:
@@ -355,11 +397,11 @@ def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, 
     failures = [f for _, f in rendered if f]
     master = None
     if not failures:
-        master, failure = _mix(stem_dir, out / "patch.meta.json", roster, mix_wav, work / "mix.spec.json", reaper)
+        master, failure = _mix(stem_dir, out / "patch.meta.json", roster, mix_wav, work / "mix.spec.json", reaper,
+                               mix_over)
         failures += [failure] if failure else []
     failures += gate.check(mix_wav, wavs, s, roster)
-    shutil.rmtree(stem_dir)  # each stem is hundreds of MB; the gate's silent-stem check was their last use
-    res = {"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(mix_wav), "master": master}
+    res ={"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(mix_wav), "master": master}
     if rendered[0][0] is not None:
         res["render"] = rendered[0][0]
     if failures:
@@ -367,9 +409,10 @@ def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, 
         return res
     res.update(errors=[], mix_sha256=sha256(mix_wav))
     if critic is not None:
-        events = critic(mix_wav, score, work / "events.json")
+        events = critic(mix_wav, score, work / "events.json", stems=stem_dir)
         rep, txt = report.build([], events)
-        res.update(stage="done", events=events["events"], report=rep, report_text=txt)
+        res.update(stage="done", events=events["events"], features=events.get("features"), report=rep,
+                   report_text=txt)
     return res
 
 
@@ -538,7 +581,7 @@ def _line(rec):
             f"critic: {rec['critic_counts']})")
 
 
-def main(argv=None):
+def _parser():
     ap = argparse.ArgumentParser(prog="python -m composer.run")
     ap.add_argument("--kabl-pin", default=os.environ.get("KABL_PIN"), help="kabl checkout at the pinned commit")
     ap.add_argument("--kabl-render", default=os.environ.get("KABL_RENDER"), help="kabl-render binary")
@@ -550,7 +593,19 @@ def main(argv=None):
         p.add_argument("seed", type=int, choices=SEEDS)
     sub.add_parser("all").add_argument("--brief", action="append", choices=BRIEF_ORDER)
     sub.add_parser("summary")
-    a = ap.parse_args(argv)
+    for name in ("loop", "rerender-loop"):
+        p = sub.add_parser(name)
+        p.add_argument("slate")
+        p.add_argument("index", type=int)
+        if name == "rerender-loop":
+            p.add_argument("round", type=int)
+    return ap
+
+
+def main(argv=None):
+    a = _parser().parse_args(argv)
+    if a.cmd in ("loop", "rerender-loop"):
+        return _loop_cmd(a)
 
     if a.cmd == "summary":
         print(summary(), end="")
@@ -575,6 +630,20 @@ def main(argv=None):
     except (BudgetExceeded, CallFailed) as e:
         print(f"stop: {type(e).__name__}: {e}; {len(records())} attempts recorded", file=sys.stderr)
         return 1
+
+
+def _loop_cmd(a):
+    from composer import loop  # loop imports this module
+    paths = _paths(a)
+    if a.cmd == "rerender-loop":
+        print(json.dumps(loop.rerender(a.slate, a.index, a.round, **paths)))
+        return 0
+    try:
+        print(loop.line(loop.loop(Client(), loop.load_brief(a.slate, a.index), a.slate, a.index, **paths)))
+    except CallFailed as e:
+        print(f"stop: CallFailed: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def run_all(client, bids, paths):

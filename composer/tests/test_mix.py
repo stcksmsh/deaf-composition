@@ -1,9 +1,11 @@
 """composer.mix: spec checks without REAPER, then real headless REAPER renders of synthetic stems."""
 import hashlib
 import json
+import re
 import struct
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -160,6 +162,84 @@ class RenderTest(unittest.TestCase):
         _, b = self.render(json.loads(json.dumps(spec)), "b.wav")
         digest = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (a, b)]
         self.assertEqual(digest[0], digest[1])
+
+
+LOUD_MASTER = {"target_lufs": -14.0, "ceiling_dbtp": -1.0, "input_lufs": -20.0, "max_gr_db": 6.0}
+
+
+class LoudnessTest(unittest.TestCase):
+    def test_gains_are_those_of_the_last_rendered_pass(self):
+        rendered = []
+
+        def go(g):  # a master whose true peak stays 0.5 dB over the ceiling whatever the gains
+            rendered.append(g)
+            return (-30.0, -8.0) if g is None or g["drive"] is None else (-14.0, -0.5)
+
+        g, rep = mix._loudness(go, LOUD_MASTER)
+        self.assertEqual(rep["passes"], 2 + mix.MAX_LIMIT_PASSES)
+        self.assertEqual(g, rendered[-1])
+        self.assertEqual(rep["true_peak_dbtp"], -0.5)
+
+    def test_converged_gains_are_kept(self):
+        rendered = []
+
+        def go(g):
+            rendered.append(g)
+            return (-30.0, -8.0) if g is None or g["drive"] is None else (-14.0, -1.2)
+
+        g, rep = mix._loudness(go, LOUD_MASTER)
+        self.assertEqual(rep["passes"], 3)
+        self.assertEqual(g, rendered[-1])
+
+
+def stub_reaper(seen, barrier):
+    """A REAPER stand-in that records its -cfgfile, waits for the other render, and writes
+    a quiet tone to the project's RENDER_FILE."""
+    def runner(cmd, timeout=None):
+        if timeout != mix.REAPER_TIMEOUT:
+            raise AssertionError("REAPER must run with its timeout")
+        seen.append(cmd[cmd.index("-cfgfile") + 1])
+        barrier.wait()
+        out = re.search(r'RENDER_FILE "(.*)"', Path(cmd[-1]).read_text()).group(1)
+        write_stem(out, sine(1, amp=0.1))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    return runner
+
+
+class SlotTest(unittest.TestCase):
+    def test_renders_at_the_same_time_get_their_own_resource_dir(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "stems").mkdir()
+            write_stem(t / "stems" / "bass.wav", sine(1))
+            seen, errors = [], []
+            # each render waits inside REAPER for the other: with one shared slot the second
+            # could not get in and the barrier would break
+            runner = stub_reaper(seen, threading.Barrier(2, timeout=10))
+
+            def one(name):
+                try:
+                    mix.render(t / "stems", {}, t / name, runner=runner, resource=t / "res")
+                except (mix.MixFailed, mix.SpecError, threading.BrokenBarrierError) as e:
+                    errors.append(e)
+
+            threads = [threading.Thread(target=one, args=(f"{n}.wav",)) for n in ("a", "b")]
+            for th in threads:
+                th.start()
+            for th in threads:
+                th.join()
+            self.assertEqual(errors, [])
+            self.assertEqual(len({str(Path(c).parent) for c in seen}), 2)
+            self.assertTrue(all(Path(c).parent.parent == t / "res" for c in seen))
+            for c in seen:
+                self.assertTrue((Path(c).parent / "Effects" / mix.JSFX_DIR / "dc_eq.jsfx").exists())
+
+    def test_a_free_slot_is_reused(self):
+        with tempfile.TemporaryDirectory() as t:
+            with mix.slot(Path(t)) as a:
+                pass
+            with mix.slot(Path(t)) as b:
+                self.assertEqual(a, b)
 
 
 class FailureTest(unittest.TestCase):

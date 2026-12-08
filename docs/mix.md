@@ -2,9 +2,11 @@
 
 kabl renders each voice of a patch as its own stem. `composer/mix` turns those stems and a
 mix spec into one mastered stereo WAV by writing a REAPER project and rendering it headless.
-`composer.run` does this for every attempt with the default spec; the hard gate and the
-critic then judge the mastered mix (the gate still reads the stems for `silent_stem`, after
-which they are deleted).
+`composer.run` does this for every attempt with the default spec, and the critic loop
+(docs/composer.md) with the composer's own spec merged over it (`run.mix_spec`: objects
+merged key by key, anything else, lists included, replaced). The hard gate and the critic
+then judge the mastered mix; the gate reads the stems for `silent_stem` and the critic for
+its per-voice features, after which they are deleted.
 
 ## Rendering
 
@@ -19,10 +21,14 @@ $V -m composer.mix <stems dir> --spec spec.json --out mix.wav           # prints
 - The output is a 48 kHz stereo 32-bit float WAV with only `fmt ` and `data` chunks, no
   dither, exactly as long as the longest stem. The REAPER project that made it is written
   next to it as `<out>.rpp`.
-- REAPER runs as `xvfb-run -a reaper -cfgfile <resource>/reaper.ini -renderproject <rpp>`,
-  never on a real display and without the MCP bridge. Its resource folder (config and the
-  two JSFX, copied from `composer/mix/jsfx/`) is `/secondary/deaf-composition-data/reaper-mix/`,
-  and `TMPDIR` points under `/secondary`. Xvfb still takes its display lock in `/tmp/.X*-lock`
+- REAPER runs as `xvfb-run -a reaper -cfgfile <slot>/reaper.ini -renderproject <rpp>`,
+  never on a real display and without the MCP bridge. REAPER rewrites its config and caches
+  in its resource folder, so each render takes a slot folder of its own,
+  `/secondary/deaf-composition-data/reaper-mix/slot-<n>/` (n from 0 to 7; a render waits
+  when all 8 are busy), locked with `flock` for the whole render. REAPER fills a new slot
+  with its config on first use (about 100 MB), and the two JSFX are copied in from
+  `composer/mix/jsfx/`. Renders can therefore run at the same time. `TMPDIR` points under
+  `/secondary`. Xvfb still takes its display lock in `/tmp/.X*-lock`
   for the length of a render and removes it after.
 - A REAPER exit status other than 0, no output file, or a run over 5 minutes raises
   `MixFailed` with the end of REAPER's output; `composer.run` records it as the hard-gate
@@ -47,7 +53,9 @@ in passes:
    measure the loudness and true peak going into the limiter;
 3. up to 4 limited passes, each correcting the drive by the loudness error and the output
    trim by any true-peak overshoot, until the mix is within 0.2 LU of `target_lufs` with its
-   true peak at or under `ceiling_dbtp`.
+   true peak at or under `ceiling_dbtp`. The mix is the last pass rendered, and the gains
+   reported and written to `<out>.rpp` are that pass's gains. When the 4th pass still
+   overshoots the ceiling, the overshoot is reported as `true_peak_overshoot_db`.
 
 The drive is capped so the limiter's gain reduction (estimated as the pre-limiter true peak
 plus the drive) never exceeds `max_gr_db`. When the cap stops the drive short of the target,
@@ -135,6 +143,7 @@ With no kick there is no key and nothing ducks.
 
 `render` returns, and the CLI prints, `lufs` and `true_peak_dbtp` of the output, the
 `target_lufs` and `ceiling_dbtp`, `raw_lufs`, the `trim_db`, `drive_db` and `out_db` gains,
-`limiter_gr_db` (estimate) and `max_gr_db`, `limited_by_max_gr`, `shortfall_lu`, the number
+`limiter_gr_db` (estimate) and `max_gr_db`, `limited_by_max_gr`, `shortfall_lu`, `true_peak_overshoot_db` (how far the
+true peak is over the ceiling, 0 when at or under it), the number
 of REAPER `passes` and the `key` used. `composer.run` stores it as `master` in the run record
 and the spec it used as `mix.spec.json` in the work directory.

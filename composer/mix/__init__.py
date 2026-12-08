@@ -12,6 +12,7 @@ target loudness under the ceiling. Everything is a pure function of the stems an
 so the same inputs give the same bytes.
 """
 import base64
+import fcntl
 import json
 import math
 import os
@@ -20,6 +21,8 @@ import shutil
 import signal
 import struct
 import subprocess
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from composer.gate import read_wav, true_peak_dbtp
@@ -34,6 +37,10 @@ JSFX_SRC = Path(__file__).resolve().parent / "jsfx"
 JSFX_DIR = "deaf-composition"
 LOUDNESS_TOL = 0.2      # LU: the loudness loop stops once this close to the target
 MAX_LIMIT_PASSES = 4
+# REAPER rewrites its ini and caches in its resource dir, so renders at the same time each take
+# a slot dir of their own under RESOURCE (slot-0 .. slot-<SLOTS-1>), locked for the render.
+SLOTS = 8
+SLOT_WAIT = 0.5         # s between tries when every slot is busy
 TP_MARGIN = 0.05        # dB kept under the ceiling when the output trim is corrected
 EQ_TYPES = ("peak", "low_shelf", "high_shelf")
 _NAME = re.compile(r"[a-z][a-z0-9_-]*\Z")
@@ -281,6 +288,28 @@ def install_jsfx(resource=RESOURCE):
             os.replace(tmp, dst)
 
 
+@contextmanager
+def slot(resource=RESOURCE):
+    """A REAPER resource dir under `resource` that no other render is using, held (by an
+    exclusive flock, released when the process dies) until the block ends."""
+    while True:
+        for i in range(SLOTS):
+            d = Path(resource) / f"slot-{i}"
+            d.mkdir(parents=True, exist_ok=True)
+            fd = os.open(d / ".lock", os.O_CREAT | os.O_RDWR)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                os.close(fd)
+                continue
+            try:
+                yield d
+            finally:
+                os.close(fd)  # closing the descriptor releases the lock
+            return
+        time.sleep(SLOT_WAIT)
+
+
 def reaper_cmd(rpp, resource=RESOURCE):
     return ["env", f"TMPDIR={TMPDIR}", "xvfb-run", "-a", "reaper", "-cfgfile", str(resource / "reaper.ini"),
             "-renderproject", str(rpp)]
@@ -343,11 +372,12 @@ def _loudness(go, m):
     cap = m["max_gr_db"] - pre_tp
     g = {"trim": trim, "drive": min(cap, target - ceiling - pre_lufs), "out": ceiling}
     passes = 2
-    for _ in range(MAX_LIMIT_PASSES):
+    for i in range(MAX_LIMIT_PASSES):
         lufs, tp = go(g)
         passes += 1
         over = tp - ceiling + TP_MARGIN if tp > ceiling else 0.0
-        if not over and (abs(target - lufs) <= LOUDNESS_TOL or (lufs < target and g["drive"] >= cap)):
+        done = not over and (abs(target - lufs) <= LOUDNESS_TOL or (lufs < target and g["drive"] >= cap))
+        if done or i == MAX_LIMIT_PASSES - 1:  # g stays the gains of the pass that was rendered
             break
         g = {"trim": trim, "drive": min(cap, g["drive"] + (target - lufs) + over), "out": g["out"] - over}
     return g, {"lufs": lufs, "true_peak_dbtp": tp, "raw_lufs": raw_lufs,
@@ -363,9 +393,15 @@ def _round(v):
 def render(stems_dir, spec, out, *, runner=run_reaper, resource=RESOURCE):
     """Mix and master <stems_dir>/<voice>.wav by the spec into `out` (32-bit float WAV) and
     its project into <out>.rpp. Returns the mastering report. Raises SpecError for a bad
-    spec or stems, MixFailed when REAPER fails, times out or writes nothing."""
+    spec or stems, MixFailed when REAPER fails, times out or writes nothing. REAPER runs in
+    a slot dir of `resource` of its own, so renders may run at the same time."""
     out = Path(out)
     spec, stems, key_db = _load_stems(stems_dir, spec)
+    with slot(resource) as d:
+        return _render(spec, stems, key_db, out, runner, d)
+
+
+def _render(spec, stems, key_db, out, runner, resource):
     install_jsfx(resource)
     tmp_wav, rpp = out.with_name(out.stem + ".pass.wav"), out.with_suffix(".rpp")
 
@@ -391,11 +427,14 @@ def render(stems_dir, spec, out, *, runner=run_reaper, resource=RESOURCE):
     rpp.write_text(project(spec, stems, out, key_db, gains), encoding="utf-8")
     lufs = rep["lufs"]
     short = m["target_lufs"] - lufs if math.isfinite(lufs) and lufs < m["target_lufs"] - LOUDNESS_TOL else 0.0
+    tp = rep["true_peak_dbtp"]
+    overshoot = tp - m["ceiling_dbtp"] if math.isfinite(tp) and tp > m["ceiling_dbtp"] else 0.0
     return {"lufs": _round(lufs), "true_peak_dbtp": _round(rep["true_peak_dbtp"]),
             "target_lufs": m["target_lufs"], "ceiling_dbtp": m["ceiling_dbtp"], "raw_lufs": _round(rep["raw_lufs"]),
             "trim_db": round(gains["trim"], 2), "drive_db": round(gains["drive"], 2), "out_db": round(gains["out"], 2),
             "limiter_gr_db": round(rep["limiter_gr_db"], 2), "max_gr_db": m["max_gr_db"],
             "limited_by_max_gr": rep["limited_by_max_gr"], "shortfall_lu": round(short, 2),
+            "true_peak_overshoot_db": round(overshoot, 2),
             "passes": rep["passes"], "key": spec["key"] if spec["key"] in stems else None}
 
 
