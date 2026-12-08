@@ -104,6 +104,18 @@ dulls everything above it, so the compiler opens it to 20kHz unless a `bus glue 
 line or a macro sets it. Every stem passes through the same glue bus, so stems get the
 same default. Example: `bus glue tone 8kHz` darkens the mix on purpose.
 
+The `space` bus (echo then room) sits in series after the mixer, so every voice goes through
+it, drums included. The compiler leaves it dry: `echo` and `room` are 0% unless a `bus space`
+line or a macro sets them (a macro's `lo` is its rest value). The echo follows the clock:
+`sync` is 3 unless the patch sets `sync` or `time`. The pinned kabl delay's `sync` values are
+0 free (plays `time`), 1 a 1/16, 2 a 1/8, 3 a dotted 1/8, 4 a 1/4. A `bus space time` line
+without a `sync` line leaves sync at 0, so the echo plays that time. The delay needs three
+16th-note clock pulses after the start to lock; until then it plays `time` (factory 310ms).
+Feedback, tone, decay, damp, width and predelay keep kabl's factory values. Examples:
+`bus space echo 20%` gives a dotted-1/8 echo; `bus space echo 20%` with `bus space time
+375ms` a free 375ms echo; `macro m3 space.echo 0%..35%` rests dry and the score ramps
+`m3` to throw an echo, e.g. `at 31 m3 0->1 over 1 bars lin`.
+
 Level fades and tone moves are written in the cue score (`fade` and `tone`), not here, and
 spend none of `m1`..`m8`. For each voice the score ramps, the compiler adds a `macro`
 module after every other module: its `m1` drives the voice's mixer level, which then rests
