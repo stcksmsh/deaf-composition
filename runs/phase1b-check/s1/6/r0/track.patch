@@ -1,0 +1,58 @@
+track s1-6
+tempo 124
+
+motif stab 0 . 3 . . 7 . 3 . . 10 . 7 . . .
+
+voice kick drum-kit level -4dB row kick
+  set kick-decay 300ms
+  A x . . . x . . . x . . . x . . .
+
+voice clap drum-kit level -9dB row clap
+  A . . . . x . . . . . . . x . . .
+
+voice chat drum-kit level -13dB row chat
+  A . . x . . . x . . . x . . . x .
+
+voice stab sequenced-part level -10dB
+  set wave saw
+  set unison 4
+  set detune 20ct
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.25
+  set release 120ms
+  set transpose -1st
+  gate 45%
+  A motif stab
+  B motif stab 2
+
+voice bass analog-voice level -7dB
+  set wave-1 saw
+  set octave-1 B1
+  set cutoff 900Hz
+  set resonance 0.2
+  set amp-attack 3ms
+  set amp-decay 180ms
+  set amp-sustain 0.4
+  set amp-release 80ms
+  A . . 0 . . . 12 . . . 0 . . . 12 .
+
+voice lead analog-voice level -11dB
+  set wave-1 square
+  set octave-1 B3
+  set cutoff 1kHz
+  set amp-attack 4ms
+  set amp-decay 200ms
+  set amp-sustain 0.5
+  set amp-release 120ms
+  rate 1/8
+  A 14 . 12 . 10 . 7 .
+  snapshot open cutoff 5kHz
+
+macro m1 stab.tone 500Hz..8kHz
+macro m2 glue.duck 0dB..-18dB
+macro m3 space.echo 0%..20%
+
+bank lead2 stab B
+bank strip stab B
+bank out1 stab B

@@ -1,0 +1,159 @@
+```addressing
+chat/run1/enter_bar: chat was below -60 dBFS in every bar. Level -13dB -> 0dB and hat-level +6dB (about +19 dB), so it is measurable from bar 16.
+chat/run1/exit_bar: same cause. With chat audible, its run should end at bar 112.
+chat/run1/rise_bars: same cause. The fade 0->1 over 2 bars from bar 16 is kept.
+chat/run1/fall_bars: same cause. Chat plays to the end with no fall.
+lead/chat/plays: chat is audible now, so it counts as playing in every section where the table lists it.
+stab/chat/plays: same.
+bass/chat/plays: same.
+drop/chat/plays: same.
+outro/chat/plays: same.
+lift/density: bass plays sparse bank B (2 notes per bar) in the lift cue, and chat is 75% probability, which gives about 3 hits per bar instead of 4.
+lift/loudness_lu: bass fades 1->0.3 over bars 40-47, which lowers lift loudness.
+lift/emphasis: the quieter bass lowers the low band, so lowmid should become the loudest band.
+bass/density: chat at 75% probability limits the onsets it adds.
+strip/density: bass plays sparse bank B in the strip cue.
+payoff/loudness_lu: the quieter lift gives a lower reference span. Bass returns 0.3->1 over 2 bars at bar 48, so the drop is louder against bars 40-47.
+payoff/sub_db: the quieter bass in bars 40-47 lowers the sub level before the payoff, which widens the sub change at 48.
+L4: the drop now also brings bass back from 0.3 to 1 with the kick, so it adds more than the kick alone.
+L1: the bass fade-in is kept at 2 bars.
+```
+
+```patch
+track s1-6
+tempo 124
+
+motif stab 0 . 3 . . 7 . 3 . . 10 . 7 . . .
+
+voice kick drum-kit level -4dB row kick
+  set kick-decay 300ms
+  A x . . . x . . . x . . . x . . .
+
+voice clap drum-kit level -9dB row clap
+  A . . . . x . . . . . . . x . . .
+
+voice chat drum-kit level 0dB row chat
+  set hat-level 6dB
+  A . . x?75 . . . x?75 . . . x?75 . . . x?75 .
+
+voice stab sequenced-part level -10dB
+  set wave saw
+  set unison 4
+  set detune 20ct
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.25
+  set release 120ms
+  set transpose -1st
+  gate 45%
+  A motif stab
+  B motif stab 2
+
+voice bass analog-voice level -7dB
+  set wave-1 saw
+  set octave-1 B1
+  set cutoff 900Hz
+  set resonance 0.2
+  set amp-attack 3ms
+  set amp-decay 180ms
+  set amp-sustain 0.4
+  set amp-release 80ms
+  A . . 0 . . . 12 . . . 0 . . . 12 .
+  B . . 0 . . . . . . . 12 . . . . .
+
+voice lead analog-voice level -11dB
+  set wave-1 square
+  set octave-1 B3
+  set cutoff 1kHz
+  set amp-attack 4ms
+  set amp-decay 200ms
+  set amp-sustain 0.5
+  set amp-release 120ms
+  rate 1/8
+  A 14 . 12 . 10 . 7 .
+  snapshot open cutoff 5kHz
+
+macro m1 stab.tone 500Hz..8kHz
+macro m2 glue.duck 0dB..-18dB
+macro m3 space.echo 0%..20%
+
+bank lead2 stab B
+bank strip stab B
+bank out1 stab B
+bank lift bass B
+bank strip bass B
+```
+
+```cue
+# s1-6: 124 bpm, 112 bars
+tempo 124
+meter 4/4
+bars 112
+seed 1
+roster kick clap chat stab bass lead
+
+cue count: kick
+cue stab1: kick stab
+cue chat1: kick stab chat
+cue bass1: kick stab chat bass
+cue clap1: kick stab chat bass clap
+cue lift:  stab chat bass clap
+cue drop:  kick stab chat bass clap
+cue lead1: kick stab chat bass clap lead
+cue lead2: kick stab chat bass clap lead
+cue strip: kick stab chat bass
+cue out1:  kick stab chat
+cue out2:  kick chat
+
+section count 0 8
+section stab  8 16
+section bass  24 16
+section lift  40 8
+section drop  48 16
+section lead  64 24
+section strip 88 8
+section outro 96 16
+
+at 0   cue count
+at 4   fade kick 0.6->1 over 4 bars lin
+at 8   cue stab1
+at 8   fade stab 0->1 over 2 bars lin
+at 16  cue chat1
+at 16  fade chat 0->1 over 2 bars lin
+at 24  cue bass1
+at 24  fade bass 0->1 over 2 bars lin
+at 28  cue clap1
+at 38  m3 0->1 over 2 bars lin
+at 40  cue lift
+at 40  fade bass 1->0.3 over 8 bars lin
+at 40  m1 0->1 over 8 bars smooth
+at 40  m3 1->0 over 2 bars lin
+at 48  cue drop
+at 48  fade bass 0.3->1 over 2 bars lin
+at 48  m2 0->1 over 4 bars lin
+at 62  m3 0->1 over 2 bars lin
+at 64  cue lead1
+at 64  fade lead 0->1 over 2 bars lin
+at 64  m3 1->0 over 2 bars lin
+at 72  cue lead2
+at 80  morph lead open over 16 beats
+at 86  m3 0->1 over 2 bars lin
+at 88  cue strip
+at 88  m1 1->0.17 over 8 bars smooth
+at 88  m3 1->0 over 2 bars lin
+at 96  cue out1
+at 102 fade stab 1->0 over 2 bars lin
+at 104 cue out2
+```
+
+```mix
+{
+  "voices": {
+    "stab": {"duck": {"amount_db": 7}},
+    "chat": {"pan": 0.15},
+    "lead": {"pan": -0.15}
+  }
+}
+```
+
+STATUS: revise

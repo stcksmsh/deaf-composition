@@ -1,0 +1,18 @@
+chat/run1/enter_bar: chat was below -60 dBFS in every bar. Level -13dB -> 0dB and hat-level +6dB (about +19 dB), so it is measurable from bar 16.
+chat/run1/exit_bar: same cause. With chat audible, its run should end at bar 112.
+chat/run1/rise_bars: same cause. The fade 0->1 over 2 bars from bar 16 is kept.
+chat/run1/fall_bars: same cause. Chat plays to the end with no fall.
+lead/chat/plays: chat is audible now, so it counts as playing in every section where the table lists it.
+stab/chat/plays: same.
+bass/chat/plays: same.
+drop/chat/plays: same.
+outro/chat/plays: same.
+lift/density: bass plays sparse bank B (2 notes per bar) in the lift cue, and chat is 75% probability, which gives about 3 hits per bar instead of 4.
+lift/loudness_lu: bass fades 1->0.3 over bars 40-47, which lowers lift loudness.
+lift/emphasis: the quieter bass lowers the low band, so lowmid should become the loudest band.
+bass/density: chat at 75% probability limits the onsets it adds.
+strip/density: bass plays sparse bank B in the strip cue.
+payoff/loudness_lu: the quieter lift gives a lower reference span. Bass returns 0.3->1 over 2 bars at bar 48, so the drop is louder against bars 40-47.
+payoff/sub_db: the quieter bass in bars 40-47 lowers the sub level before the payoff, which widens the sub change at 48.
+L4: the drop now also brings bass back from 0.3 to 1 with the kick, so it adds more than the kick alone.
+L1: the bass fade-in is kept at 2 bars.

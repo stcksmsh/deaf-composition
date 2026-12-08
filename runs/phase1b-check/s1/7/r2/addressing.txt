@@ -1,0 +1,8 @@
+payoff/density: bass plays bank B (8 notes per bar instead of 16) through the cut at bars 64-79 via `bank c_cut bass B`. The cut gets sparser, and bank A returns at bar 80 together with kick and snare, so the density change across bar 80 rises from 0.05 toward 4.
+payoff/loudness_lu: in the cut the bass fade goes 1->0.6 and the lead fade 1->0.4 (was 0.7 and 0.6), so the 8 bars before bar 80 are quieter. The bass bank B is also sparser there. The lead fade-out now starts at bar 85 (was 84), so the 8 bars after bar 80 lose less level.
+intro/loudness_lu: kick level -2dB -> 0dB and snare -4dB -> -1dB. The snare tone ramp now starts at 0.8 (was 0.3), so the snare is audible from bar 0. The intro has only these two voices, so it gains the most.
+end/cowbell/plays: not moved. The cowbell exit at bar 90 stays. Exiting earlier trades this gap against exit_bar (intended 92, tolerance 2) and the total gap does not improve.
+payoff/sub_db: no direct change. A quieter cut bass should raise the sub level change across bar 80.
+cut/loudness_lu: stays within tolerance. Expected near -1.5 against a target of -0.5 with tolerance 2.
+L5: bass bank B in the cut, plus the existing B at bars 88-104, varies the bass pattern across sections.
+L6: unchanged. Duck is in the default mix spec, keyed on the kick.

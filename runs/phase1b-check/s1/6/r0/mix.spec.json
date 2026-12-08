@@ -1,0 +1,89 @@
+{
+  "key": "kick",
+  "key_threshold_db": -18,
+  "voices": {
+    "bass": {
+      "hp_hz": 30,
+      "eq": [
+        {
+          "type": "peak",
+          "freq_hz": 250,
+          "gain_db": -2,
+          "q": 1.0
+        }
+      ],
+      "duck": {
+        "amount_db": 6,
+        "attack_ms": 3,
+        "release_ms": 120
+      }
+    },
+    "chat": {
+      "hp_hz": 120,
+      "pan": 0.15
+    },
+    "clap": {
+      "hp_hz": 120
+    },
+    "kick": {
+      "hp_hz": 30,
+      "eq": [
+        {
+          "type": "peak",
+          "freq_hz": 250,
+          "gain_db": -2,
+          "q": 1.0
+        }
+      ]
+    },
+    "lead": {
+      "hp_hz": 150,
+      "eq": [
+        {
+          "type": "peak",
+          "freq_hz": 400,
+          "gain_db": -2,
+          "q": 0.8
+        }
+      ],
+      "duck": {
+        "amount_db": 4,
+        "attack_ms": 5,
+        "release_ms": 160
+      },
+      "pan": -0.15
+    },
+    "stab": {
+      "hp_hz": 150,
+      "eq": [
+        {
+          "type": "peak",
+          "freq_hz": 400,
+          "gain_db": -2,
+          "q": 0.8
+        }
+      ],
+      "duck": {
+        "amount_db": 7,
+        "attack_ms": 5,
+        "release_ms": 160
+      }
+    }
+  },
+  "buses": {},
+  "master": {
+    "hp_hz": 25,
+    "input_lufs": -20,
+    "eq": [],
+    "comp": {
+      "threshold_db": -14,
+      "ratio": 2,
+      "attack_ms": 30,
+      "release_ms": 150,
+      "knee_db": 6
+    },
+    "target_lufs": -14,
+    "ceiling_dbtp": -1,
+    "max_gr_db": 6
+  }
+}

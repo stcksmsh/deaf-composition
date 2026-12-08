@@ -1,0 +1,1058 @@
+{
+  "round": 1,
+  "outcome": "scored",
+  "repaired": false,
+  "stage": "done",
+  "gaps_outside": 4,
+  "gap_total": 3.075,
+  "done_declared": false,
+  "usd": 0.121554,
+  "mix_sha256": "063f0dfc93b8c1ef0179394b02a6c0b7194b42669c7d2562116ae4273ee98f8b",
+  "intent_edit_ignored": false,
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "master": {
+    "lufs": -14.0,
+    "true_peak_dbtp": -1.05,
+    "target_lufs": -14.0,
+    "ceiling_dbtp": -1.0,
+    "raw_lufs": -21.08,
+    "trim_db": 1.08,
+    "drive_db": 7.29,
+    "out_db": -1.11,
+    "limiter_gr_db": 1.7,
+    "max_gr_db": 6.0,
+    "limited_by_max_gr": false,
+    "shortfall_lu": 0.0,
+    "true_peak_overshoot_db": 0.0,
+    "passes": 4,
+    "key": "kick"
+  },
+  "mix": "/secondary/deaf-composition-data/runs/phase1b-check/s1/7/r1/first/mix.wav",
+  "tolerance_flags": [],
+  "cap": null,
+  "metrics": {
+    "sharpness": {
+      "bass": [
+        {
+          "on": 8,
+          "off": 104,
+          "rise": 2.0,
+          "fall": 0.0
+        }
+      ],
+      "cowbell": [
+        {
+          "on": 16,
+          "off": 90,
+          "rise": 0.0,
+          "fall": 0.0
+        }
+      ],
+      "kick": [
+        {
+          "on": 0,
+          "off": 65,
+          "rise": 0.0,
+          "fall": 0.75
+        },
+        {
+          "on": 80,
+          "off": 104,
+          "rise": 0.0,
+          "fall": 0.25
+        }
+      ],
+      "lead": [
+        {
+          "on": 33,
+          "off": 87,
+          "rise": 2.0,
+          "fall": 2.75
+        }
+      ],
+      "snare": [
+        {
+          "on": 0,
+          "off": 64,
+          "rise": 0.0,
+          "fall": 0.0
+        },
+        {
+          "on": 80,
+          "off": 104,
+          "rise": 0.0,
+          "fall": 0.0
+        }
+      ]
+    },
+    "entry_spacing": [
+      {
+        "bar": 0,
+        "voice": "snare",
+        "after": 0
+      },
+      {
+        "bar": 8,
+        "voice": "bass",
+        "after": 8
+      },
+      {
+        "bar": 16,
+        "voice": "cowbell",
+        "after": 8
+      },
+      {
+        "bar": 33,
+        "voice": "lead",
+        "after": 17
+      },
+      {
+        "bar": 80,
+        "voice": "kick",
+        "after": 47
+      },
+      {
+        "bar": 80,
+        "voice": "snare",
+        "after": 0
+      }
+    ],
+    "grid8": {
+      "events": 11,
+      "on_grid": 7,
+      "share": 0.64
+    },
+    "payoff": {
+      "bar": 80,
+      "loudness_lu": -0.4,
+      "density": 0.05,
+      "sub_db": 2.4,
+      "low_db": -0.75,
+      "lowmid_db": -0.1,
+      "mid_db": -0.82,
+      "high_db": 0.2,
+      "air_db": 7.27
+    },
+    "evolution": [
+      {
+        "bar": 0,
+        "change_db": 2.5
+      },
+      {
+        "bar": 16,
+        "change_db": 1.1
+      },
+      {
+        "bar": 32,
+        "change_db": 1.75
+      },
+      {
+        "bar": 48,
+        "change_db": 0.45
+      },
+      {
+        "bar": 64,
+        "change_db": 1.45
+      },
+      {
+        "bar": 80,
+        "change_db": 2.05
+      },
+      {
+        "bar": 96,
+        "change_db": 1.5
+      }
+    ],
+    "evolution_mean_db": 1.54,
+    "kick": {
+      "voice": "kick",
+      "per_voice": {
+        "bass": {
+          "duck_db": -2.5,
+          "low_vs_kick_db": -5.0
+        },
+        "cowbell": {
+          "duck_db": -11.0,
+          "low_vs_kick_db": -70.0
+        },
+        "lead": {
+          "duck_db": 0.2,
+          "low_vs_kick_db": -20.2
+        },
+        "snare": {
+          "duck_db": -6.7,
+          "low_vs_kick_db": -56.1
+        }
+      }
+    }
+  },
+  "intent_edit": null,
+  "moved": [
+    {
+      "key": "intro/kick/plays",
+      "target": 8,
+      "measured": [
+        8,
+        8
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "intro/snare/plays",
+      "target": 8,
+      "measured": [
+        8,
+        8
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "intro/loudness_lu",
+      "target": -3.5,
+      "measured": [
+        -7.7,
+        -6.2
+      ],
+      "gap": [
+        4.2,
+        2.7
+      ],
+      "state": "moved toward the target"
+    },
+    {
+      "key": "intro/density",
+      "target": 5,
+      "measured": [
+        5.0,
+        5.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "intro/emphasis",
+      "target": "sub",
+      "measured": [
+        "sub",
+        "sub"
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/bass/plays",
+      "target": 24,
+      "measured": [
+        24,
+        24
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/cowbell/plays",
+      "target": 24,
+      "measured": [
+        15,
+        16
+      ],
+      "gap": [
+        9,
+        8
+      ],
+      "state": "now within"
+    },
+    {
+      "key": "bass/kick/plays",
+      "target": 24,
+      "measured": [
+        24,
+        24
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/snare/plays",
+      "target": 24,
+      "measured": [
+        24,
+        24
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/loudness_lu",
+      "target": -1,
+      "measured": [
+        -1.1,
+        -0.6
+      ],
+      "gap": [
+        0.1,
+        0.4
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/density",
+      "target": 11,
+      "measured": [
+        10.8,
+        10.9
+      ],
+      "gap": [
+        0.2,
+        0.1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/emphasis",
+      "target": "low",
+      "measured": [
+        "low",
+        "low"
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/bass/plays",
+      "target": 32,
+      "measured": [
+        32,
+        32
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/cowbell/plays",
+      "target": 32,
+      "measured": [
+        32,
+        32
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/kick/plays",
+      "target": 32,
+      "measured": [
+        32,
+        32
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/lead/plays",
+      "target": 32,
+      "measured": [
+        31,
+        31
+      ],
+      "gap": [
+        1,
+        1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/snare/plays",
+      "target": 32,
+      "measured": [
+        32,
+        32
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/loudness_lu",
+      "target": 1.5,
+      "measured": [
+        0.3,
+        0.7
+      ],
+      "gap": [
+        1.2,
+        0.8
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/density",
+      "target": 13,
+      "measured": [
+        14.8,
+        14.7
+      ],
+      "gap": [
+        1.8,
+        1.7
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/emphasis",
+      "target": "low",
+      "measured": [
+        "low",
+        "low"
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cut/bass/plays",
+      "target": 16,
+      "measured": [
+        16,
+        16
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cut/cowbell/plays",
+      "target": 16,
+      "measured": [
+        16,
+        16
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cut/kick/plays",
+      "target": 0,
+      "measured": [
+        1,
+        1
+      ],
+      "gap": [
+        1,
+        1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cut/lead/plays",
+      "target": 16,
+      "measured": [
+        16,
+        16
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cut/loudness_lu",
+      "target": -0.5,
+      "measured": [
+        1.8,
+        0.9
+      ],
+      "gap": [
+        2.3,
+        1.4
+      ],
+      "state": "now within"
+    },
+    {
+      "key": "cut/density",
+      "target": 11,
+      "measured": [
+        12.9,
+        14.9
+      ],
+      "gap": [
+        1.9,
+        3.9
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cut/emphasis",
+      "target": "low",
+      "measured": [
+        "low",
+        "low"
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "end/bass/plays",
+      "target": 24,
+      "measured": [
+        24,
+        24
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "end/cowbell/plays",
+      "target": 0,
+      "measured": [
+        11,
+        10
+      ],
+      "gap": [
+        11,
+        10
+      ],
+      "state": "moved toward the target"
+    },
+    {
+      "key": "end/kick/plays",
+      "target": 24,
+      "measured": [
+        24,
+        24
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "end/lead/plays",
+      "target": 0,
+      "measured": [
+        7,
+        7
+      ],
+      "gap": [
+        7,
+        7
+      ],
+      "state": "within"
+    },
+    {
+      "key": "end/snare/plays",
+      "target": 24,
+      "measured": [
+        24,
+        24
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "end/loudness_lu",
+      "target": -0.5,
+      "measured": [
+        -0.2,
+        -0.6
+      ],
+      "gap": [
+        0.3,
+        0.1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "end/density",
+      "target": 10,
+      "measured": [
+        15.2,
+        12.0
+      ],
+      "gap": [
+        5.2,
+        2.0
+      ],
+      "state": "now within"
+    },
+    {
+      "key": "end/emphasis",
+      "target": "low",
+      "measured": [
+        "low",
+        "low"
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run1/enter_bar",
+      "target": 0,
+      "measured": [
+        0,
+        0
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run1/exit_bar",
+      "target": 64,
+      "measured": [
+        65,
+        65
+      ],
+      "gap": [
+        1,
+        1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run1/rise_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run1/fall_bars",
+      "target": 0,
+      "measured": [
+        0.5,
+        0.75
+      ],
+      "gap": [
+        0.5,
+        0.75
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run2/enter_bar",
+      "target": 80,
+      "measured": [
+        80,
+        80
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run2/exit_bar",
+      "target": 104,
+      "measured": [
+        104,
+        104
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run2/rise_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "kick/run2/fall_bars",
+      "target": 0,
+      "measured": [
+        0.25,
+        0.25
+      ],
+      "gap": [
+        0.25,
+        0.25
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run1/enter_bar",
+      "target": 0,
+      "measured": [
+        0,
+        0
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run1/exit_bar",
+      "target": 64,
+      "measured": [
+        64,
+        64
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run1/rise_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run1/fall_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run2/enter_bar",
+      "target": 80,
+      "measured": [
+        80,
+        80
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run2/exit_bar",
+      "target": 104,
+      "measured": [
+        104,
+        104
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run2/rise_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "snare/run2/fall_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cowbell/run1/enter_bar",
+      "target": 16,
+      "measured": [
+        17,
+        16
+      ],
+      "gap": [
+        1,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cowbell/run1/exit_bar",
+      "target": 92,
+      "measured": [
+        91,
+        90
+      ],
+      "gap": [
+        1,
+        2
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cowbell/run1/rise_bars",
+      "target": 2,
+      "measured": [
+        0.5,
+        0.0
+      ],
+      "gap": [
+        1.5,
+        2.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "cowbell/run1/fall_bars",
+      "target": 2,
+      "measured": [
+        0.75,
+        0.0
+      ],
+      "gap": [
+        1.25,
+        2.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/run1/enter_bar",
+      "target": 8,
+      "measured": [
+        8,
+        8
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/run1/exit_bar",
+      "target": 104,
+      "measured": [
+        104,
+        104
+      ],
+      "gap": [
+        0,
+        0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/run1/rise_bars",
+      "target": 4,
+      "measured": [
+        2.0,
+        2.0
+      ],
+      "gap": [
+        2.0,
+        2.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "bass/run1/fall_bars",
+      "target": 0,
+      "measured": [
+        0.0,
+        0.0
+      ],
+      "gap": [
+        0.0,
+        0.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/run1/enter_bar",
+      "target": 32,
+      "measured": [
+        33,
+        33
+      ],
+      "gap": [
+        1,
+        1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/run1/exit_bar",
+      "target": 88,
+      "measured": [
+        87,
+        87
+      ],
+      "gap": [
+        1,
+        1
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/run1/rise_bars",
+      "target": 4,
+      "measured": [
+        2.0,
+        2.0
+      ],
+      "gap": [
+        2.0,
+        2.0
+      ],
+      "state": "within"
+    },
+    {
+      "key": "lead/run1/fall_bars",
+      "target": 4,
+      "measured": [
+        2.75,
+        2.75
+      ],
+      "gap": [
+        1.25,
+        1.25
+      ],
+      "state": "within"
+    },
+    {
+      "key": "payoff/loudness_lu",
+      "target": 3,
+      "measured": [
+        -1.74,
+        -0.4
+      ],
+      "gap": [
+        4.74,
+        3.4
+      ],
+      "state": "moved toward the target"
+    },
+    {
+      "key": "payoff/density",
+      "target": 4,
+      "measured": [
+        2.0,
+        0.05
+      ],
+      "gap": [
+        2.0,
+        3.95
+      ],
+      "state": "moved away from the target"
+    },
+    {
+      "key": "payoff/sub_db",
+      "target": 6,
+      "measured": [
+        1.0,
+        2.4
+      ],
+      "gap": [
+        5.0,
+        3.6
+      ],
+      "state": "now within"
+    }
+  ]
+}

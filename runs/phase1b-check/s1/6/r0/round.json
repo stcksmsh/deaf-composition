@@ -1,0 +1,196 @@
+{
+  "round": 0,
+  "outcome": "scored",
+  "repaired": true,
+  "stage": "done",
+  "gaps_outside": 15,
+  "gap_total": 284.377,
+  "done_declared": false,
+  "usd": 0.264858,
+  "mix_sha256": "efe13ff438267b71f619f508394354070f15e41e7a6aea11a36403b407b7a096",
+  "intent_edit_ignored": false,
+  "first": {
+    "stage": "patch",
+    "errors": [
+      "track.patch: line 14, field 'A': 15 steps; a pattern has 8 or 16 steps",
+      "track.patch: line 59, field 'voice': voice 'stab' is silent in cue 'out2' (score.meta.json line 824); a silent voice plays the rest bank"
+    ]
+  },
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "master": {
+    "lufs": -14.39,
+    "true_peak_dbtp": -1.05,
+    "target_lufs": -14.0,
+    "ceiling_dbtp": -1.0,
+    "raw_lufs": -26.12,
+    "trim_db": 6.12,
+    "drive_db": 7.19,
+    "out_db": -1.15,
+    "limiter_gr_db": 6.0,
+    "max_gr_db": 6.0,
+    "limited_by_max_gr": true,
+    "shortfall_lu": 0.39,
+    "true_peak_overshoot_db": 0.0,
+    "passes": 4,
+    "key": "kick"
+  },
+  "mix": "/secondary/deaf-composition-data/runs/phase1b-check/s1/6/r0/repair/mix.wav",
+  "tolerance_flags": [],
+  "cap": null,
+  "metrics": {
+    "sharpness": {
+      "bass": [
+        {
+          "on": 24,
+          "off": 96,
+          "rise": 1.25,
+          "fall": 0.25
+        }
+      ],
+      "chat": [],
+      "clap": [
+        {
+          "on": 28,
+          "off": 88,
+          "rise": 0.0,
+          "fall": 0.0
+        }
+      ],
+      "kick": [
+        {
+          "on": 0,
+          "off": 41,
+          "rise": 0.0,
+          "fall": 0.5
+        },
+        {
+          "on": 48,
+          "off": 112,
+          "rise": 0.0,
+          "fall": 0.0
+        }
+      ],
+      "lead": [
+        {
+          "on": 64,
+          "off": 89,
+          "rise": 1.25,
+          "fall": 0.25
+        }
+      ],
+      "stab": [
+        {
+          "on": 8,
+          "off": 104,
+          "rise": 1.25,
+          "fall": 1.25
+        }
+      ]
+    },
+    "entry_spacing": [
+      {
+        "bar": 8,
+        "voice": "stab",
+        "after": 8
+      },
+      {
+        "bar": 24,
+        "voice": "bass",
+        "after": 16
+      },
+      {
+        "bar": 28,
+        "voice": "clap",
+        "after": 4
+      },
+      {
+        "bar": 48,
+        "voice": "kick",
+        "after": 20
+      },
+      {
+        "bar": 64,
+        "voice": "lead",
+        "after": 16
+      }
+    ],
+    "grid8": {
+      "events": 11,
+      "on_grid": 8,
+      "share": 0.73
+    },
+    "payoff": {
+      "bar": 48,
+      "loudness_lu": 0.44,
+      "density": -0.3,
+      "sub_db": 4.4,
+      "low_db": 0.45,
+      "lowmid_db": 0.14,
+      "mid_db": -1.06,
+      "high_db": 0.6,
+      "air_db": 2.43
+    },
+    "evolution": [
+      {
+        "bar": 0,
+        "change_db": 3.3
+      },
+      {
+        "bar": 16,
+        "change_db": 4.4
+      },
+      {
+        "bar": 32,
+        "change_db": 2.35
+      },
+      {
+        "bar": 48,
+        "change_db": 1.05
+      },
+      {
+        "bar": 64,
+        "change_db": 0.65
+      },
+      {
+        "bar": 80,
+        "change_db": 2.85
+      },
+      {
+        "bar": 96,
+        "change_db": 4.6
+      }
+    ],
+    "evolution_mean_db": 2.74,
+    "kick": {
+      "voice": "kick",
+      "per_voice": {
+        "bass": {
+          "duck_db": -8.4,
+          "low_vs_kick_db": -27.4
+        },
+        "chat": {
+          "duck_db": -93.0,
+          "low_vs_kick_db": -183.1
+        },
+        "clap": {
+          "duck_db": 24.8,
+          "low_vs_kick_db": -57.7
+        },
+        "lead": {
+          "duck_db": 1.9,
+          "low_vs_kick_db": -36.6
+        },
+        "stab": {
+          "duck_db": -1.7,
+          "low_vs_kick_db": -16.0
+        }
+      }
+    }
+  },
+  "intent_edit": null,
+  "moved": null
+}

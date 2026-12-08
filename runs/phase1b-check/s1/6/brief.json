@@ -1,0 +1,104 @@
+{
+  "id": "s1-6",
+  "slate": "s1",
+  "index": 6,
+  "run_id": "phase1b-slate/s1/6",
+  "tempo_bpm": 124,
+  "groove": "four-on-the-floor",
+  "key": "B minor",
+  "root": "B",
+  "sections": [
+    {
+      "name": "count",
+      "bars": 8,
+      "plan": "kick every quarter from bar 0"
+    },
+    {
+      "name": "stab",
+      "bars": 16,
+      "plan": "stab enters at bar 8 playing the motif; chat enters at bar 16"
+    },
+    {
+      "name": "bass",
+      "bars": 16,
+      "plan": "bass enters at bar 24; clap enters at bar 28 on steps 5 and 13"
+    },
+    {
+      "name": "lift",
+      "bars": 8,
+      "plan": "kick exits at bar 40; m1 opens stab cutoff over bars 40-47"
+    },
+    {
+      "name": "drop",
+      "bars": 16,
+      "plan": "kick returns at bar 48; m2 deepens glue duck over bars 48-51 so the stab pumps on each kick"
+    },
+    {
+      "name": "lead",
+      "bars": 24,
+      "plan": "lead enters at bar 64; stab switches to bank B at bar 72; lead morphs to 'open' at bar 80"
+    },
+    {
+      "name": "strip",
+      "bars": 8,
+      "plan": "lead and clap exit at bar 88; m1 closes stab cutoff over bars 88-95"
+    },
+    {
+      "name": "outro",
+      "bars": 16,
+      "plan": "bass exits at bar 96, stab at bar 104; kick ends at bar 112"
+    }
+  ],
+  "motif": {
+    "name": "stab",
+    "steps": "0 . 3 . . 7 . 3 . . 10 . 7 . . .",
+    "voice": "stab"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "every quarter note, kick-decay 300ms"
+    },
+    {
+      "voice": "clap",
+      "composite": "drum-kit",
+      "row": "clap",
+      "part": "steps 5 and 13"
+    },
+    {
+      "voice": "chat",
+      "composite": "drum-kit",
+      "row": "chat",
+      "part": "offbeat 16ths on steps 3, 7, 11, 15"
+    },
+    {
+      "voice": "stab",
+      "composite": "sequenced-part",
+      "part": "plays the motif, saw, unison 4, detune 20ct; bank B shifts it up 2 semitones"
+    },
+    {
+      "voice": "bass",
+      "composite": "analog-voice",
+      "part": "octave pattern 0 12 on 8th offbeats, cutoff 900Hz"
+    },
+    {
+      "voice": "lead",
+      "composite": "analog-voice",
+      "part": "rate 1/8, notes 14 . 12 . 10 . 7 ., square, snapshot 'open' raises cutoff from 1kHz to 5kHz"
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "stab tone",
+      "use": "500Hz to 8kHz over bars 40-47; back to 800Hz over bars 88-95"
+    },
+    {
+      "macro": "m2",
+      "target": "glue duck",
+      "use": "0dB to -18dB over bars 48-51, then holds"
+    }
+  ]
+}

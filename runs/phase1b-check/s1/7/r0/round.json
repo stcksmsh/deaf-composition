@@ -1,0 +1,199 @@
+{
+  "round": 0,
+  "outcome": "scored",
+  "repaired": false,
+  "stage": "done",
+  "gaps_outside": 7,
+  "gap_total": 6.673,
+  "done_declared": false,
+  "usd": 0.179629,
+  "mix_sha256": "4d2da46f797b8c13048e34a23fbbe37f92e613038e892ac75dfa6507db7d3ff0",
+  "intent_edit_ignored": false,
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "master": {
+    "lufs": -14.0,
+    "true_peak_dbtp": -1.05,
+    "target_lufs": -14.0,
+    "ceiling_dbtp": -1.0,
+    "raw_lufs": -20.95,
+    "trim_db": 0.95,
+    "drive_db": 7.34,
+    "out_db": -1.15,
+    "limiter_gr_db": 1.68,
+    "max_gr_db": 6.0,
+    "limited_by_max_gr": false,
+    "shortfall_lu": 0.0,
+    "true_peak_overshoot_db": 0.0,
+    "passes": 4,
+    "key": "kick"
+  },
+  "mix": "/secondary/deaf-composition-data/runs/phase1b-check/s1/7/r0/first/mix.wav",
+  "tolerance_flags": [],
+  "cap": null,
+  "metrics": {
+    "sharpness": {
+      "bass": [
+        {
+          "on": 8,
+          "off": 104,
+          "rise": 2.0,
+          "fall": 0.0
+        }
+      ],
+      "cowbell": [
+        {
+          "on": 17,
+          "off": 91,
+          "rise": 0.5,
+          "fall": 0.75
+        }
+      ],
+      "kick": [
+        {
+          "on": 0,
+          "off": 65,
+          "rise": 0.0,
+          "fall": 0.5
+        },
+        {
+          "on": 80,
+          "off": 104,
+          "rise": 0.0,
+          "fall": 0.25
+        }
+      ],
+      "lead": [
+        {
+          "on": 33,
+          "off": 87,
+          "rise": 2.0,
+          "fall": 2.75
+        }
+      ],
+      "snare": [
+        {
+          "on": 0,
+          "off": 64,
+          "rise": 0.0,
+          "fall": 0.0
+        },
+        {
+          "on": 80,
+          "off": 104,
+          "rise": 0.0,
+          "fall": 0.0
+        }
+      ]
+    },
+    "entry_spacing": [
+      {
+        "bar": 0,
+        "voice": "snare",
+        "after": 0
+      },
+      {
+        "bar": 8,
+        "voice": "bass",
+        "after": 8
+      },
+      {
+        "bar": 17,
+        "voice": "cowbell",
+        "after": 9
+      },
+      {
+        "bar": 33,
+        "voice": "lead",
+        "after": 16
+      },
+      {
+        "bar": 80,
+        "voice": "kick",
+        "after": 47
+      },
+      {
+        "bar": 80,
+        "voice": "snare",
+        "after": 0
+      }
+    ],
+    "grid8": {
+      "events": 11,
+      "on_grid": 6,
+      "share": 0.55
+    },
+    "payoff": {
+      "bar": 80,
+      "loudness_lu": -1.74,
+      "density": 2.0,
+      "sub_db": 1.0,
+      "low_db": -1.7,
+      "lowmid_db": -2.59,
+      "mid_db": -2.55,
+      "high_db": -3.07,
+      "air_db": 0.5
+    },
+    "evolution": [
+      {
+        "bar": 0,
+        "change_db": 2.9
+      },
+      {
+        "bar": 16,
+        "change_db": 1.5
+      },
+      {
+        "bar": 32,
+        "change_db": 2.1
+      },
+      {
+        "bar": 48,
+        "change_db": 0.55
+      },
+      {
+        "bar": 64,
+        "change_db": 1.15
+      },
+      {
+        "bar": 80,
+        "change_db": 1.85
+      },
+      {
+        "bar": 96,
+        "change_db": 1.9
+      }
+    ],
+    "evolution_mean_db": 1.71,
+    "kick": {
+      "voice": "kick",
+      "per_voice": {
+        "bass": {
+          "duck_db": -2.8,
+          "low_vs_kick_db": -3.9
+        },
+        "cowbell": {
+          "duck_db": -11.0,
+          "low_vs_kick_db": -68.9
+        },
+        "lead": {
+          "duck_db": 0.4,
+          "low_vs_kick_db": -18.8
+        },
+        "snare": {
+          "duck_db": -6.7,
+          "low_vs_kick_db": -58.9
+        }
+      }
+    }
+  },
+  "intent_edit": null,
+  "moved": null
+}

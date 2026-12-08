@@ -1,0 +1,9 @@
+payoff/loudness_lu: kick -6dB -> -2dB and snare -8dB -> -4dB so the bar-80 return is louder; in the cut, bass fades 1->0.7 and lead 1->0.6 (bars 64-66), and both return to 1 at bar 80 over 1 bar.
+intro/loudness_lu: the same kick and snare level increase; the intro is only kick and snare, so it gains the most.
+payoff/sub_db: the sub gets more kick (+4 dB) at the bar-80 return, and the cut's sub is lower from the bass fade to 0.7.
+cut/loudness_lu: the bass and lead fades in the cut, the louder kick (which raises the track average the cut is measured against), and m3 echo now ramps down from bar 64 as before.
+bass/cowbell/plays: the cowbell fade-in is removed, so it sounds from bar 16 and plays 16 of the section's 24 bars; the measured gap was 9 against a tolerance of 8.
+end/cowbell/plays: the cowbell exits at bar 90 instead of 92 (within the 2-bar exit tolerance) and its fade-out is removed, so it plays 10 end bars instead of 11.
+end/density: bass uses a sparser bank B (10 onsets per bar instead of 16) in c_nolead and c_nocow, bars 88-104; bank A stays through the bar-80 payoff window.
+L3: the cowbell hard entry sits at -50 dBFS, which I judged too quiet to read as a pop-in; every other entry keeps its fade, tone ramp or lead-in.
+L5: bass bank B for bars 88-104 adds variation to the end section.

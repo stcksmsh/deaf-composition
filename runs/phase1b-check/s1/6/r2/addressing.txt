@@ -1,0 +1,5 @@
+lift/density: chat plays a sparser bank B in the lift cue (steps 3 and 11 only, 75% each, about 1.5 hits per bar instead of 3), which should take about 1.5 onsets per bar off the section. Expected about 9.7 against a limit of 11.
+strip/density: the same chat bank B in the strip cue should take strip from 12.4 to about 10.9, under the limit of 12.
+lift/emphasis: mix spec raises the stab high-pass from 150Hz to 250Hz. In bars 40-47 the stab supplies 77% of the low-band energy, so the low band should drop below the lowmid and mid bands, which sit within 0.3 dB of each other. Expected gap under 1 dB against a tolerance of 4.
+L1: the bass and stab entries keep their 2-bar fades, unchanged.
+L5: the stab m1 sweep and the lead morph are unchanged.
