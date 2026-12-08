@@ -80,5 +80,70 @@
     "7-8": 0.538
   },
   "close_pairs": {},
-  "status": "ok"
+  "status": "ok",
+  "remap": {
+    "date": "2026-12-08",
+    "why": "rows perc1 and perc2 have no drum voice in kabl's drum-kit composite and are rejected since #22; each voice moved to a wired row that keeps its role",
+    "voices": [
+      {
+        "brief": 5,
+        "voice": "perc",
+        "row": "perc1 -> tom",
+        "part": "adds tom-tune 330Hz (a high tuned perc hit)"
+      },
+      {
+        "brief": 7,
+        "voice": "cowbell",
+        "row": "perc2 -> tom",
+        "part": "adds tom-tune 500Hz (the kit's highest, nearest a cowbell)"
+      },
+      {
+        "brief": 8,
+        "voice": "perc",
+        "row": "perc1 -> chat",
+        "part": "unchanged (light 50% ghost percussion; brief 8 already has a tom voice)"
+      }
+    ],
+    "checks": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": [],
+      "6": [],
+      "7": [],
+      "8": []
+    },
+    "distances": {
+      "1-2": 0.476,
+      "1-3": 0.851,
+      "1-4": 0.779,
+      "1-5": 0.9,
+      "1-6": 0.898,
+      "1-7": 0.833,
+      "1-8": 0.807,
+      "2-3": 0.718,
+      "2-4": 0.787,
+      "2-5": 0.733,
+      "2-6": 0.756,
+      "2-7": 0.794,
+      "2-8": 0.839,
+      "3-4": 0.762,
+      "3-5": 0.785,
+      "3-6": 0.719,
+      "3-7": 0.756,
+      "3-8": 0.797,
+      "4-5": 0.67,
+      "4-6": 0.72,
+      "4-7": 0.584,
+      "4-8": 0.738,
+      "5-6": 0.636,
+      "5-7": 0.583,
+      "5-8": 0.623,
+      "6-7": 0.616,
+      "6-8": 0.52,
+      "7-8": 0.499
+    },
+    "close_pairs": {}
+  }
 }

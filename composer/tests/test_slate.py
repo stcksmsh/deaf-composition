@@ -84,12 +84,12 @@ class DistanceTest(unittest.TestCase):
     def test_committed_slate_passes(self):
         briefs = json.loads((slate.RUNS / "s1" / "slate.json").read_text())
         self.assertEqual(len(briefs), 8)
-        # s1 was written while perc1 and perc2 were allowed; the patch compiler has rejected
-        # them since #22, so the three voices on them now fail the check and nothing else does
-        row = f"a drum-kit voice needs a row in {run.DRUM_ROWS}"
-        self.assertEqual([run.check_brief(b) for b in briefs],
-                         [[], [], [], [], [f"voice 'perc': {row}"], [], [f"voice 'cowbell': {row}"],
-                          [f"voice 'perc': {row}"]])
+        self.assertEqual([run.check_brief(b) for b in briefs], [[]] * 8)
+        # s1 was written while perc1 and perc2 were allowed; checks.json records their remap
+        rows = [v.get("row") for b in briefs for v in b["roster"]]
+        self.assertFalse({"perc1", "perc2"} & set(rows))
+        remap = json.loads((slate.RUNS / "s1" / "checks.json").read_text())["remap"]
+        self.assertEqual([(v["brief"], v["voice"]) for v in remap["voices"]], [(5, "perc"), (7, "cowbell"), (8, "perc")])
         self.assertGreaterEqual(min(slate.matrix(briefs).values()), slate.TOO_CLOSE)
 
     def test_unwired_drum_rows_are_rejected(self):

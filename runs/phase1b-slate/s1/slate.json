@@ -386,8 +386,8 @@
       {
         "voice": "perc",
         "composite": "drum-kit",
-        "row": "perc1",
-        "part": "steps 6 and 14 at 75%"
+        "row": "tom",
+        "part": "steps 6 and 14 at 75%, tom-tune 330Hz"
       },
       {
         "voice": "chord",
@@ -574,8 +574,8 @@
       {
         "voice": "cowbell",
         "composite": "drum-kit",
-        "row": "perc2",
-        "part": "steps 3, 8, 14"
+        "row": "tom",
+        "part": "steps 3, 8, 14, tom-tune 500Hz"
       },
       {
         "voice": "bass",
@@ -663,7 +663,7 @@
       {
         "voice": "perc",
         "composite": "drum-kit",
-        "row": "perc1",
+        "row": "chat",
         "part": "steps 2, 10 and 12 at 50%"
       },
       {
