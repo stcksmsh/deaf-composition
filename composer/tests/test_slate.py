@@ -80,6 +80,12 @@ class DistanceTest(unittest.TestCase):
         self.assertLess(near[1]["total"], slate.TOO_CLOSE)
         self.assertEqual({k for k, d in slate.matrix(briefs).items() if d < slate.TOO_CLOSE}, {"1-7"})
 
+    def test_committed_slate_passes(self):
+        briefs = json.loads((slate.RUNS / "s1" / "slate.json").read_text())
+        self.assertEqual(len(briefs), 8)
+        self.assertEqual([run.check_brief(b) for b in briefs], [[]] * 8)
+        self.assertGreaterEqual(min(slate.matrix(briefs).values()), slate.TOO_CLOSE)
+
     def test_components(self):
         a = brief(120, "four-on-the-floor", "C minor", [32, 32], ["kick", "hat", "bass", "lead"])
         b = brief(135, "beatless", "F# major", [32, 16, 16], ["pad", "hat", "bass", "lead"])
