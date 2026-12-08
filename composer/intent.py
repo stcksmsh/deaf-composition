@@ -238,6 +238,8 @@ class _Gaps:
         self.secs = {s["name"]: s for s in f["mix"]["sections"]}
         stems = f.get("stems")
         self.entries = stems["entries"] if stems else {}
+        # with stems measured, a voice with no runs is measured as absent, not unmeasurable
+        self.measured = bool(stems)
 
     def add(self, key, section, voice, q, intended, measured, gap):
         within = gap is not None and gap <= self.tol[q] + 1e-9
@@ -255,7 +257,7 @@ class _Gaps:
         s0, n = m.get("start_bar", 0), m.get("bars", 0)
         for v in voices:
             want = n if v in s["voices"] else 0
-            got = _bars_on(self.entries[v], s0, s0 + n) if v in self.entries else None
+            got = _bars_on(self.entries.get(v, []), s0, s0 + n) if self.measured else None
             if want or got:
                 self.add(f"{s['name']}/{v}/plays", s["name"], v, "plays", want, got, _diff(want, got))
         track = self.f["mix"]["track"]["lufs"]
@@ -287,7 +289,13 @@ class _Gaps:
                                          ("fall_bars", off, "fall_bars", r.get("fall_bars"), at_out)):
             if want is not None:
                 got = None if m is None else m[field]
-                self.add(f"{name}/run{j + 1}/{q}", where, name, q, want, got, _diff(want, got))
+                gap = _diff(want, got)
+                if m is None and self.measured:
+                    # an absent voice scores the largest gap any run inside the track could
+                    # have, so removing a voice never closes a gap
+                    bars = self.f["mix"]["track"]["bars"]
+                    gap = max(want, bars - want)
+                self.add(f"{name}/run{j + 1}/{q}", where, name, q, want, got, gap)
 
     def payoff(self):
         p = self.it["payoff"]

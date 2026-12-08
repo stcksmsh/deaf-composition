@@ -21,7 +21,7 @@ Rules for every brief:
   probability), and the voice that plays it.
 - `roster`: 4 to 6 voices. Each names one composite: `analog-voice`, `drum-kit`,
   `sequenced-part` or `sequenced-part-sub`. A `drum-kit` voice plays one row, so name the
-  row (`kick snare clap chat ohat tom perc1 perc2`); several drum rows are several voices.
+  row (`kick snare clap chat ohat tom`); several drum rows are several voices.
   Two drum-kit voices may both play row `kick` (for example a short and a long kick that the
   score crossfades). A `beatless` track has no kick. Vary the rosters across the slate.
 - `macros`: what each macro (`m1` to `m8`) moves and when.

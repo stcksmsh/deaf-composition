@@ -108,6 +108,27 @@ counts as 4 units.
 Example: the bass above enters at bar 20 instead of 16. Its `bass/run1/enter_bar` gap is 4
 bars, outside the 1-bar tolerance by 3 bars, which adds 0.75 to the total.
 
+## Frozen after round 0
+
+The intent table is written once, in round 0, and frozen: targets and tolerances alike.
+Revisions (rounds 1..3) change the patch, the cue score and the mix spec only, and every
+round's gaps, the stop rules and the "did it move" report use round 0's table. A gap
+therefore closes only when the render moves toward its target, not because a target moved
+onto the render or a tolerance was widened. An ```intent block in a revision is ignored; if
+it differs from round 0's table, the round records `intent_edit_ignored: true` and the
+fields it would have changed (`intent_edit`). A voice of the table that a revision drops
+from the score is not an error: its gaps stay in the list, measured as absent. It plays 0
+bars in each section where the table lists it, and each of its run quantities scores the
+largest gap any run inside the track could have (`max(intended, track bars - intended)`), so
+removing a voice never scores better than playing it anywhere. Where the table has it
+silent, its absence is no gap.
+
+Progress between two rounds is reported per gap key (`moved` in each `round.json`, against
+the round it revised; `moved_since_round0` in `record.json`, the kept round against round
+0): the frozen target, the measured value and the gap in both rounds, and whether the
+measured value moved toward the target, moved away, did not move, is now within or stayed
+within its tolerance.
+
 ## Informational metrics
 
 `metrics(features, intent)` gives numbers per track that are reported, not used as the loop

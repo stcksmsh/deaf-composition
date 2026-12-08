@@ -42,11 +42,13 @@ RENDER_TIMEOUT = 300
 STDERR_TAIL = 400
 MEDIAN_STOP_USD = 0.50
 # The models think before they answer, and thinking counts against max_tokens: at 8000 the
-# first techno attempt spent every token thinking and returned no text. Above about 21000 the
-# SDK refuses a non-streaming call, and composer.llm does not stream.
-MAX_TOKENS = 20000
+# first techno attempt spent every token thinking and returned no text. composer.llm streams,
+# so the SDK's non-streaming limit (about 21000) no longer applies. The prompts ask for under
+# 20000 tokens; the rest is headroom against a cut-off answer. The bound is cost: the worst
+# case of a Sonnet call at 32000 is about $0.40, under the loop's $0.80 per-track cap.
+MAX_TOKENS = 32000
 COMPOSITES = ("analog-voice", "drum-kit", "sequenced-part", "sequenced-part-sub")
-DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom", "perc1", "perc2")
+DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom")
 _NAME = re.compile(r"[a-z][a-z0-9_-]*\Z")
 _FENCE = re.compile(r"```([a-z]+)[ \t]*\n(.*?)```", re.DOTALL)
 
@@ -407,7 +409,7 @@ def _listen(work, roster, kabl_render, runner, reaper, critic, mix_over):
         failures += [failure] if failure else []
     # the raw stems: a voice the mix makes silent is not a stem that failed to render
     failures += gate.check(mix_wav, wavs, s, roster)
-    res ={"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(mix_wav), "master": master}
+    res = {"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(mix_wav), "master": master}
     if rendered[0][0] is not None:
         res["render"] = rendered[0][0]
     if failures:

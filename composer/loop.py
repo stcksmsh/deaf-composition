@@ -4,23 +4,27 @@ revised against the critic's measurements of its own intent table.
     python -m composer.run loop <slate> <i>                    # runs/phase1b-dry/<slate>/<i>/
     python -m composer.run rerender-loop <slate> <i> <round>   # render a round again, compare sha256
 
-Round 0: Sonnet writes the patch, the cue score, an intent table and a mix spec. Each round
-is built, rendered, mixed, gated and scored with the stems; the gaps between the intent and
-the critic's features are the signal. Rounds 1..3 revise from the previous answer, the full
-report, the gap list and the last revision's diff. A round that fails to parse, check or
-pass the gate gets one Haiku repair. Stops: (a) the composer says done and every gap is
-within tolerance; (b) 3 revisions have run; (c) a round reduces neither the gap count nor
-the total gap (or fails after its repair), and the previous round is kept; or the track's
-ledger spend would pass CAP_USD.
+Round 0: Sonnet writes the patch, the cue score, an intent table and a mix spec. The intent
+table is then frozen: rounds 1..3 change the patch, the cue score and the mix spec only, and
+every round's gaps are measured against round 0's intent, so a gap closes only when the
+music moves toward its target. An intent table in a revision is ignored (recorded when it
+differs). Each round is built, rendered, mixed, gated and scored with the stems. Rounds 1..3
+revise from the previous answer, the full report, the gap list and the last revision's diff.
+A round that fails to parse, check or pass the gate gets one Haiku repair. Stops: (a) the
+composer says done and every gap is within tolerance; (b) 3 revisions have run; (c) a round
+reduces neither the gap count nor the total gap (or fails after its repair), and the
+previous round is kept; the track's ledger spend would pass CAP_USD (cap); or a revision's
+API call fails (failed), and the previous round is kept.
 """
 import difflib
 import json
+import math
 import re
 import shutil
 from pathlib import Path
 
 from composer import intent, run
-from composer.llm import BudgetExceeded
+from composer.llm import BudgetExceeded, CallFailed
 from composer.pricing import worst_case_usd
 
 RUNS = run.REPO / "runs" / "phase1b-dry"
@@ -31,7 +35,8 @@ CAP_USD = 0.80      # per track, from the ledger
 SEED = 1
 ANSWER = ("patch", "cue", "intent", "mix")
 ROW_KEYS = ("round", "outcome", "repaired", "stage", "gaps_outside", "gap_total", "done_declared", "usd",
-            "mix_sha256")
+            "mix_sha256", "intent_edit_ignored")
+REVISE = ("addressing", "patch", "cue", "mix")  # the blocks a revision answers with
 _DONE = re.compile(r"(?im)^status:\s*done\s*$")
 
 
@@ -56,11 +61,41 @@ def load_brief(slate, i, slates=SLATES):
     raise ValueError(f"slate {slate} has no brief {i}")
 
 
-def parse_answer(text, revision):
-    """{patch, cue, intent (parsed), mix (dict), raw {block: text}, done}; ValueError (an
-    IntentError for the intent table) or TypeError names the problem. A revision also needs ```addressing."""
-    raw = run.blocks(text, (["addressing"] if revision else []) + list(ANSWER))
-    it = intent.parse(raw["intent"])
+def _flat(x, path=""):
+    if isinstance(x, dict):
+        return {k: v for n, y in x.items() for k, v in _flat(y, f"{path}.{n}" if path else n).items()}
+    if isinstance(x, list):
+        return {k: v for j, y in enumerate(x) for k, v in _flat(y, f"{path}[{j}]").items()}
+    return {path: x}
+
+
+def intent_edit(old, new):
+    """What `new` changes in the intent table `old`: one line per field, [] if nothing."""
+    a, b = _flat(old), _flat(new)
+    return [f"{k}: {json.dumps(a[k]) if k in a else '-'} -> {json.dumps(b[k]) if k in b else '-'}"
+            for k in sorted(a.keys() | b.keys()) if k not in a or k not in b or a[k] != b[k]]
+
+
+def parse_answer(text, frozen=None):
+    """{patch, cue, intent (parsed), mix (dict), raw {block: text}, done, intent_edit};
+    ValueError (an IntentError for the intent table) or TypeError names the problem.
+    frozen: round 0's parsed answer, in a revision. A revision answers with ```addressing
+    instead of ```intent and carries round 0's intent table; an intent block it writes
+    anyway is ignored, and intent_edit lists what it would have changed (None if nothing)."""
+    edit = None
+    if frozen is None:
+        raw = run.blocks(text, ANSWER)
+        it = intent.parse(raw["intent"])
+    else:
+        raw = run.blocks(text, REVISE)
+        it = frozen["intent"]
+        written = [body for lang, body in run._FENCE.findall(text) if lang == "intent"]
+        if written:
+            try:
+                edit = intent_edit(it, intent.parse(written[0])) or None
+            except ValueError as e:
+                edit = [f"not a valid intent table: {e}"]
+        raw["intent"] = frozen["raw"]["intent"]
     try:
         over = json.loads(raw["mix"])
     except json.JSONDecodeError as e:
@@ -68,7 +103,7 @@ def parse_answer(text, revision):
     if not isinstance(over, dict):
         raise TypeError("the ```mix block must be a JSON object ({} for the default mix)")
     return {"patch": raw["patch"], "cue": raw["cue"], "intent": it, "mix": over, "raw": raw,
-            "done": bool(_DONE.search(text))}
+            "done": bool(_DONE.search(text)), "intent_edit": edit}
 
 
 def answer_text(a):
@@ -104,18 +139,31 @@ def decide(k, r, kept):
     return None
 
 
-def _moved(before, after, keys):
-    lines = []
+def _moved(before, after, keys=None):
+    """Per gap key (every key of `after` by default): whether the measured value moved toward
+    the frozen target between two rounds. Both rounds are measured against round 0's intent,
+    so the target is the same and the gap is the measured value's distance from it."""
     old, new = {g["key"]: g for g in before}, {g["key"]: g for g in after}
-    for key in keys:
+    out = []
+    for key in [g["key"] for g in after] if keys is None else keys:
         if key not in old or key not in new:
-            lines.append(f"- {key}: not in both rounds' gap lists")
+            out.append({"key": key, "state": "not in both rounds' gap lists"})
             continue
-        a, b = intent.excess(old[key]), intent.excess(new[key])
-        state = "now within" if new[key]["within"] else ("moved closer" if b < a else
-                                                         "moved away" if b > a else "did not move")
-        lines.append(f"- {key}: gap {old[key]['gap']} -> {new[key]['gap']}, {state}")
-    return lines
+        o, n = old[key], new[key]
+        a, b = (math.inf if g["gap"] is None else g["gap"] for g in (o, n))
+        state = (("within" if o["within"] else "now within") if n["within"] else
+                 "moved toward the target" if b < a else "moved away from the target" if b > a else "did not move")
+        out.append({"key": key, "target": n["intended"], "measured": [o["measured"], n["measured"]],
+                    "gap": [o["gap"], n["gap"]], "state": state})
+    return out
+
+
+def _moved_text(moved):
+    def m(v):
+        return "-" if v is None else v
+    return [f"- {d['key']}: {d['state']}" if "target" not in d else
+            f"- {d['key']}: target {d['target']}, measured {m(d['measured'][0])} -> {m(d['measured'][1])}, "
+            f"gap {m(d['gap'][0])} -> {m(d['gap'][1])}, {d['state']}" for d in moved]
 
 
 def last_diff(prev, cur):
@@ -129,7 +177,8 @@ def last_diff(prev, cur):
     keys = [g["key"] for g in cur["gaps"] if re.search(rf"(?<![\w/]){re.escape(g['key'])}(?![\w/])", named)]
     notes = sorted(set(re.findall(r"\bL[1-7]\b", named)))
     return ("Your addressing block:\n" + named + "\nDiff:\n" + "\n".join(diff)
-            + "\n\nThe gaps you named:\n" + ("\n".join(_moved(prev["gaps"], cur["gaps"], keys)) or "- none")
+            + "\n\nThe gaps you named:\n" + ("\n".join(_moved_text(_moved(prev["gaps"], cur["gaps"], keys)))
+                                               or "- none")
             + f"\nListener notes you named: {', '.join(notes) or 'none'} (not measured as gaps).\n")
 
 
@@ -170,33 +219,42 @@ class Track:
                         GAPS=intent.gap_text(p["gaps"]), METRICS=json.dumps(p["metrics"]),
                         DIFF=last_diff(rounds[-2] if len(rounds) > 1 else None, p), **self.extras)
 
-    def build(self, text, k, work):
-        """(parsed answer or None, build result) of one answer."""
+    def build(self, text, work, frozen):
+        """(parsed answer or None, build result) of one answer. frozen: round 0's answer, in
+        a revision."""
         try:
-            a = parse_answer(text, k > 0)
+            a = parse_answer(text, frozen)
         except (ValueError, TypeError) as e:
             return None, {"stage": "parse", "errors": [f"answer: {e}"]}
-        res = run.build(a["patch"], a["cue"], work, mix_over=a["mix"], **self.build_kw,
-                        check=lambda m, _pm: intent.check(a["intent"], m["roster"], _sections(m),
-                                                          max(s + n for _, s, n in _sections(m))))
-        return a, res
+
+        def check(m, _pm):
+            roster = m["roster"]
+            if frozen is not None:
+                # a voice of the frozen intent that a revision drops from the score is not an
+                # error: its gaps stay in the list, measured as absent
+                it = a["intent"]
+                roster = sorted(set(roster) | {v for s in it["sections"] for v in s["voices"]}
+                                | {v["voice"] for v in it["voices"]})
+            return intent.check(a["intent"], roster, _sections(m), max(s + n for _, s, n in _sections(m)))
+        return a, run.build(a["patch"], a["cue"], work, mix_over=a["mix"], check=check, **self.build_kw)
 
     def round(self, k, rounds):
         """Round k: one Sonnet answer, one Haiku repair if it fails. A cap hit before the
         repair is kept in the round as `cap`."""
         before = self.spent()
+        frozen = rounds[0]["answer"] if k else None
         text = self.call(self.prompt(k, rounds), run.SONNET, "loop-compose" if k == 0 else "loop-revise")
-        a, res = self.build(text, k, self.data / f"r{k}" / "first")
+        a, res = self.build(text, self.data / f"r{k}" / "first", frozen)
         r = {"round": k, "text": text, "answer": a, "res": res, "repaired": False,
              "first": {"stage": res["stage"], "errors": res["errors"]}, "pre": None, "cap": None}
         if res["errors"]:
             r["pre"] = text
-            names = (["addressing"] if k else []) + list(ANSWER)
+            names = REVISE if k else ANSWER
             user = run.fill("loop-repair", BRIEF=self.btxt, ERRORS="\n".join(res["errors"]), PREVIOUS=text,
                             BLOCKS=", ".join(f"```{n}" for n in names))
             try:
                 text = self.call(user, run.HAIKU, "loop-repair")
-                a, res = self.build(text, k, self.data / f"r{k}" / "repair")
+                a, res = self.build(text, self.data / f"r{k}" / "repair", frozen)
                 r.update(text=text, answer=a, res=res, repaired=True)
             except CapReached as e:
                 r["cap"] = str(e)
@@ -229,7 +287,7 @@ class Track:
             "first": r["first"], "final": {"stage": res["stage"], "errors": res["errors"]},
             "gate": res.get("gate"), "master": res.get("master"), "mix": res.get("mix"),
             "tolerance_flags": None if a is None else intent.tolerance_flags(a["intent"]), "cap": r["cap"],
-            "metrics": r["metrics"]})
+            "metrics": r["metrics"], "intent_edit": a and a["intent_edit"], "moved": r.get("moved")})
         if r["gaps"] is not None:
             _dump(d / "gaps.json", r["gaps"])
             _dump(d / "report.json", res["report"])
@@ -244,7 +302,7 @@ class Track:
         return {"round": r["round"], "outcome": "scored" if s else "failed", "repaired": r["repaired"],
                 "stage": r["res"]["stage"], "gaps_outside": s and s["count"], "gap_total": s and s["total"],
                 "done_declared": bool(a and a["done"]), "usd": r.get("usd"),
-                "mix_sha256": r["res"].get("mix_sha256")}
+                "mix_sha256": r["res"].get("mix_sha256"), "intent_edit_ignored": bool(a and a["intent_edit"])}
 
 
 def _dump(path, obj):
@@ -253,40 +311,73 @@ def _dump(path, obj):
 
 def loop(client, brief, slate, i, *, runs=RUNS, data=DATA, **build_kw):
     """Run the loop for one brief; write runs/<slate>/<i>/ (brief.json, record.json, r<k>/)
-    and return the record. Every round's render stays under data/<slate>/<i>/r<k>/."""
+    and return the record. Every round's render stays under data/<slate>/<i>/r<k>/. The new
+    record is written next to the old one and replaces it when the run ends. An exception
+    once round 0 is kept (a revision's CallFailed, a crash, Ctrl-C) still ends with a record
+    of the rounds paid for, stop rule "failed" or "interrupted"; CallFailed then returns the
+    record and anything else is raised again. An exception before that leaves the previous
+    record as it was."""
     t = Track(client, brief, slate, i, runs, data, build_kw)
-    if t.rec_dir.exists():
+    final, t.rec_dir = t.rec_dir, t.rec_dir.with_name(t.rec_dir.name + ".new")
+    if t.rec_dir.exists():  # left by a run that was killed
         shutil.rmtree(t.rec_dir)
     t.rec_dir.mkdir(parents=True)
     _dump(t.rec_dir / "brief.json", brief)
-    rounds, kept, stop = [], None, None
+    state, err = {"k": 0, "kept": None, "rounds": []}, None
+    try:
+        stop = _rounds(t, state)
+    except BaseException as e:
+        if state["kept"] is None:
+            shutil.rmtree(t.rec_dir)
+            raise
+        err, k, kept = e, state["k"], state["kept"]["round"]
+        if isinstance(e, CallFailed):
+            stop = ("failed", f"round {k}: the API call failed ({e}); round {kept} kept")
+        else:
+            stop = ("interrupted" if isinstance(e, KeyboardInterrupt) else "failed",
+                    f"round {k} stopped by {type(e).__name__}: {e}; round {kept} kept")
+    rec = _record(t, brief, slate, i, state["kept"], stop, state["rounds"])
+    if final.exists():
+        shutil.rmtree(final)
+    t.rec_dir.rename(final)
+    t.rec_dir = final
+    if err is not None and not isinstance(err, CallFailed):
+        raise err
+    return rec
+
+
+def _rounds(t, state):
+    """Run the rounds, keeping state {k, kept, rounds} current; return the stop (rule, reason)."""
+    rounds = state["rounds"]
     for k in range(ROUNDS + 1):
+        state["k"] = k
+        kept = state["kept"]
         try:
             r = t.round(k, rounds)
         except CapReached as e:
-            stop = ("cap", f"stopped before round {k}: {e}")
-            break
+            return "cap", f"stopped before round {k}: {e}"
+        r["moved"] = None if kept is None or r["gaps"] is None else _moved(kept["gaps"], r["gaps"])
         t.save(r)
         rule = decide(k, r, kept)
         if r["cap"] is not None and r["summary"] is None:
             rule = ("cap", f"stopped in round {k} before its repair: {r['cap']}")
         if rule is None or rule[0] in ("a", "b"):
-            kept = r
+            state["kept"] = r
             rounds.append(r)
-        if rule is not None:
-            stop = rule
-            break
-    return _record(t, brief, slate, i, kept, stop)
+        if rule is not None:  # decide always stops after round ROUNDS
+            return rule
 
 
-def _record(t, brief, slate, i, kept, stop):
-    rows = [json.loads((t.rec_dir / d.name / "round.json").read_text(encoding="utf-8"))
-            for d in sorted(t.rec_dir.glob("r[0-9]*"))]
+def _record(t, brief, slate, i, kept, stop, rounds):
+    # a round the exception cut short has no round.json
+    rows = [json.loads((d / "round.json").read_text(encoding="utf-8"))
+            for d in sorted(t.rec_dir.glob("r[0-9]*")) if (d / "round.json").exists()]
     rec = {"slate": slate, "index": i, "brief": brief["id"], "run_id": t.run_id, "cap_usd": CAP_USD,
            "rounds": [{k: row[k] for k in ROW_KEYS} for row in rows],
            "stop": {"rule": stop[0], "reason": stop[1]}, "kept_round": kept and kept["round"],
            "tolerance_flags": kept and intent.tolerance_flags(kept["answer"]["intent"]),
            "metrics": {"round0": rows[0]["metrics"] if rows else None, "kept": kept and kept["metrics"]},
+           "moved_since_round0": _moved(rounds[0]["gaps"], kept["gaps"]) if kept and kept["round"] else None,
            "spend_usd": round(t.spent(), 6)}
     _dump(t.rec_dir / "record.json", rec)
     return rec

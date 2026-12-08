@@ -3,7 +3,7 @@ import json
 import re
 import unittest
 
-from composer import intent
+from composer import intent, loop
 from composer.run import REPO
 
 DOC = (REPO / "docs" / "intent.md").read_text(encoding="utf-8")
@@ -148,11 +148,40 @@ class GapTest(unittest.TestCase):
     def test_gaps_are_deterministic_and_unmeasured_counts(self):
         f = features()
         self.assertEqual(intent.gaps(example(), f), intent.gaps(example(), copy.deepcopy(f)))
-        f["stems"]["entries"].pop("stab")
+        f.pop("stems")  # no stems: the voice runs cannot be measured
         gs = by_key(intent.gaps(example(), f))
         g = gs["stab/run1/enter_bar"]
         self.assertEqual((g["measured"], g["gap"], g["within"]), (None, None, False))
         self.assertEqual(intent.excess(g), intent.MISSING_UNITS)
+
+    def test_an_absent_voice_is_measured_not_capped(self):
+        it = example()
+        it["tolerance"].update(plays=1, enter_bar=1)
+        f = features()
+        f["stems"]["entries"]["stab"] = [run(44, 48, fall=4.0)]  # enters 12 bars late
+        before = intent.summary(intent.gaps(it, f))
+        f["stems"]["entries"].pop("stab")
+        gs = intent.gaps(it, f)
+        after = intent.summary(gs)
+        self.assertGreater(after["total"], before["total"])
+        # stab is intended silent outside the drop, so its absence there is no gap
+        self.assertEqual([g["key"] for g in gs if g["key"].endswith("/stab/plays")], ["drop/stab/plays"])
+        # the loop keeps the round where the stab still played (rule c)
+        r0 = {"round": 0, "summary": before}
+        r1 = {"round": 1, "summary": after, "answer": {"done": False}}
+        self.assertEqual(loop.decide(1, r1, r0)[0], "c")
+
+    def test_removing_a_voice_never_lowers_its_gaps(self):
+        def stab_gap(f):
+            return sum(intent.excess(g) for g in intent.gaps(example(), f) if g["voice"] == "stab")
+        f = features()
+        f["stems"]["entries"].pop("stab")
+        absent = stab_gap(f)
+        for on in range(0, 64, 4):
+            for off in range(on + 1, 65, 4):
+                for rise, fall in ((0.0, 0.0), (4.0, 4.0), (off - on, off - on)):
+                    f["stems"]["entries"]["stab"] = [run(on, off, rise, fall)]
+                    self.assertGreaterEqual(absent, stab_gap(f), (on, off, rise, fall))
 
     def test_every_field_maps_to_a_feature(self):
         def paths(obj, prefix=""):
