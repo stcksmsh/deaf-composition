@@ -1,15 +1,19 @@
+import contextlib
 import hashlib
+import io
 import json
 import re
 import subprocess
 import tempfile
+import threading
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
-from composer import mix, run
+from composer import export, gate, mix, run
 
 ROSTER = ["kick", "bass"]
 BRIEF = {"id": "techno", "tempo_bpm": 240, "roster": [{"voice": v} for v in ROSTER]}
@@ -487,6 +491,185 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("Median cost per attempt: $0.3500", text)
         self.assertIn("Slice spend (every ledger line of a `phase1-first/` run id): $1.5000", text)
         self.assertIn("| techno | 3 | failed | silent_mix | 1 | 0 | 2 | - | 0.4000 |", text)
+
+
+class PerRunClient:
+    """Answers each run id from the start of `answers`; each call adds `usd` to the ledger file
+    under its run id. Safe to call from several threads."""
+
+    def __init__(self, answers, ledger, usd):
+        self.answers, self.ledger, self.usd = list(answers), Path(ledger), usd
+        self.calls, self.counts, self.lock = [], {}, threading.Lock()
+
+    def call(self, **kw):
+        with self.lock:
+            n = self.counts[kw["run_id"]] = self.counts.get(kw["run_id"], 0) + 1
+            self.calls.append(kw)
+            with self.ledger.open("a") as f:
+                f.write(json.dumps({"run_id": kw["run_id"], "usd": self.usd}) + "\n")
+        return self.answers[n - 1]
+
+
+class LoopRunNameTest(unittest.TestCase):
+    """`loop`, `loop-all` and `listen` of composer.run with fake clients and stub renderers."""
+
+    def setUp(self):
+        from composer import loop
+        from composer.tests import test_loop  # test_loop imports this module
+        self.loop, self.tl = loop, test_loop
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.slates = self.root / "slates"
+        (self.slates / "s9").mkdir(parents=True)
+        (self.slates / "s9" / "slate.json").write_text(json.dumps(
+            [{"id": f"s9-{i}", "slate": "s9", "index": i, "tempo_bpm": 124} for i in (1, 2, 3)]))
+        runner, self.critic = test_loop.LoopRunner(), test_loop.Critic()
+        real = loop.loop
+
+        def with_stubs(*a, **kw):  # the CLI passes no renderer; the stubs go in here
+            return real(*a, critic=self.critic, runner=runner, reaper=runner.reaper, **kw)
+        for p in (mock.patch.object(loop, "RUNS", self.root / "runs" / "phase1b-dry"),
+                  mock.patch.object(loop, "DATA", self.root / "data" / "phase1b-dry"),
+                  mock.patch.object(loop, "SLATES", self.slates),
+                  mock.patch.object(loop, "LISTEN", self.root / "listen"),
+                  mock.patch.object(loop, "loop", with_stubs)):
+            p.start()
+
+    def tearDown(self):
+        mock.patch.stopall()
+        self.tmp.cleanup()
+
+    def cli(self, *argv, client=None):
+        with mock.patch.object(run, "Client", lambda: client), contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = run.main(["--kabl-pin", "/k", "--kabl-render", "/kr", *argv])
+        return rc, out.getvalue()
+
+    def client(self, answers, usd=0.05):
+        return PerRunClient(answers, self.root / "ledger.jsonl", usd)
+
+    def test_loop_name_sets_the_run_id_and_the_directories(self):
+        client = self.client([self.tl.answer(done=True)])
+        rc, _ = self.cli("loop", "s9", "3", "--name", "x", client=client)
+        self.assertEqual(rc, 0)
+        self.assertEqual({c["run_id"] for c in client.calls}, {"x/s9/3"})
+        rec = json.loads((self.root / "runs" / "x" / "s9" / "3" / "record.json").read_text())
+        self.assertEqual((rec["run_id"], rec["kept_round"]), ("x/s9/3", 0))
+        self.assertTrue((self.root / "data" / "x" / "s9" / "3" / "r0" / "first" / "mix.wav").exists())
+        self.assertFalse((self.root / "runs" / "phase1b-dry").exists())
+
+    def test_loop_without_name_is_phase1b_dry(self):
+        client = self.client([self.tl.answer(done=True)])
+        self.cli("loop", "s9", "3", client=client)
+        self.assertEqual({c["run_id"] for c in client.calls}, {"phase1b-dry/s9/3"})
+        self.assertTrue((self.root / "runs" / "phase1b-dry" / "s9" / "3" / "record.json").exists())
+
+    def test_spend_of_another_run_name_does_not_count_against_the_cap(self):
+        (self.root / "ledger.jsonl").write_text(json.dumps({"run_id": "phase1b-dry/s9/3", "usd": 50.0}) + "\n")
+        client = self.client([self.tl.answer(done=True)])
+        self.cli("loop", "s9", "3", "--name", "x", client=client)
+        rec = json.loads((self.root / "runs" / "x" / "s9" / "3" / "record.json").read_text())
+        self.assertEqual((rec["stop"]["rule"], rec["spend_usd"]), ("a", 0.05))
+
+    def test_bad_run_names_are_rejected(self):
+        for bad in ("a/b", "..", "../x", "x..y", "", ".x", "a b", "/abs"):
+            with self.subTest(bad), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                run.main(["loop", "s9", "1", "--name", bad])
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            run.main(["listen", "../x"])
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            run.main(["loop-all", "s9", "--name", "a/b"])
+
+    def test_loop_all_runs_every_brief_each_under_its_own_cap(self):
+        # rounds 0 and 1 cost 3.0 each; the 5.0 cap stops each track before its round 2
+        # whatever the other tracks have spent
+        client = self.client([self.tl.answer(late=4), self.tl.answer(late=2, addressing="bass/run1/enter_bar")], 3.0)
+        with mock.patch.object(self.loop, "CAP_USD", 5.0):
+            rc, out = self.cli("loop-all", "s9", "--name", "x", "--jobs", "2", client=client)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(out.strip().splitlines()), 3)
+        for i in (1, 2, 3):
+            rec = json.loads((self.root / "runs" / "x" / "s9" / str(i) / "record.json").read_text())
+            self.assertEqual((rec["run_id"], rec["stop"]["rule"], rec["spend_usd"], len(rec["rounds"])),
+                             (f"x/s9/{i}", "cap", 6.0, 2))
+        self.assertEqual(sorted(client.counts.values()), [2, 2, 2])
+
+    def test_budget_stop_leaves_finished_tracks_and_skips_the_rest(self):
+        class Broke(PerRunClient):
+            def call(self, **kw):
+                if kw["run_id"] != "x/s9/1":
+                    raise run.BudgetExceeded("spent $5 + worst case $1 > budget $5.5 (phase1)")
+                return super().call(**kw)
+        client = Broke([self.tl.answer(done=True)], self.root / "ledger.jsonl", 0.05)
+        rc, out = self.cli("loop-all", "s9", "--name", "x", "--jobs", "1", client=client)
+        self.assertEqual(rc, 1)
+        runs = self.root / "runs" / "x" / "s9"
+        done = json.loads((runs / "1" / "record.json").read_text())
+        self.assertEqual((done["stop"]["rule"], done["kept_round"], done["spend_usd"]), ("a", 0, 0.05))
+        stopped = json.loads((runs / "2" / "record.json").read_text())
+        self.assertEqual((stopped["stop"]["rule"], stopped["kept_round"]), ("cap", None))
+        self.assertFalse((runs / "3").exists())
+        self.assertIn("s9/3: skipped", out)
+
+    def make_track(self, i, kept, amps, name="x"):
+        """A finished record whose rounds 0..len(amps)-1 each have a mix tone of that amplitude."""
+        d = self.root / "runs" / name / "s9" / str(i)
+        d.mkdir(parents=True)
+        (d / "record.json").write_text(json.dumps({
+            "slate": "s9", "index": i, "kept_round": kept,
+            "rounds": [{"round": k, "repaired": k == 1} for k in range(len(amps))]}))
+        for k, amp in enumerate(amps):
+            w = self.root / "data" / name / "s9" / str(i) / f"r{k}" / ("repair" if k == 1 else "first") / "mix.wav"
+            w.parent.mkdir(parents=True)
+            write_tone(w, 1.5, amp)
+
+    def lufs(self, path):
+        if Path(path).suffix == ".mp3":
+            wav = self.root / "decoded.wav"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(path), "-ar", "48000", "-ac", "2",
+                            "-c:a", "pcm_s16le", str(wav)], check=True)
+            path = wav
+        return export.integrated_lufs(*gate.read_wav(path))
+
+    def test_listen_writes_level_matched_blind_pairs(self):
+        self.make_track(1, 1, [0.4, 0.1])
+        self.make_track(2, 0, [0.3, 0.2])
+        self.make_track(3, None, [])
+        self.make_track(4, 2, [0.05, 0.3, 0.2])
+        files, failed = self.loop.listen("x")
+        out = self.root / "listen" / "x"
+        self.assertEqual(failed, ["s9/3"])
+        self.assertEqual(sorted(files), ["1-a.mp3", "1-b.mp3", "2-only.mp3", "4-a.mp3", "4-b.mp3",
+                                         "finals/1.mp3", "finals/2.mp3", "finals/4.mp3"])
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         ["1-a.mp3", "1-b.mp3", "2-only.mp3", "4-a.mp3", "4-b.mp3", "finals", "key.json"])
+        key = json.loads((out / "key.json").read_text())
+        self.assertEqual(set(key), {"1", "2", "4"})
+        for i, final_round in (("1", 1), ("4", 2)):
+            self.assertEqual(sorted((key[i]["a"], key[i]["b"])), ["final", "r0"])
+            self.assertEqual(key[i]["final_round"], final_round)
+            self.assertLess(abs(self.lufs(out / f"{i}-a.mp3") - self.lufs(out / f"{i}-b.mp3")), 0.2)
+        self.assertIn("round 0", key["2"]["note"])
+        # the unmatched rounds differ by far more than the matched pair does
+        self.assertGreater(abs(self.lufs(self.root / "data/x/s9/1/r0/first/mix.wav")
+                               - self.lufs(self.root / "data/x/s9/1/r1/repair/mix.wav")), 6)
+        # finals: the kept round as mastered, no gain
+        self.assertLess(abs(self.lufs(out / "finals" / "4.mp3")
+                            - self.lufs(self.root / "data/x/s9/4/r2/first/mix.wav")), 0.2)
+
+    def test_listen_order_is_the_same_on_every_run(self):
+        for i in range(1, 9):
+            self.make_track(i, 1, [0.3, 0.2])
+        self.loop.listen("x")
+        first = (self.root / "listen" / "x" / "key.json").read_text()
+        self.loop.listen("x")
+        self.assertEqual((self.root / "listen" / "x" / "key.json").read_text(), first)
+        self.assertEqual({k["a"] for k in json.loads(first).values()}, {"r0", "final"})
+
+    def test_listen_command_prints_file_names_not_the_key(self):
+        self.make_track(1, 1, [0.4, 0.1])
+        rc, out = self.cli("listen", "x")
+        self.assertEqual(rc, 0)
+        self.assertEqual(sorted(out.split()), ["1-a.mp3", "1-b.mp3", "finals/1.mp3"])
 
 
 if __name__ == "__main__":

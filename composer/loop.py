@@ -19,16 +19,23 @@ API call fails (failed), and the previous round is kept.
 import difflib
 import json
 import math
+import random
 import re
 import shutil
+import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from composer import intent, run
+from composer import export, intent, run
+from composer.gate import read_wav
 from composer.llm import BudgetExceeded, CallFailed
 from composer.pricing import worst_case_usd
 
-RUNS = run.REPO / "runs" / "phase1b-dry"
-DATA = Path("/secondary/deaf-composition-data/runs/phase1b-dry")
+DEFAULT_NAME = "phase1b-dry"
+RUNS = run.REPO / "runs" / DEFAULT_NAME
+DATA = Path("/secondary/deaf-composition-data/runs") / DEFAULT_NAME
+LISTEN = Path("/secondary/deaf-composition-data/listen")
 SLATES = run.REPO / "runs" / "phase1b-slate"
 ROUNDS = 3          # revisions after round 0
 CAP_USD = 0.80      # per track, from the ledger
@@ -44,8 +51,15 @@ class CapReached(Exception):
     """The track's next call could take its ledger spend over CAP_USD, or the phase budget."""
 
 
-def loop_run_id(slate, i):
-    return f"phase1b-dry/{slate}/{i}"
+def loop_run_id(slate, i, name=DEFAULT_NAME):
+    return f"{name}/{slate}/{i}"
+
+
+def check_name(name):
+    """A run name is one plain path component: it becomes a directory and a run id prefix."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) or ".." in name:
+        raise ValueError(f"bad run name {name!r}: letters, digits, . _ - only, no slash, no ..")
+    return name
 
 
 def system_block():
@@ -54,7 +68,8 @@ def system_block():
         (run.REPO / "docs" / n).read_text(encoding="utf-8") for n in ("intent.md", "mix.md"))
 
 
-def load_brief(slate, i, slates=SLATES):
+def load_brief(slate, i, slates=None):
+    slates = slates or SLATES
     for b in json.loads((slates / slate / "slate.json").read_text(encoding="utf-8")):
         if b["index"] == i:
             return b
@@ -185,9 +200,9 @@ def last_diff(prev, cur):
 class Track:
     """One loop: the client, the brief and where its files go."""
 
-    def __init__(self, client, brief, slate, i, runs, data, build_kw):
+    def __init__(self, client, brief, slate, i, runs, data, build_kw, name):
         self.client, self.brief, self.build_kw = client, brief, build_kw
-        self.run_id = loop_run_id(slate, i)
+        self.run_id = loop_run_id(slate, i, name)
         self.rec_dir, self.data = runs / slate / str(i), data / slate / str(i)
         self.btxt = json.dumps(brief, indent=2)
         self.system = system_block()
@@ -309,15 +324,16 @@ def _dump(path, obj):
     path.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
 
 
-def loop(client, brief, slate, i, *, runs=RUNS, data=DATA, **build_kw):
+def loop(client, brief, slate, i, *, runs=RUNS, data=DATA, name=DEFAULT_NAME, **build_kw):
     """Run the loop for one brief; write runs/<slate>/<i>/ (brief.json, record.json, r<k>/)
-    and return the record. Every round's render stays under data/<slate>/<i>/r<k>/. The new
+    and return the record. name is the run id's first part; the ledger spend that counts
+    against the cap is that of <name>/<slate>/<i> only. Every round's render stays under data/<slate>/<i>/r<k>/. The new
     record is written next to the old one and replaces it when the run ends. An exception
     once round 0 is kept (a revision's CallFailed, a crash, Ctrl-C) still ends with a record
     of the rounds paid for, stop rule "failed" or "interrupted"; CallFailed then returns the
     record and anything else is raised again. An exception before that leaves the previous
     record as it was."""
-    t = Track(client, brief, slate, i, runs, data, build_kw)
+    t = Track(client, brief, slate, i, runs, data, build_kw, name)
     final, t.rec_dir = t.rec_dir, t.rec_dir.with_name(t.rec_dir.name + ".new")
     if t.rec_dir.exists():  # left by a run that was killed
         shutil.rmtree(t.rec_dir)
@@ -398,6 +414,75 @@ def rerender(slate, i, k, *, runs=RUNS, data=DATA, **build_kw):
     _dump(d / "round.json", row)
     Path(res["mix"]).unlink(missing_ok=True)
     return row["rerender"]
+
+
+def loop_all(client, slate, *, jobs, slates=None, **kw):
+    """Every brief of the slate through loop() on `jobs` threads; kw is loop()'s (name, runs,
+    data, build settings). Each track has its own run id and so its own cap. Once a track
+    stops on the phase budget the tracks not yet started are skipped. Returns
+    [(index, record or None, exception or None)] in slate order; both None: skipped."""
+    slates = slates or SLATES
+    indices = sorted(b["index"] for b in json.loads((slates / slate / "slate.json").read_text(encoding="utf-8")))
+    broke = threading.Event()
+
+    def one(i):
+        if broke.is_set():
+            return None
+        rec = loop(client, load_brief(slate, i, slates), slate, i, **kw)
+        if "phase budget" in rec["stop"]["reason"]:
+            broke.set()
+        return rec
+    with ThreadPoolExecutor(jobs) as ex:  # a future keeps its track's exception; the others run on
+        futures = [(i, ex.submit(one, i)) for i in indices]
+    return [(i, None if f.exception() else f.result(), f.exception()) for i, f in futures]
+
+
+def _kept_wav(data, rec, k):
+    row = next(r for r in rec["rounds"] if r["round"] == k)
+    return data / rec["slate"] / str(rec["index"]) / f"r{k}" / ("repair" if row["repaired"] else "first") / "mix.wav"
+
+
+def _mp3(wav, out, gain_db=0.0):
+    af = ["-af", f"volume={gain_db:.4f}dB"] if gain_db else []
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(wav), *af, "-b:a", "320k", str(out)], check=True)
+
+
+def listen(name, *, runs=None, data=None, out=None):
+    """Blind pairs of the run's tracks into out (default LISTEN/<name>/): <i>-a.mp3 and <i>-b.mp3
+    are round 0 and the kept round in a random order, level-matched to the quieter by plain
+    gain (<i>-only.mp3 when round 0 is kept), finals/<i>.mp3 the kept round as mastered, and
+    key.json the order. Returns ([file names], [failed track names])."""
+    runs, data = runs or RUNS.with_name(name), data or DATA.with_name(name)
+    out = out or LISTEN / name
+    recs = sorted((json.loads(p.read_text(encoding="utf-8")) for p in runs.glob("*/*/record.json")),
+                  key=lambda r: r["index"])
+    if len({r["index"] for r in recs}) < len(recs):
+        raise ValueError(f"{runs}: two slates share a track index")
+    (out / "finals").mkdir(parents=True, exist_ok=True)
+    key, files, failed = {}, [], []
+    for rec in recs:
+        i, k = rec["index"], rec["kept_round"]
+        if k is None:
+            failed.append(f"{rec['slate']}/{i}")
+            continue
+        final = _kept_wav(data, rec, k)
+        _mp3(final, out / "finals" / f"{i}.mp3")
+        files.append(f"finals/{i}.mp3")
+        if k == 0:
+            _mp3(final, out / f"{i}-only.mp3")
+            key[str(i)] = {"only": "r0", "note": "the kept round is round 0: no pair"}
+            files.append(f"{i}-only.mp3")
+            continue
+        wavs = {"r0": _kept_wav(data, rec, 0), "final": final}
+        lufs = {w: export.integrated_lufs(*read_wav(p)) for w, p in wavs.items()}
+        order = ["r0", "final"]
+        random.Random(f"listen/{name}/{i}").shuffle(order)
+        key[str(i)] = dict(zip("ab", order, strict=True)) | {"final_round": k}
+        for tag, label in zip("ab", order, strict=True):
+            _mp3(wavs[label], out / f"{i}-{tag}.mp3", min(lufs.values()) - lufs[label])
+            files.append(f"{i}-{tag}.mp3")
+    _dump(out / "key.json", key)
+    return files, failed
 
 
 def line(rec):
