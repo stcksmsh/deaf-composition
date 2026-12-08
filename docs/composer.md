@@ -149,12 +149,16 @@ The loop stops after the first of:
 | a | the composer declared done and every gap is within its tolerance | this round |
 | b | 3 revision rounds have run | round 3 |
 | c | a revision reduces neither the gap count nor the total gap, or fails after its repair | the previous round |
-| failed | round 0 fails after its repair, or a revision's API call fails (`CallFailed`) | none, or the previous round |
+| failed | round 0 fails after its repair, or a revision's API call fails (`CallFailed`) or raises another error | none, or the previous round |
+| interrupted | Ctrl-C (`KeyboardInterrupt`) during a revision | the previous round |
 | cap | the track's ledger spend plus the worst case of the next call would pass $0.80, or the phase budget (`DC_BUDGET_USD`) refuses the call | the last round that was kept |
 
-A `CallFailed` in round 0 stops the command with nothing recorded. The record is written to
-`<i>.new/` and replaces the old `<i>/` only when complete, so a run that stops that way
-leaves the previous record as it was.
+The record is written to `<i>.new/` and replaces the old `<i>/` when the run ends. Once round
+0 is kept, an exception still ends with a record of the rounds paid for (rule `failed`, or
+`interrupted` for Ctrl-C); a `CallFailed` then returns normally and any other exception is
+raised again after the record is written. An exception before round 0 is kept (a
+`CallFailed` in round 0, a crash, Ctrl-C) stops the command with nothing recorded and leaves
+the previous record as it was.
 
 Committed under `runs/phase1b-dry/<slate>/<i>/`: `brief.json`; `record.json` (the rounds
 table: outcome, repaired, stage, gaps outside, total gap, declared done, cost, mix sha256,

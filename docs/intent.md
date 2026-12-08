@@ -117,7 +117,11 @@ therefore closes only when the render moves toward its target, not because a tar
 onto the render or a tolerance was widened. An ```intent block in a revision is ignored; if
 it differs from round 0's table, the round records `intent_edit_ignored: true` and the
 fields it would have changed (`intent_edit`). A voice of the table that a revision drops
-from the score is not an error: its gaps stay in the list, not measurable, at 4 units each.
+from the score is not an error: its gaps stay in the list, measured as absent. It plays 0
+bars in each section where the table lists it, and each of its run quantities scores the
+largest gap any run inside the track could have (`max(intended, track bars - intended)`), so
+removing a voice never scores better than playing it anywhere. Where the table has it
+silent, its absence is no gap.
 
 Progress between two rounds is reported per gap key (`moved` in each `round.json`, against
 the round it revised; `moved_since_round0` in `record.json`, the kept round against round

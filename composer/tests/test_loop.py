@@ -205,9 +205,11 @@ class LoopTest(unittest.TestCase):
         self.assertEqual((rec["stop"]["rule"], rec["kept_round"]), ("c", 0))
         self.assertEqual(self.rows(rec)[1][:3], (1, "scored", 5))
         gaps = json.loads((self.runs / "s9" / "2" / "r1" / "gaps.json").read_text())
-        stab = [(g["key"], g["measured"], g["within"]) for g in gaps if g["voice"] == "stab"]
-        self.assertEqual(stab, [("drop/stab/plays", None, False)] + [
-            (f"stab/run1/{q}", None, False) for q in ("enter_bar", "exit_bar", "rise_bars", "fall_bars")])
+        # measured as absent: 0 bars played, and each run quantity at its largest possible gap
+        stab = [(g["key"], g["measured"], g["gap"], g["within"]) for g in gaps if g["voice"] == "stab"]
+        self.assertEqual(stab, [("drop/stab/plays", 0, 16, False)] + [
+            (f"stab/run1/{q}", None, gap, False)
+            for q, gap in (("enter_bar", 32), ("exit_bar", 48), ("rise_bars", 64), ("fall_bars", 60))])
 
     def test_call_failed_in_a_revision_keeps_the_previous_round(self):
         class Flaky(LedgerClient):
@@ -233,6 +235,23 @@ class LoopTest(unittest.TestCase):
             loop.loop(Down([], self.root / "ledger.jsonl"), BRIEF, "s9", 2, critic=self.critic, **self.kw)
         self.assertEqual(json.loads((self.runs / "s9" / "2" / "record.json").read_text()), old)
         self.assertEqual(sorted(p.name for p in (self.runs / "s9").iterdir()), ["2"])
+
+    def test_a_crash_after_round_0_keeps_the_rounds_paid_for(self):
+        critic = self.critic
+        for exc, rule in ((RuntimeError("disk full"), "failed"), (KeyboardInterrupt(), "interrupted")):
+            def crashing(*a, exc=exc, **kw):
+                if len(critic.stems) == 1:
+                    raise exc
+                return critic(*a, **kw)
+            client = LedgerClient([answer(late=4), answer(late=0, addressing="x")], self.root / "ledger.jsonl")
+            critic.stems.clear()
+            with self.assertRaises(type(exc)):
+                loop.loop(client, BRIEF, "s9", 2, critic=crashing, **self.kw)
+            rec = json.loads((self.runs / "s9" / "2" / "record.json").read_text())
+            self.assertEqual((rec["stop"]["rule"], rec["kept_round"]), (rule, 0))
+            self.assertEqual(rec["stop"]["reason"], f"round 1 stopped by {type(exc).__name__}: {exc}; round 0 kept")
+            self.assertEqual(self.rows(rec), [(0, "scored", 2, 1.5)])
+            self.assertEqual(sorted(p.name for p in (self.runs / "s9").iterdir()), ["2"])
 
     def test_failed_revision_after_its_repair_counts_as_no_improvement(self):
         client, rec = self.go([answer(late=4), answer(bad=True, addressing="x"), answer(bad=True, addressing="x")])

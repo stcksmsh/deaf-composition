@@ -312,56 +312,66 @@ def _dump(path, obj):
 def loop(client, brief, slate, i, *, runs=RUNS, data=DATA, **build_kw):
     """Run the loop for one brief; write runs/<slate>/<i>/ (brief.json, record.json, r<k>/)
     and return the record. Every round's render stays under data/<slate>/<i>/r<k>/. The new
-    record is written next to the old one and replaces it only when complete, so a run that
-    raises (CallFailed in round 0) leaves the previous record as it was."""
+    record is written next to the old one and replaces it when the run ends. An exception
+    once round 0 is kept (a revision's CallFailed, a crash, Ctrl-C) still ends with a record
+    of the rounds paid for, stop rule "failed" or "interrupted"; CallFailed then returns the
+    record and anything else is raised again. An exception before that leaves the previous
+    record as it was."""
     t = Track(client, brief, slate, i, runs, data, build_kw)
     final, t.rec_dir = t.rec_dir, t.rec_dir.with_name(t.rec_dir.name + ".new")
     if t.rec_dir.exists():  # left by a run that was killed
         shutil.rmtree(t.rec_dir)
     t.rec_dir.mkdir(parents=True)
+    _dump(t.rec_dir / "brief.json", brief)
+    state, err = {"k": 0, "kept": None, "rounds": []}, None
     try:
-        rec = _rounds(t, brief, slate, i)
-    except BaseException:
-        shutil.rmtree(t.rec_dir)
-        raise
+        stop = _rounds(t, state)
+    except BaseException as e:
+        if state["kept"] is None:
+            shutil.rmtree(t.rec_dir)
+            raise
+        err, k, kept = e, state["k"], state["kept"]["round"]
+        if isinstance(e, CallFailed):
+            stop = ("failed", f"round {k}: the API call failed ({e}); round {kept} kept")
+        else:
+            stop = ("interrupted" if isinstance(e, KeyboardInterrupt) else "failed",
+                    f"round {k} stopped by {type(e).__name__}: {e}; round {kept} kept")
+    rec = _record(t, brief, slate, i, state["kept"], stop, state["rounds"])
     if final.exists():
         shutil.rmtree(final)
     t.rec_dir.rename(final)
     t.rec_dir = final
+    if err is not None and not isinstance(err, CallFailed):
+        raise err
     return rec
 
 
-def _rounds(t, brief, slate, i):
-    _dump(t.rec_dir / "brief.json", brief)
-    rounds, kept, stop = [], None, None
+def _rounds(t, state):
+    """Run the rounds, keeping state {k, kept, rounds} current; return the stop (rule, reason)."""
+    rounds = state["rounds"]
     for k in range(ROUNDS + 1):
+        state["k"] = k
+        kept = state["kept"]
         try:
             r = t.round(k, rounds)
         except CapReached as e:
-            stop = ("cap", f"stopped before round {k}: {e}")
-            break
-        except CallFailed as e:
-            if k == 0:
-                raise
-            stop = ("failed", f"round {k}: the API call failed ({e}); round {kept['round']} kept")
-            break
+            return "cap", f"stopped before round {k}: {e}"
         r["moved"] = None if kept is None or r["gaps"] is None else _moved(kept["gaps"], r["gaps"])
         t.save(r)
         rule = decide(k, r, kept)
         if r["cap"] is not None and r["summary"] is None:
             rule = ("cap", f"stopped in round {k} before its repair: {r['cap']}")
         if rule is None or rule[0] in ("a", "b"):
-            kept = r
+            state["kept"] = r
             rounds.append(r)
-        if rule is not None:
-            stop = rule
-            break
-    return _record(t, brief, slate, i, kept, stop, rounds)
+        if rule is not None:  # decide always stops after round ROUNDS
+            return rule
 
 
 def _record(t, brief, slate, i, kept, stop, rounds):
-    rows = [json.loads((t.rec_dir / d.name / "round.json").read_text(encoding="utf-8"))
-            for d in sorted(t.rec_dir.glob("r[0-9]*"))]
+    # a round the exception cut short has no round.json
+    rows = [json.loads((d / "round.json").read_text(encoding="utf-8"))
+            for d in sorted(t.rec_dir.glob("r[0-9]*")) if (d / "round.json").exists()]
     rec = {"slate": slate, "index": i, "brief": brief["id"], "run_id": t.run_id, "cap_usd": CAP_USD,
            "rounds": [{k: row[k] for k in ROW_KEYS} for row in rows],
            "stop": {"rule": stop[0], "reason": stop[1]}, "kept_round": kept and kept["round"],
