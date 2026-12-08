@@ -1,0 +1,64 @@
+# nonslop wiring for deaf-composition (ai-album).
+# No CI and no lint config exist in the repo. Test commands come from README.md "Tests",
+# critic/README.md and composer/README.md. Each suite has its own interpreter:
+#   tests/          repo .venv (Python 3.11; git-ignored, so the main checkout's absolute path)
+#   critic/tests    /secondary/deaf-composition-data/critic-venv (3.12, shared by worktrees)
+#   composer/**     /secondary/deaf-composition-data/composer-venv (3.12, shared by worktrees)
+# `env` sets TMPDIR without a shell: the suites leave tempdirs behind, and / must stay untouched.
+
+[commands]
+test = "env TMPDIR=/secondary/deaf-composition-data/scratch/tmp /secondary/Programming/Github/ai-album/.venv/bin/python -m unittest discover tests"
+test_critic = "env TMPDIR=/secondary/deaf-composition-data/scratch/tmp /secondary/deaf-composition-data/critic-venv/bin/python -m unittest discover critic/tests"
+test_composer = "env TMPDIR=/secondary/deaf-composition-data/scratch/tmp /secondary/deaf-composition-data/composer-venv/bin/python -m unittest discover -s composer -t ."
+lint = ""
+clean = ""
+
+[slop]
+# scripts/ insert src/ into sys.path before importing; E402 is the house pattern there.
+# E731: owner-approved (assigned lambdas, e.g. the mel helpers in critic/k2_surprise.py).
+allow_suppress = ["E402", "E731"]
+
+[done]
+branch_prefix = "claude/"
+require = ["clean_tree", "pushed", "pr"]
+# No CI: the tests are the only gate, so they run here.
+run = ["test", "test_critic", "test_composer"]
+gate_timeout_s = 1800
+auto_clean = false
+min_free_gb = 0
+stop_retries = 2
+
+[done.expect]
+test = "Ran [1-9][0-9]* tests"
+test_critic = "Ran [1-9][0-9]* tests"
+test_composer = "Ran [1-9][0-9]* tests"
+
+[verify]
+run = []
+
+[merge]
+guard = true
+require = ["verify", "review", "ci"]
+# Owner's choice (PR #1): the repo has no CI, so the guard would otherwise refuse every coordinator merge.
+allow_no_ci = true
+coordinator = "ask"
+
+[guard]
+secret_read = true
+
+[state]
+# The project's running handover/checkpoint file.
+file = "memory.md"
+
+[env]
+scratch = ".claude/tmp"
+
+[rules]
+notes = [
+  "Never write to the root disk (/ or /tmp). Scratch, worktrees and TMPDIR go under /secondary; TMPDIR=/secondary/deaf-composition-data/scratch/tmp.",
+  "v0 code (src/, scripts/, tests/) uses .venv/bin/python (3.11). critic/ and composer/ use their venvs under /secondary/deaf-composition-data/ (see their READMEs). Never bare python/python3, never install into the repo .venv from critic/ or composer/.",
+  "Start REAPER only via `scripts/start_reaper_mcp_bridge.sh start` (headless, xvfb-run). Never launch REAPER on the real display.",
+  "Render only with `xvfb-run -a reaper -renderproject <path>`.",
+  "LLM spend goes through composer/llm.py (ledger + DC_BUDGET_USD stop). Never call the Anthropic API around it.",
+  "Read the top of memory.md before starting; it holds the current checkpoint and open questions.",
+]
