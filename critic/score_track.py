@@ -1,6 +1,7 @@
 """Score one rendered track: K0 freeze and dropout, K2 jump, as events on the score's bar grid.
 
     score_track.py mix.wav --score score.json --out events.json   # bar grid from the score
+    score_track.py mix.wav --score score.json --stems DIR --out events.json  # plus per-voice features
     score_track.py mix.wav --beats beats.json --out events.json   # madmom grid (corpus checks)
     score_track.py --train-k2                                     # the final K2 model, once
     score_track.py --validate                                     # Phase 0 corpus check
@@ -14,6 +15,10 @@ threshold, 1 at twice as far past it (capped).
 - freeze: fz_dist / (2 * median loop distance of the run's beats), loop distance in dB.
 - dropout: level step / (2 * drop_db), step in dB (low-band drops pass 60 dB, so read 1).
 - jump: z / (2 * K2_JUMP_Z), z = the beat's IC robust-z'd by the file's own median and MAD.
+
+With --score the output also holds the measured features of critic/features.py under
+"features" (mix tables per section and per 4 bars; per voice when --stems names a directory
+of per-voice WAVs). docs/critic-report.md describes them.
 
 The composer runs this in the critic venv through a subprocess, never by import.
 """
@@ -31,6 +36,7 @@ import soundfile as sf
 from scipy.signal import find_peaks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import features as ft  # noqa: E402
 import inject_faults as fi  # noqa: E402
 import k0_detect as k0  # noqa: E402
 import k2_surprise as k2  # noqa: E402
@@ -339,6 +345,7 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--score", type=Path, help="score.json (kabl-score/1): the bar grid")
     g.add_argument("--beats", type=Path, help="madmom beats JSON instead of the score grid")
+    ap.add_argument("--stems", type=Path, help="directory of per-voice WAVs for per-voice features (with --score)")
     ap.add_argument("--out", type=Path, help="events.json")
     ap.add_argument("--k2-dir", type=Path, default=K2_FINAL)
     ap.add_argument("--data-root", type=Path, default=fi.DATA_ROOT)
@@ -353,12 +360,14 @@ def main(argv=None):
         return
     if not (args.wav and args.out and (args.score or args.beats)):
         ap.error("need mix.wav, --out and one of --score or --beats")
-    if args.score:
-        beats = score_grid(json.loads(args.score.read_text()))
-    else:
-        beats = beats_file_grid(args.beats)
+    if args.stems and not args.score:
+        ap.error("--stems needs --score: features use the score's sections")
+    score = json.loads(args.score.read_text()) if args.score else None
+    beats = score_grid(score) if score else beats_file_grid(args.beats)
     t0 = time.time()
     res = score_track(args.wav, beats, load_k2(args.k2_dir))
+    if score:
+        res["features"] = ft.features(args.wav, score, args.stems)
     args.out.write_text(dumps(res))
     print(f"{len(res['events'])} events in {time.time() - t0:.1f} s -> {args.out}", file=sys.stderr)
 

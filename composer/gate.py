@@ -53,7 +53,7 @@ def read_wav(path):
     bits = struct.unpack("<H", fmt[14:16])[0]
     if tag == 0xFFFE:
         tag = struct.unpack("<H", fmt[24:26])[0]
-    if ch < 1 or bits % 8:
+    if ch < 1 or bits == 0 or bits % 8:
         raise ValueError(f"bad format: {ch} channels, {bits} bits")
     width = bits // 8
     body = body[:len(body) - len(body) % (width * ch)]
