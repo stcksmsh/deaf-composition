@@ -1,0 +1,445 @@
+"""Phase 1 first pass: one track brief per style row, then attempts that write, compile,
+render, gate and score a patch plus a cue score.
+
+    python -m composer.run brief <brief>            # Opus: style row -> runs/phase1-first/<brief>/brief.json
+    python -m composer.run attempt <brief> <seed>   # Sonnet writes; Haiku repairs at most once
+    python -m composer.run all [--brief B]...       # briefs, then seeds 1-5 of each; skips recorded attempts
+    python -m composer.run rerender <brief> <seed>  # render the committed DSL again, compare sha256
+    python -m composer.run summary                  # runs/phase1-first/summary.md from the run records
+
+Env: KABL_PIN (kabl checkout at the commit composer/patch pins), KABL_RENDER (kabl-render
+binary), DC_BUDGET_USD and the API key (composer/llm.py). The composer never hears audio: it
+gets DSL errors, hard-gate failures and the compact critic report.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tomllib
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from composer import gate, report
+from composer.llm import DEFAULT_LEDGER, BudgetExceeded, CallFailed, Client
+
+REPO = Path(__file__).resolve().parent.parent
+PROMPTS = REPO / "composer" / "prompts"
+BRIEFS = REPO / "composer" / "briefs"
+RUNS = REPO / "runs" / "phase1-first"
+DATA = Path("/secondary/deaf-composition-data/runs/phase1-first")
+OPUS, SONNET, HAIKU = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
+BRIEF_ORDER = ("techno", "filter-house", "electro-acid", "ambient-pulse")
+SEEDS = (1, 2, 3, 4, 5)
+SR = 48000
+RENDER_TIMEOUT = 300
+STDERR_TAIL = 400
+MEDIAN_STOP_USD = 0.50
+COMPOSITES = ("analog-voice", "drum-kit", "sequenced-part", "sequenced-part-sub")
+DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom", "perc1", "perc2")
+_NAME = re.compile(r"[a-z][a-z0-9_-]*\Z")
+_FENCE = re.compile(r"```([a-z]+)[ \t]*\n(.*?)```", re.DOTALL)
+
+
+def system_block():
+    """The static context of every call, byte-identical across calls so it is cached."""
+    return "".join(p.read_text(encoding="utf-8") for p in (
+        PROMPTS / "system.md", REPO / "docs" / "patch-dsl.md", REPO / "docs" / "cue-score.md"))
+
+
+def fill(name, **subs):
+    text = (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
+    for k, v in subs.items():
+        text = text.replace("{{" + k + "}}", v)
+    return text
+
+
+def brief_run_id(bid):
+    return f"phase1-first/{bid}"
+
+
+def attempt_run_id(bid, seed):
+    return f"phase1-first/{bid}/{seed}"
+
+
+def blocks(text, names):
+    """{name: body} with exactly one fenced block of each name; ValueError otherwise."""
+    found = {}
+    for lang, body in _FENCE.findall(text):
+        if lang in names:
+            if lang in found:
+                raise ValueError(f"more than one ```{lang} block")
+            found[lang] = body
+    missing = [n for n in names if n not in found]
+    if missing:
+        raise ValueError("no " + " and no ".join(f"```{n} block" for n in missing))
+    return found
+
+
+def load_row(bid):
+    return tomllib.loads((BRIEFS / f"{bid}.toml").read_text(encoding="utf-8"))
+
+
+def check_brief(b, row):
+    """Errors of an Opus brief against the row and the owner's limits; [] if it is usable."""
+    errs = []
+    if b.get("tempo_bpm") != row["tempo_bpm"]:
+        errs.append(f"tempo_bpm {b.get('tempo_bpm')!r} is not the row's {row['tempo_bpm']}")
+    secs = b.get("sections")
+    if not isinstance(secs, list) or not secs:
+        errs.append("no sections")
+        secs = []
+    for s in secs:
+        n = s.get("bars") if isinstance(s, dict) else None
+        if not isinstance(n, int) or n % 4 or not 8 <= n <= 64:
+            errs.append(f"section {s!r}: bars must be a multiple of 4 in 8..64")
+    total = sum(s["bars"] for s in secs if isinstance(s, dict) and isinstance(s.get("bars"), int))
+    if not 64 <= total <= 160:
+        errs.append(f"{total} bars in all, not 64..160")
+    errs += _roster_errors(b.get("roster"))
+    motif = b.get("motif")
+    steps = motif.get("steps") if isinstance(motif, dict) else None
+    if not isinstance(steps, str) or len(steps.split()) not in (8, 16):
+        errs.append("motif.steps must be 8 or 16 steps")
+    return errs
+
+
+def _roster_errors(roster):
+    errs = []
+    if not isinstance(roster, list) or not 4 <= len(roster) <= 6:
+        errs.append("roster must have 4 to 6 voices")
+        roster = []
+    names = [v.get("voice") for v in roster if isinstance(v, dict)]
+    if len(set(names)) != len(roster) or not all(isinstance(n, str) and _NAME.match(n) for n in names):
+        errs.append(f"voice names must be distinct lowercase names: {names}")
+    for v in roster:
+        if not isinstance(v, dict) or v.get("composite") not in COMPOSITES:
+            errs.append(f"voice {v!r}: composite must be one of {COMPOSITES}")
+        elif v["composite"] == "drum-kit" and v.get("row") not in DRUM_ROWS:
+            errs.append(f"voice {v['voice']!r}: a drum-kit voice needs a row in {DRUM_ROWS}")
+    return errs
+
+
+def make_brief(client, bid, runs=RUNS):
+    """One Opus call: the style row becomes a concrete brief, written to <runs>/<bid>/brief.json."""
+    row = load_row(bid)
+    text = client.call(system=system_block(), user=fill("brief", ROW=json.dumps(row, indent=2)),
+                       model=OPUS, max_tokens=3000, purpose="brief", run_id=brief_run_id(bid))
+    try:
+        b = json.loads(blocks(text, ["json"])["json"])
+    except ValueError as e:
+        raise ValueError(f"{bid}: brief is not one JSON block: {e}") from None
+    if not isinstance(b, dict):
+        raise TypeError(f"{bid}: brief is not a JSON object")
+    errs = check_brief(b, row)
+    if errs:
+        raise ValueError(f"{bid}: brief breaks the rules: " + "; ".join(errs))
+    b = {"id": bid, "run_id": brief_run_id(bid), "row": row, **b}
+    path = runs / bid / "brief.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(b, indent=2) + "\n", encoding="utf-8")
+    return b
+
+
+def run_cmd(cmd, timeout=None):
+    return subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _render(runner, kabl_render, source, score, seed, wav, what):
+    """(kabl-render's stdout JSON, None) on success, else (None, a render_failure)."""
+    cmd = [str(kabl_render), str(source), "--score", str(score), "--seed", str(seed),
+           "--sr", str(SR), "--out", str(wav)]
+    try:
+        p = runner(cmd, timeout=RENDER_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        tail = (e.stderr or b"")[-STDERR_TAIL:]
+        tail = tail.decode(errors="replace") if isinstance(tail, bytes) else tail
+        return None, {"check": "render_failure",
+                      "detail": f"{what}: kabl-render timed out after {RENDER_TIMEOUT} s: {tail.strip()}"}
+    if p.returncode != 0:
+        return None, {"check": "render_failure", "detail": f"{what}: kabl-render exited with status "
+                                                           f"{p.returncode}: {p.stderr.strip()[-STDERR_TAIL:]}"}
+    return json.loads(p.stdout.strip().splitlines()[-1]), None
+
+
+def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, critic=report.run_critic):
+    """Compile, render, gate and (when the gate passes and critic is given) score one patch
+    plus cue score in `work`. Returns {stage, errors, ...}: errors are DSL errors or hard-gate
+    failures as text for the repair call; [] means the render passed the gate."""
+    work.mkdir(parents=True, exist_ok=True)
+    patch, cue = work / "track.patch", work / "track.cue"
+    patch.write_text(patch_text, encoding="utf-8")
+    cue.write_text(cue_text, encoding="utf-8")
+    meta, out, score = work / "score.meta.json", work / "build", work / "score.json"
+    py = sys.executable
+    for stage, cmd in (
+            ("meta", [py, "-m", "composer.cuescore", "meta", str(cue), "--out", str(meta)]),
+            ("patch", [py, "-m", "composer.patch", "compile", str(patch), "--score-meta", str(meta),
+                       "--kabl", str(kabl_pin), "--out", str(out), "--force"]),
+            ("score", [py, "-m", "composer.cuescore", "compile", str(cue), "--binding",
+                       str(out / "binding.json"), "--out", str(score)])):
+        p = runner(cmd)
+        if p.returncode != 0:
+            lines = [ln.replace(f"{work}/", "") for ln in (p.stdout + p.stderr).splitlines()
+                     if ln.strip() and not ln.startswith("ok:")]
+            return {"stage": stage, "errors": lines or [f"{stage} step exited with status {p.returncode}"]}
+
+    s = json.loads(score.read_text(encoding="utf-8"))
+    roster = json.loads(meta.read_text(encoding="utf-8"))["roster"]
+    sources = {"mix": out / "patch"} | {v: out / "stems" / v for v in roster}
+    wavs = {k: work / ("mix.wav" if k == "mix" else f"stem-{k}.wav") for k in sources}
+    with ThreadPoolExecutor(len(sources)) as ex:
+        rendered = list(ex.map(lambda k: _render(runner, kabl_render, sources[k], score, s["seed"], wavs[k],
+                                                 "mix" if k == "mix" else f"stem '{k}'"), sources))
+    failures = [f for _, f in rendered if f]
+    failures += gate.check(wavs["mix"], {v: wavs[v] for v in roster}, s, roster)
+    for v in roster:  # each stem is hundreds of MB and only feeds the silent-stem check
+        wavs[v].unlink(missing_ok=True)
+    res = {"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(wavs["mix"])}
+    if rendered[0][0] is not None:
+        res["render"] = rendered[0][0]
+    if failures:
+        res["errors"] = [f"{f['check']}: {f['detail']}" for f in failures]
+        return res
+    res.update(errors=[], mix_sha256=sha256(wavs["mix"]))
+    if critic is not None:
+        events = critic(wavs["mix"], score, work / "events.json")
+        rep, txt = report.build([], events)
+        res.update(stage="done", events=events["events"], report=rep, report_text=txt)
+    return res
+
+
+def _try(text, work, build_kw):
+    """(build result, {patch, cue} or None) for one model answer."""
+    try:
+        dsl = blocks(text, ["patch", "cue"])
+    except ValueError as e:
+        return {"stage": "parse", "errors": [f"answer: {e}"]}, None
+    return build(dsl["patch"], dsl["cue"], work, **build_kw), dsl
+
+
+def _write_dsl(d, dsl, text):
+    d.mkdir(parents=True, exist_ok=True)
+    if dsl is None:
+        (d / "answer.txt").write_text(text, encoding="utf-8")
+    else:
+        (d / "track.patch").write_text(dsl["patch"], encoding="utf-8")
+        (d / "track.cue").write_text(dsl["cue"], encoding="utf-8")
+
+
+def attempt(client, brief, seed, *, runs=RUNS, data=DATA, **build_kw):
+    """One attempt: Sonnet writes both files; any DSL, validator or hard-gate error goes to
+    Haiku once, and the pipeline runs once more. Writes the run record and the committed
+    files under <runs>/<brief>/<seed>/ and returns the record. BudgetExceeded and CallFailed
+    propagate with nothing recorded, so the attempt can be run again."""
+    bid = brief["id"]
+    run_id = attempt_run_id(bid, seed)
+    rec_dir, work = runs / bid / str(seed), data / bid / str(seed)
+    btxt = json.dumps(brief, indent=2)
+    text = client.call(system=system_block(), user=fill("compose", BRIEF=btxt, SEED=str(seed)),
+                       model=SONNET, max_tokens=8000, purpose="compose", run_id=run_id, seed=seed)
+    res, dsl = _try(text, work / "first", build_kw)
+    rec = {"brief": bid, "seed": seed, "run_id": run_id, "repaired": False,
+           "first": {"stage": res["stage"], "errors": res["errors"]}}
+    if rec_dir.exists():
+        shutil.rmtree(rec_dir)
+    if res["errors"]:
+        _write_dsl(rec_dir / "pre-repair", dsl, text)
+        prev = text if dsl is None else f"```patch\n{dsl['patch']}```\n\n```cue\n{dsl['cue']}```"
+        text = client.call(system=system_block(),
+                           user=fill("repair", BRIEF=btxt, ERRORS="\n".join(res["errors"]), PREVIOUS=prev),
+                           model=HAIKU, max_tokens=8000, purpose="repair", run_id=run_id, seed=seed)
+        res, dsl = _try(text, work / "repair", build_kw)
+        rec["repaired"] = True
+    rec["outcome"] = "failed" if res["errors"] else "after_repair" if rec["repaired"] else "first_try"
+    rec["final"] = {"stage": res["stage"], "errors": res["errors"]}
+    rec["gate"] = res.get("gate")
+    rec["events"] = res.get("events")
+    rec["critic_counts"] = res["report"]["counts"] if "report" in res else None
+    for k in ("score_seed", "mix", "mix_sha256", "render"):
+        rec[k] = res.get(k)
+    _write_dsl(rec_dir, dsl, text)
+    (rec_dir / "brief.json").write_text(btxt + "\n", encoding="utf-8")
+    (rec_dir / "gate.json").write_text(json.dumps(rec["gate"], indent=2) + "\n", encoding="utf-8")
+    if "report" in res:
+        (rec_dir / "report.json").write_text(json.dumps(res["report"], indent=2) + "\n", encoding="utf-8")
+        (rec_dir / "report.txt").write_text(res["report_text"], encoding="utf-8")
+    (rec_dir / "record.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+    return rec
+
+
+def rerender(bid, seed, *, runs=RUNS, data=DATA, **build_kw):
+    """Render the committed DSL of an attempt again; store and return {sha256, match}."""
+    rec_dir = runs / bid / str(seed)
+    rec = json.loads((rec_dir / "record.json").read_text(encoding="utf-8"))
+    if not rec.get("mix_sha256"):
+        raise ValueError(f"{bid}/{seed} has no gate-passing render to compare")
+    work = data / "rerender" / bid / str(seed)
+    res = build((rec_dir / "track.patch").read_text(encoding="utf-8"),
+                (rec_dir / "track.cue").read_text(encoding="utf-8"), work, critic=None, **build_kw)
+    got = res.get("mix_sha256")
+    rec["rerender"] = {"sha256": got, "match": got == rec["mix_sha256"]}
+    (rec_dir / "record.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+    Path(res["mix"]).unlink(missing_ok=True)
+    return rec["rerender"]
+
+
+def records(runs=RUNS):
+    return sorted((json.loads(p.read_text(encoding="utf-8")) for p in runs.glob("*/*/record.json")),
+                  key=lambda r: (BRIEF_ORDER.index(r["brief"]) if r["brief"] in BRIEF_ORDER else 99, r["seed"]))
+
+
+def ledger_costs(ledger):
+    """{run_id: usd} summed over the ledger."""
+    costs = {}
+    if Path(ledger).exists():
+        for line in Path(ledger).read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            costs[row["run_id"]] = costs.get(row["run_id"], 0.0) + float(row["usd"])
+    return costs
+
+
+def attempt_cost(rec, costs):
+    """Ledger spend of the attempt's run id plus an even share of its brief's Opus call."""
+    return costs.get(rec["run_id"], 0.0) + costs.get(brief_run_id(rec["brief"]), 0.0) / len(SEEDS)
+
+
+def summary(runs=RUNS, ledger=DEFAULT_LEDGER):
+    """Write <runs>/summary.md from the run records and the ledger; return its text."""
+    recs = records(runs)
+    costs = ledger_costs(ledger)
+    per = [attempt_cost(r, costs) for r in recs]
+    n = {k: sum(r["outcome"] == k for r in recs) for k in ("first_try", "after_repair", "failed")}
+    ok = n["first_try"] + n["after_repair"]
+    spend = sum(v for k, v in costs.items() if k.startswith("phase1-first/"))
+    lines = [
+        "# Phase 1 first pass",
+        "",
+        "Generated by `python -m composer.run summary` from `runs/phase1-first/*/*/record.json` and the",
+        "ledger. Do not edit by hand.",
+        "",
+        "## K3",
+        "",
+        f"- Attempts: {len(recs)}",
+        f"- Passed the hard gate on the first try: {n['first_try']}",
+        f"- Passed after one repair round: {n['after_repair']}",
+        f"- Failed: {n['failed']}",
+        f"- K3 (compile, validate and pass the hard gate after at most 1 repair): {ok} of {len(recs)}"
+        + (f" ({100 * ok / len(recs):.0f} %), target 90 %: {'PASS' if ok >= 0.9 * len(recs) else 'FAIL'}"
+           if recs else ""),
+        f"- Median cost per attempt: ${statistics.median(per):.4f}, target $0.50: "
+        f"{'PASS' if statistics.median(per) <= MEDIAN_STOP_USD else 'FAIL'}" if per else "- Median cost: no attempts",
+        f"- Slice spend (every ledger line of a `phase1-first/` run id): ${spend:.4f}",
+        "",
+        "Cost per attempt: ledger lines tagged with the attempt's run id plus a fifth of its brief's",
+        "Opus call.",
+        "",
+        "| brief | seed | outcome | gate failures (final) | freeze | dropout | jump | re-render sha256 | cost USD |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r, c in zip(recs, per, strict=True):
+        gate_txt = "; ".join(f["check"] for f in r["gate"]) if r["gate"] else (
+            "-" if r["gate"] is not None else f"not reached ({r['final']['stage']})")
+        cc = r["critic_counts"] or {}
+        rr = r.get("rerender")
+        lines.append(f"| {r['brief']} | {r['seed']} | {r['outcome'].replace('_', ' ')} | {gate_txt} | "
+                     f"{cc.get('freeze', '-')} | {cc.get('dropout', '-')} | {cc.get('jump', '-')} | "
+                     f"{('same' if rr['match'] else 'DIFFERENT') if rr else '-'} | {c:.4f} |")
+    failed = [r for r in recs if r["outcome"] == "failed"]
+    if failed:
+        lines += ["", "## Failed attempts", ""]
+        for r in failed:
+            lines.append(f"- {r['brief']} seed {r['seed']} ({r['final']['stage']}): "
+                         + " / ".join(e.replace("|", "\\|") for e in r["final"]["errors"][:5]))
+    text = "\n".join(lines) + "\n"
+    (runs / "summary.md").write_text(text, encoding="utf-8")
+    return text
+
+
+def _env_paths():
+    try:
+        return {"kabl_pin": Path(os.environ["KABL_PIN"]), "kabl_render": Path(os.environ["KABL_RENDER"])}
+    except KeyError as e:
+        sys.exit(f"error: set {e.args[0]}")
+
+
+def _brief(client, bid):
+    path = RUNS / bid / "brief.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return make_brief(client, bid)
+
+
+def _line(rec):
+    gate_txt = ", ".join(f["check"] for f in rec["gate"] or []) or "-"
+    return (f"{rec['brief']} seed {rec['seed']}: {rec['outcome']} (gate failures: {gate_txt}; "
+            f"critic: {rec['critic_counts']})")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m composer.run")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("brief").add_argument("brief", choices=BRIEF_ORDER)
+    for name in ("attempt", "rerender"):
+        p = sub.add_parser(name)
+        p.add_argument("brief", choices=BRIEF_ORDER)
+        p.add_argument("seed", type=int, choices=SEEDS)
+    sub.add_parser("all").add_argument("--brief", action="append", choices=BRIEF_ORDER)
+    sub.add_parser("summary")
+    a = ap.parse_args(argv)
+
+    if a.cmd == "summary":
+        print(summary(), end="")
+        return 0
+    if a.cmd == "rerender":
+        print(json.dumps(rerender(a.brief, a.seed, **_env_paths())))
+        return 0
+    client = Client()
+    try:
+        if a.cmd == "brief":
+            print(json.dumps(make_brief(client, a.brief), indent=2))
+            return 0
+        paths = _env_paths()
+        if a.cmd == "attempt":
+            if (RUNS / a.brief / str(a.seed) / "record.json").exists():
+                sys.exit(f"error: {a.brief}/{a.seed} is already recorded")
+            print(_line(attempt(client, _brief(client, a.brief), a.seed, **paths)))
+            return 0
+        return run_all(client, a.brief or BRIEF_ORDER, paths)
+    except (BudgetExceeded, CallFailed) as e:
+        print(f"stop: {type(e).__name__}: {e}; {len(records())} attempts recorded", file=sys.stderr)
+        return 1
+
+
+def run_all(client, bids, paths):
+    """Every unrecorded attempt of the briefs, in order; 1 once the median cost of the
+    recorded attempts (at least 4) is over MEDIAN_STOP_USD."""
+    for bid in bids:
+        brief = _brief(client, bid)
+        for seed in SEEDS:
+            if (RUNS / bid / str(seed) / "record.json").exists():
+                continue
+            print(_line(attempt(client, brief, seed, **paths)), flush=True)
+            costs = ledger_costs(client.ledger)
+            per = [attempt_cost(r, costs) for r in records()]
+            if len(per) >= 4 and statistics.median(per) > MEDIAN_STOP_USD:
+                print(f"stop: median cost ${statistics.median(per):.4f} per attempt is over "
+                      f"${MEDIAN_STOP_USD}", file=sys.stderr)
+                return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
