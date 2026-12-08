@@ -7,8 +7,8 @@ render, gate and score a patch plus a cue score.
     python -m composer.run rerender <brief> <seed>  # render the committed DSL again, compare sha256
     python -m composer.run summary                  # runs/phase1-first/summary.md from the run records
 
-Env: KABL_PIN (kabl checkout at the commit composer/patch pins), KABL_RENDER (kabl-render
-binary), DC_BUDGET_USD and the API key (composer/llm.py). The composer never hears audio: it
+--kabl-pin (kabl checkout at the commit composer/patch pins) and --kabl-render (kabl-render
+binary), each defaulting to the KABL_PIN / KABL_RENDER environment variable; DC_BUDGET_USD and the API key (composer/llm.py). The composer never hears audio: it
 gets DSL errors, hard-gate failures and the compact critic report.
 """
 import argparse
@@ -39,6 +39,10 @@ SR = 48000
 RENDER_TIMEOUT = 300
 STDERR_TAIL = 400
 MEDIAN_STOP_USD = 0.50
+# The models think before they answer, and thinking counts against max_tokens: at 8000 the
+# first techno attempt spent every token thinking and returned no text. Above about 21000 the
+# SDK refuses a non-streaming call, and composer.llm does not stream.
+MAX_TOKENS = 20000
 COMPOSITES = ("analog-voice", "drum-kit", "sequenced-part", "sequenced-part-sub")
 DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom", "perc1", "perc2")
 _NAME = re.compile(r"[a-z][a-z0-9_-]*\Z")
@@ -249,7 +253,7 @@ def attempt(client, brief, seed, *, runs=RUNS, data=DATA, **build_kw):
     rec_dir, work = runs / bid / str(seed), data / bid / str(seed)
     btxt = json.dumps(brief, indent=2)
     text = client.call(system=system_block(), user=fill("compose", BRIEF=btxt, SEED=str(seed)),
-                       model=SONNET, max_tokens=8000, purpose="compose", run_id=run_id, seed=seed)
+                       model=SONNET, max_tokens=MAX_TOKENS, purpose="compose", run_id=run_id, seed=seed)
     res, dsl = _try(text, work / "first", build_kw)
     rec = {"brief": bid, "seed": seed, "run_id": run_id, "repaired": False,
            "first": {"stage": res["stage"], "errors": res["errors"]}}
@@ -260,7 +264,7 @@ def attempt(client, brief, seed, *, runs=RUNS, data=DATA, **build_kw):
         prev = text if dsl is None else f"```patch\n{dsl['patch']}```\n\n```cue\n{dsl['cue']}```"
         text = client.call(system=system_block(),
                            user=fill("repair", BRIEF=btxt, ERRORS="\n".join(res["errors"]), PREVIOUS=prev),
-                           model=HAIKU, max_tokens=8000, purpose="repair", run_id=run_id, seed=seed)
+                           model=HAIKU, max_tokens=MAX_TOKENS, purpose="repair", run_id=run_id, seed=seed)
         res, dsl = _try(text, work / "repair", build_kw)
         rec["repaired"] = True
     rec["outcome"] = "failed" if res["errors"] else "after_repair" if rec["repaired"] else "first_try"
@@ -368,11 +372,11 @@ def summary(runs=RUNS, ledger=DEFAULT_LEDGER):
     return text
 
 
-def _env_paths():
-    try:
-        return {"kabl_pin": Path(os.environ["KABL_PIN"]), "kabl_render": Path(os.environ["KABL_RENDER"])}
-    except KeyError as e:
-        sys.exit(f"error: set {e.args[0]}")
+def _paths(a):
+    """--kabl-pin / --kabl-render, else the KABL_PIN / KABL_RENDER environment variables."""
+    if not a.kabl_pin or not a.kabl_render:
+        sys.exit("error: give --kabl-pin and --kabl-render (or set KABL_PIN and KABL_RENDER)")
+    return {"kabl_pin": Path(a.kabl_pin), "kabl_render": Path(a.kabl_render)}
 
 
 def _brief(client, bid):
@@ -390,6 +394,8 @@ def _line(rec):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m composer.run")
+    ap.add_argument("--kabl-pin", default=os.environ.get("KABL_PIN"), help="kabl checkout at the pinned commit")
+    ap.add_argument("--kabl-render", default=os.environ.get("KABL_RENDER"), help="kabl-render binary")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("brief").add_argument("brief", choices=BRIEF_ORDER)
     for name in ("attempt", "rerender"):
@@ -404,14 +410,14 @@ def main(argv=None):
         print(summary(), end="")
         return 0
     if a.cmd == "rerender":
-        print(json.dumps(rerender(a.brief, a.seed, **_env_paths())))
+        print(json.dumps(rerender(a.brief, a.seed, **_paths(a))))
         return 0
     client = Client()
     try:
         if a.cmd == "brief":
             print(json.dumps(make_brief(client, a.brief), indent=2))
             return 0
-        paths = _env_paths()
+        paths = _paths(a)
         if a.cmd == "attempt":
             if (RUNS / a.brief / str(a.seed) / "record.json").exists():
                 sys.exit(f"error: {a.brief}/{a.seed} is already recorded")
