@@ -14,7 +14,6 @@ import score_track as st  # noqa: E402
 SR = 48000
 BPM = 120.0            # 1 beat = 0.5 s, 1 bar = 2 s
 BEAT = int(SR * 60 / BPM)
-HAVE_K2 = (st.K2_FINAL / "manifest.json").exists()
 
 
 def music(bars, seed=0):
@@ -40,7 +39,9 @@ class ScoreTrackTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp())
-        cls.k2 = st.load_k2() if HAVE_K2 else None
+        manifest = st.K2_FINAL / "manifest.json"
+        assert manifest.exists(), f"final K2 model missing: {manifest}"
+        cls.k2 = st.load_k2()
 
     def wav(self, name, x):
         p = self.dir / name
@@ -57,7 +58,6 @@ class ScoreTrackTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             st.score_grid({"tempo_bpm": 120.0, "meter": [3, 4], "total_bars": 2})
 
-    @unittest.skipUnless(HAVE_K2, "final K2 model missing")
     def test_events_shape_and_bars(self):
         x = music(64)
         x[bars_slice(20, 24)] *= 10 ** (-20 / 20)        # dropout: bars 20-23 at -20 dB
@@ -82,7 +82,6 @@ class ScoreTrackTest(unittest.TestCase):
         self.assertEqual(fz[0]["strength"], 1.0)  # an exact loop
         self.assertEqual(res["summary"]["bars"], 64)
 
-    @unittest.skipUnless(HAVE_K2, "final K2 model missing")
     def test_deterministic(self):
         x = music(48, seed=1)
         x[bars_slice(30, 34)] *= 0.05
@@ -90,7 +89,6 @@ class ScoreTrackTest(unittest.TestCase):
         a, b = st.dumps(self.score(p, 48)), st.dumps(self.score(p, 48))
         self.assertEqual(a, b)
 
-    @unittest.skipUnless(HAVE_K2, "final K2 model missing")
     def test_short_track_has_no_jumps_and_says_so(self):
         p = self.wav("short.wav", music(8))
         res = self.score(p, 8)
@@ -98,13 +96,11 @@ class ScoreTrackTest(unittest.TestCase):
         self.assertEqual(res["summary"]["jump_events"], 0)
         self.assertTrue(any("K2 context" in n for n in res["notes"]))
 
-    @unittest.skipUnless(HAVE_K2, "final K2 model missing")
     def test_silent_mix_is_one_dropout(self):
         p = self.wav("silent.wav", np.zeros((16 * 4 * BEAT, 2), np.float32))
         res = self.score(p, 16)
         self.assertEqual(res["events"], [{"type": "dropout", "bar": 0, "duration_bars": 16, "strength": 1.0}])
 
-    @unittest.skipUnless(HAVE_K2, "final K2 model missing")
     def test_cli(self):
         p = self.wav("cli.wav", music(8, seed=2))
         s = self.dir / "score.json"

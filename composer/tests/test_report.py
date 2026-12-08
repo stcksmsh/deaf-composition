@@ -82,8 +82,9 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(rep["events_not_shown"], 0)
         self.assertIn(report.FREEZE_SENTENCE, txt)
 
-    @unittest.skipUnless(report.CRITIC_PY.exists() and K2_FINAL.exists(), "critic venv or K2 model missing")
     def test_run_critic_subprocess(self):
+        self.assertTrue(report.CRITIC_PY.exists(), f"critic venv missing: {report.CRITIC_PY}")
+        self.assertTrue(K2_FINAL.exists(), f"K2 model missing: {K2_FINAL}")
         d = Path(tempfile.mkdtemp())
         rng = np.random.default_rng(0)
         write_wav(d / "mix.wav", 0.1 * rng.standard_normal(16 * SR))  # 8 bars at 120 bpm
