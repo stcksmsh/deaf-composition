@@ -47,7 +47,7 @@ against the scores of `composer/cuescore`'s `techno_132.cue` and `ambient_80.cue
 | `track <name>` | Track name. Required, once. |
 | `tempo <bpm>` | Must equal the cue score's `tempo_bpm`. |
 | `motif <name> <steps...>` | A melodic pattern voices can reuse. At most one. |
-| `voice <name> <composite> [level <dB>] [row <row>]` | A voice: one of `analog-voice`, `drum-kit`, `sequenced-part`, `sequenced-part-sub`, or `raw`. 1 to 8 voices. `level` is its mixer level, -60dB..0dB (default 0dB). A `drum-kit` voice needs `row` (`kick snare clap chat ohat tom perc1 perc2`) and plays only that row. |
+| `voice <name> <composite> [level <dB>] [row <row>]` | A voice: one of `analog-voice`, `drum-kit`, `sequenced-part`, `sequenced-part-sub`, or `raw`. 1 to 8 voices. `level` is its mixer level, -60dB..0dB (default 0dB). A `drum-kit` voice needs `row` (`kick snare clap chat ohat tom`) and plays only that row. Rows `perc1` and `perc2` are an error: the pinned kit has no drum voice on them and they render silence (QUESTIONS.md). |
 | `macro m<1-8> <target> <lo>..<hi> [<target> <lo>..<hi>]...` | A macro knob driving 1 to 16 params. A target is `<voice>.<control>`, `<voice>.<n>.<param>` for a raw voice, or `<bus>.<control>`. The param rests at `lo`; the knob's full turn reaches `hi`, following the param's taper. `hi` below `lo` sweeps down. |
 | `bank <cue> <voice> <A\|B\|C>` | The pattern bank `voice` plays in `cue` (name or index). A voice plays bank A in every cue that lists it unless told otherwise, and the all-rest bank D in every cue that does not. |
 | `bus <glue\|space\|sum> <control> <value>` | Sets a mix bus control. |
@@ -108,7 +108,10 @@ Level fades and tone moves are written in the cue score (`fade` and `tone`), not
 spend none of `m1`..`m8`. For each voice the score ramps, the compiler adds a `macro`
 module after every other module: its `m1` drives the voice's mixer level, which then rests
 at 0 and reaches the voice's `level` at a full turn, and its `m2` drives the voice's tone
-control (`cutoff`, `tone` or `bus-tone`) over its whole range from the bottom. Each knob
+control (`cutoff`, `tone` or `bus-tone`) from a floor at 0 to the top at 1. The floor is
+the bottom of the range, except a `drum-kit`'s `bus-tone`, which stops at 4kHz: it is a
+lowpass over the clap, hats and snare, and at 20Hz a closed hat rendered at -96.7 dBFS peak
+(-28.7 at 20kHz); at 4kHz it renders at -40.3 dBFS. Each knob
 rests at the score's first `from` for it. A stem silences the other voices' fade routes as
 well as their mixer levels. Two `drum-kit` voices may both play `row kick`, so a score can
 crossfade them:

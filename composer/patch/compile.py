@@ -14,6 +14,9 @@ BUSES = {"glue": "glue-bus", "space": "space", "sum": "stereo-sum"}
 # every hat in Phase 1. A patch that does not set `bus glue tone` gets it fully open.
 GLUE_TONE_HZ = 20000.0
 DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom", "perc1", "perc2")
+# drum.grid has 8 rows, but kabl's drum-kit composite (3443dc64) cables only the first six to
+# a voice: rows perc1 and perc2 trigger nothing and render silence (QUESTIONS.md).
+UNWIRED_ROWS = ("perc1", "perc2")
 DRUM_CHANCES = (100, 75, 50, 25)  # drum.grid's CHANCE table, by code index
 RATES = {"1/16": 1, "1/8": 2, "1/4": 4, "1/2": 8}  # clock.div of the 16th-note clock
 STEP_COUNTS = (8, 16)
@@ -27,6 +30,10 @@ ROUTE_AMOUNT = (-1.0, 1.0, 0.25, "", "Linear")
 X_STEP = 210.0
 # The control a cue score's `tone` lane moves, per voice composite.
 TONE = {"analog-voice": "cutoff", "drum-kit": "bus-tone", "sequenced-part": "tone", "sequenced-part-sub": "tone"}
+# Where a `tone` lane at 0 leaves the control, when not at the bottom of its knob travel. The
+# drum-kit's bus-tone is a lowpass over its clap, hats and snare: at 20 Hz a closed hat
+# rendered at -96.7 dBFS peak (-28.7 at 20 kHz); at 4 kHz, -40.3.
+TONE_FLOOR = {"drum-kit": 4000.0}
 LANES = ("fade", "tone")  # composer.cuescore's lanes, driven by outputs m1 and m2 of a voice's lane macro
 HELD_GAIN = "the output vca's gain is 0 so the rest bank D is silent; the compiler sets it, open the vca through its cv"
 
@@ -254,6 +261,10 @@ class Compiler:
         drum = v.composite == "drum-kit"
         if drum and v.row not in DRUM_ROWS:
             self.err(v.line, "row", f"a drum-kit voice names its row: one of {', '.join(DRUM_ROWS)}")
+        elif drum and v.row in UNWIRED_ROWS:
+            playable = ", ".join(r for r in DRUM_ROWS if r not in UNWIRED_ROWS)
+            self.err(v.line, "row", f"row {v.row} has no drum voice in the drum-kit composite and would "
+                                    f"render silence; use one of {playable}")
         if not drum and v.row is not None:
             self.err(v.line, "row", "only a drum-kit voice has a row")
         if v.gate:
@@ -783,7 +794,8 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
 def automate(c, voices, meta, snap_targets, y):
     """Give every voice the cue score ramps a lane macro: output m1 routed to its mixer level
     (fade), m2 to its tone control (tone). A fade scales the voice's level, 0 silent to 1 its
-    `level`; a tone ramp sweeps the control's whole knob travel. Each knob rests at the
+    `level`; a tone ramp sweeps the control's knob travel from its TONE_FLOOR (else the
+    bottom) at 0 to the top at 1. Each knob rests at the
     score's first `from` for its lane. Returns {voice: {"module": id, lane: route cable id}}."""
     p = c.patch
     lanes = {}
@@ -809,9 +821,11 @@ def automate(c, voices, meta, snap_targets, y):
             if first is not None:
                 c.err(first, ctl, f"{what} also drives '{name}.{ctl}'; a param is set in one place only")
                 continue
-            lo = c.info(ref)[0][0]
-            c.write(ref, lo, b.line, ctl)
-            amount = 1.0
+            lo, hi, _, _, taper = c.info(ref)[0]
+            floor = TONE_FLOOR.get(b.package, lo)
+            c.write(ref, floor, b.line, ctl)
+            # Modulation adds in knob travel: this amount takes the lane's 1 to the top.
+            amount = 1.0 - units.to_norm(floor, lo, hi, taper)
         e = lanes.get(name)
         if e is None:
             e = lanes[name] = {"module": p.add("macro", 24 + X_STEP * (7 + len(lanes)), y)}

@@ -84,7 +84,7 @@ Every event is `at <bar> <event>`, with `0 <= bar < bars`.
 | `at 0 cue A1` | launch cue A1 on this downbeat |
 | `at 12 m1 0.2->0.8 over 4 bars exp` | ramp macro 1 (m1-m8) from 0.2 to 0.8 over bars 12-15; curve `lin`, `exp`, `log` or `smooth`; spaces around `->` are allowed |
 | `at 4 fade bass 0->1 over 4 bars lin` | ramp voice `bass`'s level: 0 is silent, 1 is the `level` its patch gives it; same values, curves and lengths as a macro ramp, no macro spent |
-| `at 8 tone bass 0.2->0.9 over 8 bars smooth` | ramp voice `bass`'s tone control along its whole knob travel, 0 at the bottom, 1 at the top: `cutoff` of an `analog-voice`, `tone` of a `sequenced-part`, `bus-tone` of a `drum-kit` (a raw voice has none) |
+| `at 8 tone bass 0.2->0.9 over 8 bars smooth` | ramp voice `bass`'s tone control along its knob travel, 0 at the bottom, 1 at the top: `cutoff` of an `analog-voice`, `tone` of a `sequenced-part`, `bus-tone` of a `drum-kit` (a raw voice has none). A `drum-kit`'s 0 is 4kHz, not 20Hz, so its hats stay audible (docs/patch-dsl.md) |
 | `at 24 morph pad bright over 8 beats` | morph voice `pad` to snapshot `bright` over 8 beats; at most 16 beats, kabl's longest morph |
 | `at 64 hard_cut "drop falls straight into the outro"` | mark an unprepared boundary on purpose; the reason is required |
 

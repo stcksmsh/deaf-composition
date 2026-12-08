@@ -36,8 +36,16 @@ source are in `composer/pricing.py`.
   `responses/<request_sha256>.json` next to it. A malformed ledger line raises, naming
   the line.
 - The system block is marked `cache_control: ephemeral` (5-minute cache); it must be at
-  least 512 tokens on these models to be cached. No retries: a failed call still
-  writes a line (with the usage the error reported, if any) and re-raises.
+  least 512 tokens on these models to be cached. A failed call still writes a line
+  (with the usage the error reported, if any) and re-raises, with no retry. An
+  interrupted stream is a failed call; its partial text is never used.
+- Calls stream, so `max_tokens` may be large. The models think before they answer and
+  thinking counts against `max_tokens`. A response with no answer text writes a line
+  with `error: no answer text (stop_reason ...)` and is retried once with
+  `output_config: {"effort": "low"}` (the 5.5 models refuse a thinking `budget_tokens`).
+  The retry gets its own line and budget check; a second empty answer raises
+  `CallFailed` with that stop reason. Each line records `thinking_tokens`, which are
+  billed inside `output_tokens`.
 
 ## Mix and master
 
