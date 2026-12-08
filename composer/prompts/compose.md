@@ -16,6 +16,11 @@ Rules:
 - Use per-step probability (`n?p`, `x?p`) and banks B/C for variation, snapshots with
   morphs for timbre changes, and macros ramped in the score for builds. Every macro the
   score ramps must be declared in the patch.
+- The `space` bus (echo, then room) is on every voice, drums included, and is dry unless
+  the patch sets it. `sync` locks the echo to the tempo (default a dotted 1/8); `bus space
+  time` plays a free time instead. `space.echo`, `space.room`, `space.feedback` and
+  `space.decay` are macro targets (`macro m3 space.echo 0%..35%`) the score can ramp: wet in
+  a breakdown, an echo throw into a drop, dry under a busy groove.
 - Mixer levels leave headroom: the mix's true peak must stay below -0.5 dBTP.
 - Every roster voice must sound in at least one cue.
 
