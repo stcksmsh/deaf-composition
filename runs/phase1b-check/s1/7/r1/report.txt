@@ -1,0 +1,60 @@
+Gate: PASS
+Critic over 104 bars: 1 freeze (10 bars), 0 dropout, 0 jump
+- freeze at bar 70 for 10 bars, strength 0.73
+freeze = N bars without change; intended or not is your call.
+Mix over 104 bars: -14 LUFS integrated, short-term max -12.4 LUFS, loudness range 2.5 LU, true peak -1 dBTP, sample peak -1.1 dBFS.
+Columns: LUFS = loudness; peak = sample peak dBFS; crest = peak over RMS, dB; band levels dB (sub 20-60, low 60-250, lowmid 250-500, mid 500-2000, high 2000-6000, air 6000-20000 Hz; floor -90); centroid = spectral centroid Hz; width = side share of the energy (0 mono, 0.5 unrelated channels); onsets per bar; - = not measurable.
+Sections (stmax = loudest 3 s, LUFS; TP = true peak dBTP; short = under 3 s):
+section    stmax   TP  LUFS peak crest   sub   low lowmid   mid  high   air centroid width onsets
+intro 0-8  -20.2 -4.2 -20.2 -4.2  17.2   -24   -26  -33.4 -38.8   -42 -44.8      185     0      5
+bass 8-32  -13.7 -1.2 -14.6 -1.2  13.8 -21.6 -16.3  -31.4 -34.7 -41.9 -39.5      139     0   10.9
+lead 32-64 -12.9   -1 -13.3 -1.1    13 -21.6 -15.7  -26.3 -26.6   -35 -38.7      208     0   14.7
+cut 64-80  -12.4 -1.1 -13.1 -1.1  12.8 -24.2   -15  -26.4 -26.3 -35.9 -45.6      174     0   14.9
+end 80-104 -13.1 -1.1 -14.6 -1.1  14.1 -21.9 -16.8  -28.7 -29.3 -38.3 -39.3      183     0     12
+Every 4 bars (bar = the block's first bar):
+bar  LUFS peak crest   sub   low lowmid   mid  high   air centroid width onsets
+0   -20.3 -4.2  17.2 -23.9   -26  -33.5 -38.9 -41.9   -51      152     0      5
+4   -20.2 -4.2  17.2   -24 -26.2  -33.5   -39 -42.1 -42.3      221     0      5
+8     -17 -2.2  15.2 -22.7 -19.4  -32.9 -38.4 -42.1 -39.6      172     0      7
+12  -14.4 -2.2  12.5 -21.3 -15.9  -32.2 -37.5 -41.8 -39.1      134     0    8.8
+16  -14.4 -1.7  13.1 -21.3   -16  -32.1 -36.7 -42.1 -39.3      133     0   11.5
+20  -14.4 -1.7  12.9 -21.4   -16  -32.1 -36.5 -41.6 -39.1      135     0   11.2
+24  -14.3 -1.8  12.8 -21.3 -15.8  -31.6 -35.8 -42.7 -40.2      125     0   11.8
+28    -14 -1.2  13.3 -21.4 -15.8  -29.2 -30.2   -41 -39.6      150     0   15.2
+32  -13.7 -1.6  12.7 -21.5 -15.8  -28.3 -27.8 -37.4 -39.5      176     0   16.2
+36  -13.2 -1.1  12.9 -21.6 -15.5  -26.9 -26.5 -35.2 -39.5      199     0   14.5
+40  -13.3 -1.1  12.9 -21.6 -15.6  -27.1 -26.6 -35.3 -39.2      200     0   14.2
+44  -13.2 -1.1  12.9 -21.5 -15.5  -26.8 -26.8   -35   -38      212     0   15.2
+48  -13.1 -1.1  12.8 -21.6 -15.7  -25.6 -26.1 -34.3 -38.6      216     0   14.5
+52  -13.1 -1.1  12.9 -21.6 -15.7  -25.7   -26 -34.2 -37.9      226     0   14.8
+56  -13.2 -1.1  12.9 -21.6 -15.8  -25.6 -26.1 -34.3 -38.5      219     0   14.2
+60  -13.6 -1.1  13.3 -21.7 -16.3  -25.6 -26.8 -34.8 -38.6      221     0   13.5
+64  -12.8 -1.1  12.7 -24.7 -14.9  -25.4 -26.2 -35.2 -44.8      183     0   13.8
+68  -13.1 -2.4  11.5 -24.2   -15  -26.5 -26.4 -35.9 -45.8      174     0   15.2
+72  -13.1 -1.9    12   -24   -15  -26.8 -26.2 -36.1 -45.8      173     0   15.5
+76  -13.2 -1.7  12.3 -23.9 -15.1  -27.2 -26.5 -36.4   -46      168     0   15.2
+80  -13.4 -1.1    13 -21.5 -15.8  -26.1 -26.7 -35.2 -38.2      212     0   14.8
+84  -13.7 -1.1  13.2 -21.6 -15.8  -28.4 -27.7 -37.1 -39.1      182     0     16
+88    -15 -1.1  14.6 -22.1 -17.4  -29.5 -29.7 -38.8 -39.2      192     0     11
+92  -15.1 -1.2  14.6   -22 -17.5  -29.7 -29.8 -39.2 -39.7      183     0   10.2
+96  -15.2 -1.9  13.9 -22.1 -17.5  -29.7 -30.9 -41.3 -40.2      166     0     10
+100 -15.4 -2.3  13.6   -22 -17.4  -31.1 -35.1 -42.2 -39.6      152     0    9.8
+Spectral change between consecutive 8-bar blocks, mean dB difference over 24 bands 30 Hz-16 kHz (bar N: the block from N against the one before): 8: 2.5, 16: 0.5, 24: 1.7, 32: 2.9, 40: 0.6, 48: 0.6, 56: 0.3, 64: 2.4, 72: 0.5, 80: 2.4, 88: 1.7, 96: 1.5
+Voices per section: LUFS, centroid Hz, then each band's share of all stems' energy in that band, % (sub low lowmid mid high air); - = under the -70 LUFS gate.
+- intro 0: bass -; cowbell -; kick -27.2 109Hz 100 98 98 98 3 0; lead -; snare -37.4 3927Hz 0 2 2 2 97 100
+- bass 8: bass -22.7 87Hz 44 89 36 52 5 0; cowbell -47.3 641Hz 0 0 0 8 0 0; kick -27.2 110Hz 56 11 62 39 3 0; lead -; snare -35.4 6426Hz 0 0 1 1 92 100
+- lead 32: bass -21.8 137Hz 45 86 39 60 29 1; cowbell -47.3 641Hz 0 0 0 2 0 0; kick -27.2 110Hz 55 9 19 6 1 0; lead -29.1 635Hz 0 4 41 33 52 19; snare -35.4 6434Hz 0 0 0 0 18 80
+- cut 64: bass -20.5 144Hz 100 98 64 76 52 7; cowbell -47.4 642Hz 0 0 0 2 0 0; kick -51.1 69Hz 0 0 0 0 0 0; lead -31 725Hz 0 2 36 23 48 93; snare -60.5 2236Hz 0 0 0 0 0 0
+- end 80: bass -23 130Hz 40 87 50 76 39 1; cowbell -47.3 641Hz 0 0 0 1 0 0; kick -27.2 110Hz 60 12 34 11 1 0; lead -31 766Hz 0 1 15 11 21 7; snare -35.4 6424Hz 0 0 1 0 39 92
+Kick ducking (kick): duck = a voice's low band (under 250 Hz) in the 50 ms after each kick onset against 50 ms midway to the next, dB (negative = it dips for the kick); vs kick = that voice's low band against the kick's in those 50 ms, dB.
+- intro 0 (kick 3 onsets/bar): snare duck -16.1 vs kick -65.9
+- bass 8 (kick 3 onsets/bar): bass duck -3.2 vs kick -5.8; cowbell duck -12.8 vs kick -71.8; snare duck -4.3 vs kick -53.7
+- lead 32 (kick 3.3 onsets/bar): bass duck -2.5 vs kick -4.3; cowbell duck -7.3 vs kick -64.5; lead duck 1.5 vs kick -15.3; snare duck -1.4 vs kick -50.4
+- cut 64 (kick 0.1 onsets/bar): no other voice sounding
+- end 80 (kick 3 onsets/bar): bass duck -1.8 vs kick -4.8; cowbell duck -12.9 vs kick -73.8; lead duck -1.1 vs kick -25.2; snare duck -5 vs kick -54.3
+Entries and exits: bars on-off (a bar is on when its RMS is above -60 dBFS), rise and fall in bars (from 40 dB under the voice's level, at least -60 dBFS, to within 3 dB of it), and that level in and out, dBFS: the loudest bar of the run's first 8 bars, and of its last 8.
+- bass: 8-104 rise 2 fall 0 level -22.9 -24.3
+- cowbell: 16-90 rise 0 fall 0 level -50.9 -50.9
+- kick: 0-65 rise 0 fall 0.75 level -28.7 -27.8; 80-104 rise 0 fall 0.25 level -28.7 -28.7
+- lead: 33-87 rise 2 fall 2.75 level -31.8 -32.5
+- snare: 0-64 rise 0 fall 0 level -44.3 -42.6; 80-104 rise 0 fall 0 level -42.4 -42.5

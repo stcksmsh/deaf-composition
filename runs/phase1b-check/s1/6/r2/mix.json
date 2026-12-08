@@ -1,0 +1,7 @@
+{
+  "voices": {
+    "stab": {"duck": {"amount_db": 7}, "hp_hz": 250},
+    "chat": {"pan": 0.15},
+    "lead": {"pan": -0.15}
+  }
+}

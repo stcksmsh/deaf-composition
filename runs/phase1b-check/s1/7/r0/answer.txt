@@ -1,0 +1,142 @@
+```patch
+track s1-7
+tempo 132
+
+motif line 0 . 3 5 . 7 . 5 3 . . 0 . -2 . .
+
+voice kick drum-kit level -6dB row kick
+  A x . . x . . . . . . x . . . . .
+  set kick-drive 12dB
+  set kick-tune 50Hz
+  set kick-decay 320ms
+
+voice snare drum-kit level -8dB row snare
+  A . . . . x . . . . . . . x . . x?25
+  set snare-decay 180ms
+
+voice cowbell drum-kit level -14dB row tom
+  A . . x . . . . x . . . . . x . .
+  set tom-tune 500Hz
+
+voice bass sequenced-part-sub level -8dB
+  A 0 0 0 12 0 0 0 0 0 0 0 12 0 0 0 0
+  set transpose 2st
+  set wave square
+  set attack 2ms
+  set decay 150ms
+  set sustain 0.6
+  set release 80ms
+  gate 50%
+
+voice lead analog-voice level -10dB
+  A motif line
+  B motif line 7
+  set wave-1 saw
+  set wave-2 saw
+  set mix-2 0
+  set octave-1 D3
+  set octave-2 D3
+  set unison 2
+  set detune 12ct
+  set cutoff 3kHz
+  set amp-attack 5ms
+  set amp-decay 200ms
+  set amp-sustain 0.5
+  set amp-release 150ms
+  snapshot open cutoff 7kHz
+
+macro m1 bass.tone 300Hz..3.5kHz
+macro m2 lead.resonance 0.2..0.8
+macro m3 space.echo 0%..30%
+
+bank c_lead2 lead B
+bank c_cut lead B
+bank c_back lead B
+
+bus space room 6%
+```
+
+```cue
+# 132 bpm, 104 bars
+tempo 132
+meter 4/4
+bars 104
+seed 1
+roster kick snare cowbell bass lead
+
+cue c_intro:  kick snare
+cue c_bass:   kick snare bass
+cue c_cow:    kick snare cowbell bass
+cue c_lead:   kick snare cowbell bass lead
+cue c_lead2:  kick snare cowbell bass lead
+cue c_cut:    cowbell bass lead
+cue c_back:   kick snare cowbell bass lead
+cue c_nolead: kick snare cowbell bass
+cue c_nocow:  kick snare bass
+
+section intro 0 8
+section bass  8 24
+section lead  32 32
+section cut   64 16
+section end   80 24
+
+at 0   cue c_intro
+at 4   tone snare 0.3->1 over 4 bars smooth
+at 8   cue c_bass
+at 8   fade bass 0->1 over 4 bars exp
+at 16  cue c_cow
+at 16  fade cowbell 0->1 over 2 bars lin
+at 24  m1 0->1 over 8 bars exp
+at 32  cue c_lead
+at 32  fade lead 0->1 over 4 bars exp
+at 48  cue c_lead2
+at 48  morph lead open over 16 beats
+at 60  m3 0->1 over 4 bars lin
+at 64  cue c_cut
+at 64  m3 1->0 over 8 bars lin
+at 72  m2 0->1 over 8 bars smooth
+at 80  cue c_back
+at 84  fade lead 1->0 over 4 bars log
+at 88  cue c_nolead
+at 90  fade cowbell 1->0 over 2 bars lin
+at 92  cue c_nocow
+at 96  m1 1->0 over 8 bars lin
+```
+
+```intent
+{
+  "sections": [
+    {"name": "intro", "voices": ["kick", "snare"], "loudness_lu": -3.5, "density": 5, "emphasis": "sub"},
+    {"name": "bass", "voices": ["kick", "snare", "bass", "cowbell"], "loudness_lu": -1, "density": 11, "emphasis": "low"},
+    {"name": "lead", "voices": ["kick", "snare", "bass", "cowbell", "lead"], "loudness_lu": 1.5, "density": 13, "emphasis": "low"},
+    {"name": "cut", "voices": ["bass", "cowbell", "lead"], "loudness_lu": -0.5, "density": 11, "emphasis": "low"},
+    {"name": "end", "voices": ["kick", "snare", "bass"], "loudness_lu": -0.5, "density": 10, "emphasis": "low"}
+  ],
+  "voices": [
+    {"voice": "kick", "runs": [
+      {"enter": 0, "exit": 64, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 80, "exit": 104, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "snare", "runs": [
+      {"enter": 0, "exit": 64, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 80, "exit": 104, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "cowbell", "runs": [{"enter": 16, "exit": 92, "rise_bars": 2, "fall_bars": 2}]},
+    {"voice": "bass", "runs": [{"enter": 8, "exit": 104, "rise_bars": 4, "fall_bars": 0}]},
+    {"voice": "lead", "runs": [{"enter": 32, "exit": 88, "rise_bars": 4, "fall_bars": 4}]}
+  ],
+  "payoff": {"bar": 80, "loudness_lu": 3, "density": 4, "band": "sub", "band_db": 6},
+  "tolerance": {"plays": 8, "loudness_lu": 2, "density": 5, "emphasis_db": 6, "enter_bar": 2,
+                "exit_bar": 2, "rise_bars": 2, "fall_bars": 2, "payoff_lu": 2, "payoff_density": 3,
+                "payoff_band_db": 4}
+}
+```
+
+```mix
+{
+  "voices": {
+    "cowbell": {"pan": -0.3},
+    "lead": {"pan": 0.15}
+  }
+}
+```
+
+STATUS: revise

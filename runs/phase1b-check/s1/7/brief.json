@@ -1,0 +1,84 @@
+{
+  "id": "s1-7",
+  "slate": "s1",
+  "index": 7,
+  "run_id": "phase1b-slate/s1/7",
+  "tempo_bpm": 132,
+  "groove": "electro-break",
+  "key": "D aeolian",
+  "root": "D",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 8,
+      "plan": "kick on steps 1, 4, 11 and snare on 5, 13 from bar 0"
+    },
+    {
+      "name": "bass",
+      "bars": 24,
+      "plan": "bass enters at bar 8; cowbell enters at bar 16 on steps 3, 8, 14; m1 raises bass tone over bars 24-31"
+    },
+    {
+      "name": "lead",
+      "bars": 32,
+      "plan": "lead enters at bar 32 playing the motif; lead switches to bank B at bar 48"
+    },
+    {
+      "name": "cut",
+      "bars": 16,
+      "plan": "kick and snare exit at bar 64; m2 raises lead resonance over bars 72-79; kick and snare return at bar 80"
+    },
+    {
+      "name": "end",
+      "bars": 24,
+      "plan": "lead exits at bar 88; cowbell exits at bar 92; m1 lowers bass tone over bars 96-103"
+    }
+  ],
+  "motif": {
+    "name": "line",
+    "steps": "0 . 3 5 . 7 . 5 3 . . 0 . -2 . .",
+    "voice": "lead"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "steps 1, 4, 11, kick-drive 12dB"
+    },
+    {
+      "voice": "snare",
+      "composite": "drum-kit",
+      "row": "snare",
+      "part": "steps 5 and 13, step 16 at 25%"
+    },
+    {
+      "voice": "cowbell",
+      "composite": "drum-kit",
+      "row": "tom",
+      "part": "steps 3, 8, 14, tom-tune 500Hz"
+    },
+    {
+      "voice": "bass",
+      "composite": "sequenced-part-sub",
+      "part": "16ths on the root with note 12 on steps 4 and 12, square, tone on m1"
+    },
+    {
+      "voice": "lead",
+      "composite": "analog-voice",
+      "part": "saw plays the motif, resonance on m2; bank B shifts it up 7 semitones"
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "bass tone",
+      "use": "300Hz to 3.5kHz over bars 24-31; back to 300Hz over bars 96-103"
+    },
+    {
+      "macro": "m2",
+      "target": "lead resonance",
+      "use": "0.2 to 0.8 over bars 72-79"
+    }
+  ]
+}

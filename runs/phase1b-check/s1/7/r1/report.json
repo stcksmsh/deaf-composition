@@ -1,0 +1,1108 @@
+{
+  "gate": {
+    "pass": true,
+    "failures": []
+  },
+  "bars": 104,
+  "counts": {
+    "freeze": 1,
+    "dropout": 0,
+    "jump": 0
+  },
+  "freeze_bars": 10,
+  "notes": [],
+  "events": [
+    {
+      "type": "freeze",
+      "bar": 70,
+      "duration_bars": 10,
+      "strength": 0.73
+    }
+  ],
+  "freeze_note": "freeze = N bars without change; intended or not is your call.",
+  "features": {
+    "bands_hz": {
+      "air": [
+        6000,
+        20000
+      ],
+      "high": [
+        2000,
+        6000
+      ],
+      "low": [
+        60,
+        250
+      ],
+      "lowmid": [
+        250,
+        500
+      ],
+      "mid": [
+        500,
+        2000
+      ],
+      "sub": [
+        20,
+        60
+      ]
+    },
+    "bar_seconds": 1.818182,
+    "block_bars": 4,
+    "change_bars": 8,
+    "mix": {
+      "blocks": [
+        {
+          "bands_db": {
+            "air": -51.0,
+            "high": -41.9,
+            "low": -26.0,
+            "lowmid": -33.5,
+            "mid": -38.9,
+            "sub": -23.9
+          },
+          "bar": 0,
+          "centroid_hz": 152,
+          "crest_db": 17.2,
+          "lufs": -20.3,
+          "onsets_per_bar": 5.0,
+          "peak_dbfs": -4.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -42.3,
+            "high": -42.1,
+            "low": -26.2,
+            "lowmid": -33.5,
+            "mid": -39.0,
+            "sub": -24.0
+          },
+          "bar": 4,
+          "centroid_hz": 221,
+          "crest_db": 17.2,
+          "lufs": -20.2,
+          "onsets_per_bar": 5.0,
+          "peak_dbfs": -4.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.6,
+            "high": -42.1,
+            "low": -19.4,
+            "lowmid": -32.9,
+            "mid": -38.4,
+            "sub": -22.7
+          },
+          "bar": 8,
+          "centroid_hz": 172,
+          "crest_db": 15.2,
+          "lufs": -17.0,
+          "onsets_per_bar": 7.0,
+          "peak_dbfs": -2.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.1,
+            "high": -41.8,
+            "low": -15.9,
+            "lowmid": -32.2,
+            "mid": -37.5,
+            "sub": -21.3
+          },
+          "bar": 12,
+          "centroid_hz": 134,
+          "crest_db": 12.5,
+          "lufs": -14.4,
+          "onsets_per_bar": 8.8,
+          "peak_dbfs": -2.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.3,
+            "high": -42.1,
+            "low": -16.0,
+            "lowmid": -32.1,
+            "mid": -36.7,
+            "sub": -21.3
+          },
+          "bar": 16,
+          "centroid_hz": 133,
+          "crest_db": 13.1,
+          "lufs": -14.4,
+          "onsets_per_bar": 11.5,
+          "peak_dbfs": -1.7,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.1,
+            "high": -41.6,
+            "low": -16.0,
+            "lowmid": -32.1,
+            "mid": -36.5,
+            "sub": -21.4
+          },
+          "bar": 20,
+          "centroid_hz": 135,
+          "crest_db": 12.9,
+          "lufs": -14.4,
+          "onsets_per_bar": 11.2,
+          "peak_dbfs": -1.7,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -40.2,
+            "high": -42.7,
+            "low": -15.8,
+            "lowmid": -31.6,
+            "mid": -35.8,
+            "sub": -21.3
+          },
+          "bar": 24,
+          "centroid_hz": 125,
+          "crest_db": 12.8,
+          "lufs": -14.3,
+          "onsets_per_bar": 11.8,
+          "peak_dbfs": -1.8,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.6,
+            "high": -41.0,
+            "low": -15.8,
+            "lowmid": -29.2,
+            "mid": -30.2,
+            "sub": -21.4
+          },
+          "bar": 28,
+          "centroid_hz": 150,
+          "crest_db": 13.3,
+          "lufs": -14.0,
+          "onsets_per_bar": 15.2,
+          "peak_dbfs": -1.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.5,
+            "high": -37.4,
+            "low": -15.8,
+            "lowmid": -28.3,
+            "mid": -27.8,
+            "sub": -21.5
+          },
+          "bar": 32,
+          "centroid_hz": 176,
+          "crest_db": 12.7,
+          "lufs": -13.7,
+          "onsets_per_bar": 16.2,
+          "peak_dbfs": -1.6,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.5,
+            "high": -35.2,
+            "low": -15.5,
+            "lowmid": -26.9,
+            "mid": -26.5,
+            "sub": -21.6
+          },
+          "bar": 36,
+          "centroid_hz": 199,
+          "crest_db": 12.9,
+          "lufs": -13.2,
+          "onsets_per_bar": 14.5,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.2,
+            "high": -35.3,
+            "low": -15.6,
+            "lowmid": -27.1,
+            "mid": -26.6,
+            "sub": -21.6
+          },
+          "bar": 40,
+          "centroid_hz": 200,
+          "crest_db": 12.9,
+          "lufs": -13.3,
+          "onsets_per_bar": 14.2,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -38.0,
+            "high": -35.0,
+            "low": -15.5,
+            "lowmid": -26.8,
+            "mid": -26.8,
+            "sub": -21.5
+          },
+          "bar": 44,
+          "centroid_hz": 212,
+          "crest_db": 12.9,
+          "lufs": -13.2,
+          "onsets_per_bar": 15.2,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -38.6,
+            "high": -34.3,
+            "low": -15.7,
+            "lowmid": -25.6,
+            "mid": -26.1,
+            "sub": -21.6
+          },
+          "bar": 48,
+          "centroid_hz": 216,
+          "crest_db": 12.8,
+          "lufs": -13.1,
+          "onsets_per_bar": 14.5,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -37.9,
+            "high": -34.2,
+            "low": -15.7,
+            "lowmid": -25.7,
+            "mid": -26.0,
+            "sub": -21.6
+          },
+          "bar": 52,
+          "centroid_hz": 226,
+          "crest_db": 12.9,
+          "lufs": -13.1,
+          "onsets_per_bar": 14.8,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -38.5,
+            "high": -34.3,
+            "low": -15.8,
+            "lowmid": -25.6,
+            "mid": -26.1,
+            "sub": -21.6
+          },
+          "bar": 56,
+          "centroid_hz": 219,
+          "crest_db": 12.9,
+          "lufs": -13.2,
+          "onsets_per_bar": 14.2,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -38.6,
+            "high": -34.8,
+            "low": -16.3,
+            "lowmid": -25.6,
+            "mid": -26.8,
+            "sub": -21.7
+          },
+          "bar": 60,
+          "centroid_hz": 221,
+          "crest_db": 13.3,
+          "lufs": -13.6,
+          "onsets_per_bar": 13.5,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -44.8,
+            "high": -35.2,
+            "low": -14.9,
+            "lowmid": -25.4,
+            "mid": -26.2,
+            "sub": -24.7
+          },
+          "bar": 64,
+          "centroid_hz": 183,
+          "crest_db": 12.7,
+          "lufs": -12.8,
+          "onsets_per_bar": 13.8,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -45.8,
+            "high": -35.9,
+            "low": -15.0,
+            "lowmid": -26.5,
+            "mid": -26.4,
+            "sub": -24.2
+          },
+          "bar": 68,
+          "centroid_hz": 174,
+          "crest_db": 11.5,
+          "lufs": -13.1,
+          "onsets_per_bar": 15.2,
+          "peak_dbfs": -2.4,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -45.8,
+            "high": -36.1,
+            "low": -15.0,
+            "lowmid": -26.8,
+            "mid": -26.2,
+            "sub": -24.0
+          },
+          "bar": 72,
+          "centroid_hz": 173,
+          "crest_db": 12.0,
+          "lufs": -13.1,
+          "onsets_per_bar": 15.5,
+          "peak_dbfs": -1.9,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -46.0,
+            "high": -36.4,
+            "low": -15.1,
+            "lowmid": -27.2,
+            "mid": -26.5,
+            "sub": -23.9
+          },
+          "bar": 76,
+          "centroid_hz": 168,
+          "crest_db": 12.3,
+          "lufs": -13.2,
+          "onsets_per_bar": 15.2,
+          "peak_dbfs": -1.7,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -38.2,
+            "high": -35.2,
+            "low": -15.8,
+            "lowmid": -26.1,
+            "mid": -26.7,
+            "sub": -21.5
+          },
+          "bar": 80,
+          "centroid_hz": 212,
+          "crest_db": 13.0,
+          "lufs": -13.4,
+          "onsets_per_bar": 14.8,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.1,
+            "high": -37.1,
+            "low": -15.8,
+            "lowmid": -28.4,
+            "mid": -27.7,
+            "sub": -21.6
+          },
+          "bar": 84,
+          "centroid_hz": 182,
+          "crest_db": 13.2,
+          "lufs": -13.7,
+          "onsets_per_bar": 16.0,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.2,
+            "high": -38.8,
+            "low": -17.4,
+            "lowmid": -29.5,
+            "mid": -29.7,
+            "sub": -22.1
+          },
+          "bar": 88,
+          "centroid_hz": 192,
+          "crest_db": 14.6,
+          "lufs": -15.0,
+          "onsets_per_bar": 11.0,
+          "peak_dbfs": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.7,
+            "high": -39.2,
+            "low": -17.5,
+            "lowmid": -29.7,
+            "mid": -29.8,
+            "sub": -22.0
+          },
+          "bar": 92,
+          "centroid_hz": 183,
+          "crest_db": 14.6,
+          "lufs": -15.1,
+          "onsets_per_bar": 10.2,
+          "peak_dbfs": -1.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -40.2,
+            "high": -41.3,
+            "low": -17.5,
+            "lowmid": -29.7,
+            "mid": -30.9,
+            "sub": -22.1
+          },
+          "bar": 96,
+          "centroid_hz": 166,
+          "crest_db": 13.9,
+          "lufs": -15.2,
+          "onsets_per_bar": 10.0,
+          "peak_dbfs": -1.9,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.6,
+            "high": -42.2,
+            "low": -17.4,
+            "lowmid": -31.1,
+            "mid": -35.1,
+            "sub": -22.0
+          },
+          "bar": 100,
+          "centroid_hz": 152,
+          "crest_db": 13.6,
+          "lufs": -15.4,
+          "onsets_per_bar": 9.8,
+          "peak_dbfs": -2.3,
+          "width": 0.0
+        }
+      ],
+      "change": [
+        {
+          "bar": 8,
+          "change_db": 2.5
+        },
+        {
+          "bar": 16,
+          "change_db": 0.5
+        },
+        {
+          "bar": 24,
+          "change_db": 1.7
+        },
+        {
+          "bar": 32,
+          "change_db": 2.9
+        },
+        {
+          "bar": 40,
+          "change_db": 0.6
+        },
+        {
+          "bar": 48,
+          "change_db": 0.6
+        },
+        {
+          "bar": 56,
+          "change_db": 0.3
+        },
+        {
+          "bar": 64,
+          "change_db": 2.4
+        },
+        {
+          "bar": 72,
+          "change_db": 0.5
+        },
+        {
+          "bar": 80,
+          "change_db": 2.4
+        },
+        {
+          "bar": 88,
+          "change_db": 1.7
+        },
+        {
+          "bar": 96,
+          "change_db": 1.5
+        }
+      ],
+      "sections": [
+        {
+          "bands_db": {
+            "air": -44.8,
+            "high": -42.0,
+            "low": -26.0,
+            "lowmid": -33.4,
+            "mid": -38.8,
+            "sub": -24.0
+          },
+          "bars": 8,
+          "centroid_hz": 185,
+          "crest_db": 17.2,
+          "lufs": -20.2,
+          "name": "intro",
+          "onsets_per_bar": 5.0,
+          "peak_dbfs": -4.2,
+          "short": false,
+          "st_max_lufs": -20.2,
+          "start_bar": 0,
+          "true_peak_dbtp": -4.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.5,
+            "high": -41.9,
+            "low": -16.3,
+            "lowmid": -31.4,
+            "mid": -34.7,
+            "sub": -21.6
+          },
+          "bars": 24,
+          "centroid_hz": 139,
+          "crest_db": 13.8,
+          "lufs": -14.6,
+          "name": "bass",
+          "onsets_per_bar": 10.9,
+          "peak_dbfs": -1.2,
+          "short": false,
+          "st_max_lufs": -13.7,
+          "start_bar": 8,
+          "true_peak_dbtp": -1.2,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -38.7,
+            "high": -35.0,
+            "low": -15.7,
+            "lowmid": -26.3,
+            "mid": -26.6,
+            "sub": -21.6
+          },
+          "bars": 32,
+          "centroid_hz": 208,
+          "crest_db": 13.0,
+          "lufs": -13.3,
+          "name": "lead",
+          "onsets_per_bar": 14.7,
+          "peak_dbfs": -1.1,
+          "short": false,
+          "st_max_lufs": -12.9,
+          "start_bar": 32,
+          "true_peak_dbtp": -1.0,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -45.6,
+            "high": -35.9,
+            "low": -15.0,
+            "lowmid": -26.4,
+            "mid": -26.3,
+            "sub": -24.2
+          },
+          "bars": 16,
+          "centroid_hz": 174,
+          "crest_db": 12.8,
+          "lufs": -13.1,
+          "name": "cut",
+          "onsets_per_bar": 14.9,
+          "peak_dbfs": -1.1,
+          "short": false,
+          "st_max_lufs": -12.4,
+          "start_bar": 64,
+          "true_peak_dbtp": -1.1,
+          "width": 0.0
+        },
+        {
+          "bands_db": {
+            "air": -39.3,
+            "high": -38.3,
+            "low": -16.8,
+            "lowmid": -28.7,
+            "mid": -29.3,
+            "sub": -21.9
+          },
+          "bars": 24,
+          "centroid_hz": 183,
+          "crest_db": 14.1,
+          "lufs": -14.6,
+          "name": "end",
+          "onsets_per_bar": 12.0,
+          "peak_dbfs": -1.1,
+          "short": false,
+          "st_max_lufs": -13.1,
+          "start_bar": 80,
+          "true_peak_dbtp": -1.1,
+          "width": 0.0
+        }
+      ],
+      "track": {
+        "bars": 104,
+        "lra_lu": 2.5,
+        "lufs": -14.0,
+        "peak_dbfs": -1.1,
+        "st_max_lufs": -12.4,
+        "true_peak_dbtp": -1.0
+      }
+    },
+    "notes": [],
+    "schema": "critic-features/1",
+    "stems": {
+      "entries": {
+        "bass": [
+          {
+            "fall_bars": 0.0,
+            "level_in_dbfs": -22.9,
+            "level_out_dbfs": -24.3,
+            "off_bar": 104,
+            "on_bar": 8,
+            "rise_bars": 2.0
+          }
+        ],
+        "cowbell": [
+          {
+            "fall_bars": 0.0,
+            "level_in_dbfs": -50.9,
+            "level_out_dbfs": -50.9,
+            "off_bar": 90,
+            "on_bar": 16,
+            "rise_bars": 0.0
+          }
+        ],
+        "kick": [
+          {
+            "fall_bars": 0.75,
+            "level_in_dbfs": -28.7,
+            "level_out_dbfs": -27.8,
+            "off_bar": 65,
+            "on_bar": 0,
+            "rise_bars": 0.0
+          },
+          {
+            "fall_bars": 0.25,
+            "level_in_dbfs": -28.7,
+            "level_out_dbfs": -28.7,
+            "off_bar": 104,
+            "on_bar": 80,
+            "rise_bars": 0.0
+          }
+        ],
+        "lead": [
+          {
+            "fall_bars": 2.75,
+            "level_in_dbfs": -31.8,
+            "level_out_dbfs": -32.5,
+            "off_bar": 87,
+            "on_bar": 33,
+            "rise_bars": 2.0
+          }
+        ],
+        "snare": [
+          {
+            "fall_bars": 0.0,
+            "level_in_dbfs": -44.3,
+            "level_out_dbfs": -42.6,
+            "off_bar": 64,
+            "on_bar": 0,
+            "rise_bars": 0.0
+          },
+          {
+            "fall_bars": 0.0,
+            "level_in_dbfs": -42.4,
+            "level_out_dbfs": -42.5,
+            "off_bar": 104,
+            "on_bar": 80,
+            "rise_bars": 0.0
+          }
+        ]
+      },
+      "kick": "kick",
+      "sections": [
+        {
+          "kick_ducking": {
+            "snare": {
+              "duck_db": -16.1,
+              "low_vs_kick_db": -65.9
+            }
+          },
+          "kick_onsets_per_bar": 3.0,
+          "name": "intro",
+          "start_bar": 0,
+          "voices": {
+            "bass": {
+              "lufs": null
+            },
+            "cowbell": {
+              "lufs": null
+            },
+            "kick": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 3,
+                "low": 98,
+                "lowmid": 98,
+                "mid": 98,
+                "sub": 100
+              },
+              "centroid_hz": 109,
+              "lufs": -27.2
+            },
+            "lead": {
+              "lufs": null
+            },
+            "snare": {
+              "band_share_pct": {
+                "air": 100,
+                "high": 97,
+                "low": 2,
+                "lowmid": 2,
+                "mid": 2,
+                "sub": 0
+              },
+              "centroid_hz": 3927,
+              "lufs": -37.4
+            }
+          }
+        },
+        {
+          "kick_ducking": {
+            "bass": {
+              "duck_db": -3.2,
+              "low_vs_kick_db": -5.8
+            },
+            "cowbell": {
+              "duck_db": -12.8,
+              "low_vs_kick_db": -71.8
+            },
+            "snare": {
+              "duck_db": -4.3,
+              "low_vs_kick_db": -53.7
+            }
+          },
+          "kick_onsets_per_bar": 3.0,
+          "name": "bass",
+          "start_bar": 8,
+          "voices": {
+            "bass": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 5,
+                "low": 89,
+                "lowmid": 36,
+                "mid": 52,
+                "sub": 44
+              },
+              "centroid_hz": 87,
+              "lufs": -22.7
+            },
+            "cowbell": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 0,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 8,
+                "sub": 0
+              },
+              "centroid_hz": 641,
+              "lufs": -47.3
+            },
+            "kick": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 3,
+                "low": 11,
+                "lowmid": 62,
+                "mid": 39,
+                "sub": 56
+              },
+              "centroid_hz": 110,
+              "lufs": -27.2
+            },
+            "lead": {
+              "lufs": null
+            },
+            "snare": {
+              "band_share_pct": {
+                "air": 100,
+                "high": 92,
+                "low": 0,
+                "lowmid": 1,
+                "mid": 1,
+                "sub": 0
+              },
+              "centroid_hz": 6426,
+              "lufs": -35.4
+            }
+          }
+        },
+        {
+          "kick_ducking": {
+            "bass": {
+              "duck_db": -2.5,
+              "low_vs_kick_db": -4.3
+            },
+            "cowbell": {
+              "duck_db": -7.3,
+              "low_vs_kick_db": -64.5
+            },
+            "lead": {
+              "duck_db": 1.5,
+              "low_vs_kick_db": -15.3
+            },
+            "snare": {
+              "duck_db": -1.4,
+              "low_vs_kick_db": -50.4
+            }
+          },
+          "kick_onsets_per_bar": 3.3,
+          "name": "lead",
+          "start_bar": 32,
+          "voices": {
+            "bass": {
+              "band_share_pct": {
+                "air": 1,
+                "high": 29,
+                "low": 86,
+                "lowmid": 39,
+                "mid": 60,
+                "sub": 45
+              },
+              "centroid_hz": 137,
+              "lufs": -21.8
+            },
+            "cowbell": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 0,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 2,
+                "sub": 0
+              },
+              "centroid_hz": 641,
+              "lufs": -47.3
+            },
+            "kick": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 1,
+                "low": 9,
+                "lowmid": 19,
+                "mid": 6,
+                "sub": 55
+              },
+              "centroid_hz": 110,
+              "lufs": -27.2
+            },
+            "lead": {
+              "band_share_pct": {
+                "air": 19,
+                "high": 52,
+                "low": 4,
+                "lowmid": 41,
+                "mid": 33,
+                "sub": 0
+              },
+              "centroid_hz": 635,
+              "lufs": -29.1
+            },
+            "snare": {
+              "band_share_pct": {
+                "air": 80,
+                "high": 18,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 0,
+                "sub": 0
+              },
+              "centroid_hz": 6434,
+              "lufs": -35.4
+            }
+          }
+        },
+        {
+          "kick_ducking": {},
+          "kick_onsets_per_bar": 0.1,
+          "name": "cut",
+          "start_bar": 64,
+          "voices": {
+            "bass": {
+              "band_share_pct": {
+                "air": 7,
+                "high": 52,
+                "low": 98,
+                "lowmid": 64,
+                "mid": 76,
+                "sub": 100
+              },
+              "centroid_hz": 144,
+              "lufs": -20.5
+            },
+            "cowbell": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 0,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 2,
+                "sub": 0
+              },
+              "centroid_hz": 642,
+              "lufs": -47.4
+            },
+            "kick": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 0,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 0,
+                "sub": 0
+              },
+              "centroid_hz": 69,
+              "lufs": -51.1
+            },
+            "lead": {
+              "band_share_pct": {
+                "air": 93,
+                "high": 48,
+                "low": 2,
+                "lowmid": 36,
+                "mid": 23,
+                "sub": 0
+              },
+              "centroid_hz": 725,
+              "lufs": -31.0
+            },
+            "snare": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 0,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 0,
+                "sub": 0
+              },
+              "centroid_hz": 2236,
+              "lufs": -60.5
+            }
+          }
+        },
+        {
+          "kick_ducking": {
+            "bass": {
+              "duck_db": -1.8,
+              "low_vs_kick_db": -4.8
+            },
+            "cowbell": {
+              "duck_db": -12.9,
+              "low_vs_kick_db": -73.8
+            },
+            "lead": {
+              "duck_db": -1.1,
+              "low_vs_kick_db": -25.2
+            },
+            "snare": {
+              "duck_db": -5.0,
+              "low_vs_kick_db": -54.3
+            }
+          },
+          "kick_onsets_per_bar": 3.0,
+          "name": "end",
+          "start_bar": 80,
+          "voices": {
+            "bass": {
+              "band_share_pct": {
+                "air": 1,
+                "high": 39,
+                "low": 87,
+                "lowmid": 50,
+                "mid": 76,
+                "sub": 40
+              },
+              "centroid_hz": 130,
+              "lufs": -23.0
+            },
+            "cowbell": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 0,
+                "low": 0,
+                "lowmid": 0,
+                "mid": 1,
+                "sub": 0
+              },
+              "centroid_hz": 641,
+              "lufs": -47.3
+            },
+            "kick": {
+              "band_share_pct": {
+                "air": 0,
+                "high": 1,
+                "low": 12,
+                "lowmid": 34,
+                "mid": 11,
+                "sub": 60
+              },
+              "centroid_hz": 110,
+              "lufs": -27.2
+            },
+            "lead": {
+              "band_share_pct": {
+                "air": 7,
+                "high": 21,
+                "low": 1,
+                "lowmid": 15,
+                "mid": 11,
+                "sub": 0
+              },
+              "centroid_hz": 766,
+              "lufs": -31.0
+            },
+            "snare": {
+              "band_share_pct": {
+                "air": 92,
+                "high": 39,
+                "low": 0,
+                "lowmid": 1,
+                "mid": 0,
+                "sub": 0
+              },
+              "centroid_hz": 6424,
+              "lufs": -35.4
+            }
+          }
+        }
+      ],
+      "voices": [
+        "bass",
+        "cowbell",
+        "kick",
+        "lead",
+        "snare"
+      ]
+    }
+  }
+}
