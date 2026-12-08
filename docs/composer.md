@@ -33,14 +33,15 @@ repair. Every call uses the same cached system block: `prompts/system.md`, then
 ```sh
 V=/secondary/deaf-composition-data/composer-venv/bin/python
 export TMPDIR=/secondary/deaf-composition-data/scratch/tmp DC_BUDGET_USD=15
-export KABL_PIN=<kabl checkout at composer/patch's pinned commit>
-export KABL_RENDER=<kabl-render binary>
-$V -m composer.run brief techno         # Opus brief only
-$V -m composer.run attempt techno 1     # one attempt (refused if already recorded)
-$V -m composer.run all                  # every unrecorded attempt, briefs in order
-$V -m composer.run rerender techno 1    # render the committed DSL again, compare sha256
-$V -m composer.run summary              # runs/phase1-first/summary.md
-$V -m composer.export                   # 10 blind-listen files + key.json
+# kabl checkout at composer/patch's pinned commit, and the kabl-render binary
+# (or export KABL_PIN and KABL_RENDER instead of passing the flags)
+K="--kabl-pin <checkout> --kabl-render <binary>"
+$V -m composer.run brief techno            # Opus brief only
+$V -m composer.run $K attempt techno 1     # one attempt (refused if already recorded)
+$V -m composer.run $K all                  # every unrecorded attempt, briefs in order
+$V -m composer.run $K rerender techno 1    # render the committed DSL again, compare sha256
+$V -m composer.run summary                 # runs/phase1-first/summary.md
+$V -m composer.export                      # 10 blind-listen files + key.json
 $V -m composer.export --single techno/1 --name early-techno.wav
 ```
 
