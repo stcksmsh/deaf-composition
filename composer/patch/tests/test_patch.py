@@ -673,6 +673,61 @@ class GlueTone(unittest.TestCase):
                          [1000.0] * 3)
 
 
+def space_refs(p):
+    """{control: (module id, param)} of the space bus in a compiled patch."""
+    space = next(c for c in p.composites.values() if c["name"] == "Space")
+    return {e["label"].lower(): kabl.ref_id(e["target"])[1:] for e in space["controls"].values()}
+
+
+class SpaceBus(unittest.TestCase):
+    """The space bus is dry and tempo-synced unless the patch sets it."""
+
+    def space(self, text):
+        (p, stems, _, _), diags = build(text)
+        self.assertEqual(diags, [])
+        refs = space_refs(p)
+        values = [{k: x.modules[mid]["params"][param] for k, (mid, param) in refs.items()} for x in [p, *stems.values()]]
+        self.assertTrue(all(v == values[0] for v in values), "stems carry the same space settings")
+        return values[0]
+
+    def test_no_space_lines_is_dry_and_synced_to_a_dotted_eighth(self):
+        v = self.space(mini())
+        self.assertEqual((v["echo"], v["room"], v["sync"]), (0.0, 0.0, 3.0))
+        self.assertEqual(v["time"], 310.0)  # factory, unused while synced
+        self.assertEqual(v["feedback"], 40.0)
+
+    def test_echo_alone_is_synced_and_room_stays_dry(self):
+        v = self.space(mini() + "bus space echo 20%\n")
+        self.assertEqual((v["echo"], v["room"], v["sync"]), (20.0, 0.0, 3.0))
+
+    def test_a_time_line_plays_free(self):
+        v = self.space(mini() + "bus space echo 20%\nbus space time 375ms\n")
+        self.assertEqual((v["echo"], v["time"], v["sync"]), (20.0, 375.0, 0.0))
+
+    def test_explicit_sync_and_room_are_kept(self):
+        v = self.space(mini() + "bus space sync 4\nbus space room 15%\n")
+        self.assertEqual((v["echo"], v["room"], v["sync"]), (0.0, 15.0, 4.0))
+
+    def test_a_macro_lo_sets_the_rest_value(self):
+        v = self.space(mini().replace("macro m1 bass.drive 0dB..12dB", "macro m1 space.echo 10%..30%"))
+        self.assertEqual((v["echo"], v["room"], v["sync"]), (10.0, 0.0, 3.0))
+
+    def test_a_macro_ramped_in_the_score_brings_the_echo_in(self):
+        text = mini().replace("macro m1 bass.drive 0dB..12dB", "macro m1 space.echo 0%..30%")
+        (p, _, _, pm), score, errs = Automation.compile(self, text, "8 m1 0->1 over 4 bars lin")
+        self.assertEqual(errs, [])
+        mid, param = space_refs(p)["echo"]
+        self.assertEqual(p.modules[mid]["params"][param], 0.0)
+        (m1,) = pm["macros"]["m1"]
+        cable = p.cables[m1["cable"]]
+        self.assertEqual(cable["from"], {"Module": {"id": pm["macro"], "port": "m1"}})
+        self.assertEqual(cable["to"], {"Param": {"id": mid, "param": param}})
+        lo, hi = KINDS["delay"]["params"][param][:2]
+        self.assertAlmostEqual(cable["params"]["amount"], 30 / (hi - lo), places=6)
+        ramps = [e for e in json.loads(dumps(score))["events"] if e.get("type") == "macro"]
+        self.assertEqual([(e["bar"], e["macro"], e["from"], e["to"], e["bars"]) for e in ramps], [(8, 1, 0.0, 1.0, 4)])
+
+
 class MacroTargets(unittest.TestCase):
     def test_a_macro_drives_up_to_16_params(self):
         def macro(n):

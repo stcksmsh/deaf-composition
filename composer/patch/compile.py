@@ -13,6 +13,12 @@ BUSES = {"glue": "glue-bus", "space": "space", "sum": "stereo-sum"}
 # glue-bus's factory Tone is a 4-pole lowpass at 1600 Hz across the whole mix, which buried
 # every hat in Phase 1. A patch that does not set `bus glue tone` gets it fully open.
 GLUE_TONE_HZ = 20000.0
+# The space bus is in series after the mixer, so every voice, drums included, goes through it.
+# Its factory echo (12%, free 310 ms, 40% feedback) and room (10%) smeared every kick and hat
+# off the beat grid. A patch that does not set a control here gets this value instead. Sync 3
+# is a dotted 1/8 of the clock (kabl delay: 0 free, 1 1/16, 2 1/8, 3 1/8D, 4 1/4); it is left
+# off when the patch sets `time`, so a free time is heard as written.
+SPACE_DEFAULTS = {"echo": 0.0, "room": 0.0, "sync": 3.0}
 DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom", "perc1", "perc2")
 # drum.grid has 8 rows, but kabl's drum-kit composite (3443dc64) cables only the first six to
 # a voice: rows perc1 and perc2 trigger nothing and render silence (QUESTIONS.md).
@@ -701,6 +707,13 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
         if kabl.ref_id(ref) not in c.owner:
             _, mid, param = kabl.ref_id(ref)
             p.modules[mid]["params"][param] = GLUE_TONE_HZ
+    if "space" in bus:
+        controls = bus["space"][2]
+        owned = {ctl for ctl, (_, e) in controls.items() if kabl.ref_id(e["target"]) in c.owner}
+        for ctl, value in SPACE_DEFAULTS.items():
+            if ctl not in owned and not (ctl == "sync" and "time" in owned):
+                _, mid, param = kabl.ref_id(controls[ctl][1]["target"])
+                p.modules[mid]["params"][param] = value
 
     # ---- roster and cues ---------------------------------------------------------------
     roster_line, roster = meta_lines(meta_text, "roster")
