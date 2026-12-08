@@ -1,0 +1,704 @@
+[
+  {
+    "id": "s1-1",
+    "slate": "s1",
+    "index": 1,
+    "run_id": "phase1b-slate/s1/1",
+    "tempo_bpm": 64,
+    "groove": "beatless",
+    "key": "E lydian",
+    "root": "E",
+    "sections": [
+      {
+        "name": "open",
+        "bars": 32,
+        "plan": "drone alone on E2 from bar 0; pad enters at bar 8; m1 raises drone cutoff over bars 16-31; bell enters at bar 24"
+      },
+      {
+        "name": "swell",
+        "bars": 48,
+        "plan": "sub enters at bar 32; m2 opens space room over bars 32-47; pad morphs to its 'wide' snapshot at bar 48 over 16 beats; bell switches to bank B at bar 64"
+      },
+      {
+        "name": "thin",
+        "bars": 32,
+        "plan": "sub exits at bar 80 and bell at bar 88; m1 closes drone cutoff over bars 96-111; drone and pad hold to bar 112"
+      }
+    ],
+    "motif": {
+      "name": "bell",
+      "steps": "6 . . 4 . . 11 . . . 7?50 . . . . .",
+      "voice": "bell"
+    },
+    "roster": [
+      {
+        "voice": "drone",
+        "composite": "analog-voice",
+        "part": "two saws an octave apart, one 16-step bar-long note on the root, amp-attack 4s, amp-release 6s"
+      },
+      {
+        "voice": "pad",
+        "composite": "sequenced-part-sub",
+        "part": "rate 1/2, notes 0, 4, 6 and 11 held at gate 100%, attack 2s"
+      },
+      {
+        "voice": "bell",
+        "composite": "sequenced-part",
+        "part": "rate 1/4, sine wave, decay 900ms, sustain 0; plays the motif, bank B shifts it up 12 semitones"
+      },
+      {
+        "voice": "sub",
+        "composite": "analog-voice",
+        "part": "sine on E1, one note per 4 bars, cutoff 200Hz"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "drone cutoff",
+        "use": "300Hz to 2kHz over bars 16-31; back to 300Hz over bars 96-111"
+      },
+      {
+        "macro": "m2",
+        "target": "space room",
+        "use": "20% to 70% over bars 32-47, then holds"
+      }
+    ]
+  },
+  {
+    "id": "s1-2",
+    "slate": "s1",
+    "index": 2,
+    "run_id": "phase1b-slate/s1/2",
+    "tempo_bpm": 78,
+    "groove": "beatless",
+    "key": "Bb major",
+    "root": "Bb",
+    "sections": [
+      {
+        "name": "pulse",
+        "bars": 16,
+        "plan": "pulse alone on 8th notes from bar 0; pad enters at bar 8"
+      },
+      {
+        "name": "arp",
+        "bars": 16,
+        "plan": "arp enters at bar 16 playing the motif; m1 opens arp tone over bars 24-31"
+      },
+      {
+        "name": "full",
+        "bars": 24,
+        "plan": "bass enters at bar 32; lead enters at bar 40; m2 raises space echo feedback over bars 40-47"
+      },
+      {
+        "name": "gap",
+        "bars": 8,
+        "plan": "bass, lead and pulse exit at bar 56; pad and arp only; hard cut on bar 56 written in the score"
+      },
+      {
+        "name": "return",
+        "bars": 16,
+        "plan": "pulse re-enters at bar 64; m1 closes arp tone over bars 72-79; all voices end at bar 80"
+      }
+    ],
+    "motif": {
+      "name": "climb",
+      "steps": "0 . 4 . 7 . 4 . 9 . 7 . 4 . 2 .",
+      "voice": "arp"
+    },
+    "roster": [
+      {
+        "voice": "pulse",
+        "composite": "sequenced-part",
+        "part": "root note on every 8th step, triangle wave, gate 30%, decay 180ms"
+      },
+      {
+        "voice": "pad",
+        "composite": "analog-voice",
+        "part": "notes 0 and 7 held 16 steps each, amp-attack 1.5s, cutoff 1.2kHz"
+      },
+      {
+        "voice": "arp",
+        "composite": "sequenced-part-sub",
+        "part": "plays the motif on 16ths, square wave, tone on m1"
+      },
+      {
+        "voice": "bass",
+        "composite": "analog-voice",
+        "part": "notes 0, -5, -3, -7 one per bar on Bb1"
+      },
+      {
+        "voice": "lead",
+        "composite": "analog-voice",
+        "part": "rate 1/4, notes 12, 11?50, 9, 7 at gate 80%, saw through cutoff 2.5kHz"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "arp tone",
+        "use": "600Hz to 5kHz over bars 24-31; back to 600Hz over bars 72-79"
+      },
+      {
+        "macro": "m2",
+        "target": "space feedback",
+        "use": "20% to 60% over bars 40-47"
+      }
+    ]
+  },
+  {
+    "id": "s1-3",
+    "slate": "s1",
+    "index": 3,
+    "run_id": "phase1b-slate/s1/3",
+    "tempo_bpm": 92,
+    "groove": "broken-idm",
+    "key": "C# dorian",
+    "root": "C#",
+    "sections": [
+      {
+        "name": "seed",
+        "bars": 8,
+        "plan": "arp alone playing the motif from bar 0"
+      },
+      {
+        "name": "kit",
+        "bars": 16,
+        "plan": "kick enters at bar 8 on steps 1, 7, 11; chat enters at bar 12 with 16ths at 50%"
+      },
+      {
+        "name": "bass",
+        "bars": 12,
+        "plan": "bass enters at bar 24; snare enters at bar 28 on steps 5 and 14?50"
+      },
+      {
+        "name": "dense",
+        "bars": 16,
+        "plan": "pad enters at bar 36; m1 raises bass cutoff over bars 44-51; arp switches to bank B at bar 44"
+      },
+      {
+        "name": "drop",
+        "bars": 8,
+        "plan": "kick, snare and chat exit at bar 52; arp and pad only; hard cut on bar 52"
+      },
+      {
+        "name": "rebuild",
+        "bars": 20,
+        "plan": "kick re-enters at bar 60, snare at bar 64, chat at bar 68; m2 shortens chat probability bank over bars 72-79 by moving space echo"
+      },
+      {
+        "name": "end",
+        "bars": 16,
+        "plan": "pad exits at bar 80, bass at bar 84; m1 closes bass cutoff over bars 88-95"
+      }
+    ],
+    "motif": {
+      "name": "glitch",
+      "steps": "0 3?75 . 7 10 . 3 . 9?50 . 0 . 14 . 7?25 .",
+      "voice": "arp"
+    },
+    "roster": [
+      {
+        "voice": "kick",
+        "composite": "drum-kit",
+        "row": "kick",
+        "part": "hits on steps 1, 7, 11 and 16?25, kick-decay 220ms"
+      },
+      {
+        "voice": "snare",
+        "composite": "drum-kit",
+        "row": "snare",
+        "part": "hits on step 5 and step 14 at 50%, snare-decay 140ms"
+      },
+      {
+        "voice": "chat",
+        "composite": "drum-kit",
+        "row": "chat",
+        "part": "every 16th at 50%, steps 3 and 11 at 100%"
+      },
+      {
+        "voice": "bass",
+        "composite": "sequenced-part-sub",
+        "part": "notes 0 . . 0 . 7 . . -2 . . 0 . . 3 ., square wave, tone on m1"
+      },
+      {
+        "voice": "arp",
+        "composite": "sequenced-part",
+        "part": "plays the motif; bank B shifts it down 12 semitones"
+      },
+      {
+        "voice": "pad",
+        "composite": "analog-voice",
+        "part": "notes 3 and 10 held 16 steps, amp-attack 800ms"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "bass tone",
+        "use": "400Hz to 3kHz over bars 44-51; 3kHz to 400Hz over bars 88-95"
+      },
+      {
+        "macro": "m2",
+        "target": "space echo",
+        "use": "10% to 50% over bars 72-79"
+      }
+    ]
+  },
+  {
+    "id": "s1-4",
+    "slate": "s1",
+    "index": 4,
+    "run_id": "phase1b-slate/s1/4",
+    "tempo_bpm": 106,
+    "groove": "electro-break",
+    "key": "G phrygian",
+    "root": "G",
+    "sections": [
+      {
+        "name": "intro",
+        "bars": 16,
+        "plan": "kick on steps 1, 7, 11 from bar 0; chat enters at bar 8; m1 raises bass resonance over bars 12-15"
+      },
+      {
+        "name": "break",
+        "bars": 32,
+        "plan": "bass enters at bar 16 playing the motif; clap enters at bar 20 on steps 5 and 13; lead enters at bar 32"
+      },
+      {
+        "name": "peel",
+        "bars": 32,
+        "plan": "lead and chat exit at bar 48; bass switches to bank B at bar 56; m2 opens bass cutoff over bars 72-79"
+      },
+      {
+        "name": "outro",
+        "bars": 16,
+        "plan": "lead re-enters at bar 80; clap exits at bar 88; kick and bass end at bar 96"
+      }
+    ],
+    "motif": {
+      "name": "zap",
+      "steps": "0 . 0 1 . . 0 . 12 . 0 . 1 . -2 .",
+      "voice": "bass"
+    },
+    "roster": [
+      {
+        "voice": "kick",
+        "composite": "drum-kit",
+        "row": "kick",
+        "part": "steps 1, 7, 11, kick-tune 50Hz, kick-decay 400ms"
+      },
+      {
+        "voice": "clap",
+        "composite": "drum-kit",
+        "row": "clap",
+        "part": "steps 5 and 13"
+      },
+      {
+        "voice": "chat",
+        "composite": "drum-kit",
+        "row": "chat",
+        "part": "16ths with steps 2, 6, 10, 14 at 75%"
+      },
+      {
+        "voice": "bass",
+        "composite": "analog-voice",
+        "part": "square wave on G1 plays the motif, resonance on m1, cutoff on m2; bank B moves step 9 to note 13"
+      },
+      {
+        "voice": "lead",
+        "composite": "sequenced-part",
+        "part": "rate 1/8, notes 12 . 13 . 10 . 7 ., saw, decay 120ms"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "bass resonance",
+        "use": "0.1 to 0.7 over bars 12-15, then holds"
+      },
+      {
+        "macro": "m2",
+        "target": "bass cutoff",
+        "use": "400Hz to 4kHz over bars 72-79"
+      }
+    ]
+  },
+  {
+    "id": "s1-5",
+    "slate": "s1",
+    "index": 5,
+    "run_id": "phase1b-slate/s1/5",
+    "tempo_bpm": 120,
+    "groove": "shuffled-house",
+    "key": "A mixolydian",
+    "root": "A",
+    "sections": [
+      {
+        "name": "intro",
+        "bars": 16,
+        "plan": "kick every quarter from bar 0; ohat enters at bar 8 on offbeat 8ths"
+      },
+      {
+        "name": "filter",
+        "bars": 16,
+        "plan": "chord enters at bar 16 with cutoff at 250Hz; m1 opens chord cutoff over bars 16-31"
+      },
+      {
+        "name": "groove",
+        "bars": 32,
+        "plan": "bass enters at bar 32; perc enters at bar 40; m2 raises glue duck depth over bars 48-55"
+      },
+      {
+        "name": "breakdown",
+        "bars": 16,
+        "plan": "kick and bass exit at bar 64; m1 closes chord cutoff to 400Hz over bars 64-71 and reopens over bars 72-79"
+      },
+      {
+        "name": "return",
+        "bars": 24,
+        "plan": "kick and bass re-enter at bar 80; chord switches to bank B at bar 88"
+      },
+      {
+        "name": "outro",
+        "bars": 16,
+        "plan": "chord exits at bar 104; perc exits at bar 108; kick ends at bar 120"
+      }
+    ],
+    "motif": {
+      "name": "loop",
+      "steps": "0 . . 0 . . 7 . . 0 . . 10 . 7 .",
+      "voice": "chord"
+    },
+    "roster": [
+      {
+        "voice": "kick",
+        "composite": "drum-kit",
+        "row": "kick",
+        "part": "steps 1, 5, 9, 13"
+      },
+      {
+        "voice": "ohat",
+        "composite": "drum-kit",
+        "row": "ohat",
+        "part": "steps 3, 7, 11, 15 plus ghost hits on 4, 8, 12, 16 at 50%"
+      },
+      {
+        "voice": "perc",
+        "composite": "drum-kit",
+        "row": "perc1",
+        "part": "steps 6 and 14 at 75%"
+      },
+      {
+        "voice": "chord",
+        "composite": "analog-voice",
+        "part": "two saws 7 semitones apart play the motif, cutoff on m1, resonance 0.4; bank B shifts it up 5 semitones"
+      },
+      {
+        "voice": "bass",
+        "composite": "sequenced-part-sub",
+        "part": "notes on steps 3, 7, 11, 15: 0, 0, 10, 7, sine, decay 200ms"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "chord cutoff",
+        "use": "250Hz to 6kHz over bars 16-31; 6kHz to 400Hz over bars 64-71; back to 6kHz over bars 72-79"
+      },
+      {
+        "macro": "m2",
+        "target": "glue duck",
+        "use": "-6dB to -24dB over bars 48-55"
+      }
+    ]
+  },
+  {
+    "id": "s1-6",
+    "slate": "s1",
+    "index": 6,
+    "run_id": "phase1b-slate/s1/6",
+    "tempo_bpm": 124,
+    "groove": "four-on-the-floor",
+    "key": "B minor",
+    "root": "B",
+    "sections": [
+      {
+        "name": "count",
+        "bars": 8,
+        "plan": "kick every quarter from bar 0"
+      },
+      {
+        "name": "stab",
+        "bars": 16,
+        "plan": "stab enters at bar 8 playing the motif; chat enters at bar 16"
+      },
+      {
+        "name": "bass",
+        "bars": 16,
+        "plan": "bass enters at bar 24; clap enters at bar 28 on steps 5 and 13"
+      },
+      {
+        "name": "lift",
+        "bars": 8,
+        "plan": "kick exits at bar 40; m1 opens stab cutoff over bars 40-47"
+      },
+      {
+        "name": "drop",
+        "bars": 16,
+        "plan": "kick returns at bar 48; m2 deepens glue duck over bars 48-51 so the stab pumps on each kick"
+      },
+      {
+        "name": "lead",
+        "bars": 24,
+        "plan": "lead enters at bar 64; stab switches to bank B at bar 72; lead morphs to 'open' at bar 80"
+      },
+      {
+        "name": "strip",
+        "bars": 8,
+        "plan": "lead and clap exit at bar 88; m1 closes stab cutoff over bars 88-95"
+      },
+      {
+        "name": "outro",
+        "bars": 16,
+        "plan": "bass exits at bar 96, stab at bar 104; kick ends at bar 112"
+      }
+    ],
+    "motif": {
+      "name": "stab",
+      "steps": "0 . 3 . . 7 . 3 . . 10 . 7 . . .",
+      "voice": "stab"
+    },
+    "roster": [
+      {
+        "voice": "kick",
+        "composite": "drum-kit",
+        "row": "kick",
+        "part": "every quarter note, kick-decay 300ms"
+      },
+      {
+        "voice": "clap",
+        "composite": "drum-kit",
+        "row": "clap",
+        "part": "steps 5 and 13"
+      },
+      {
+        "voice": "chat",
+        "composite": "drum-kit",
+        "row": "chat",
+        "part": "offbeat 16ths on steps 3, 7, 11, 15"
+      },
+      {
+        "voice": "stab",
+        "composite": "sequenced-part",
+        "part": "plays the motif, saw, unison 4, detune 20ct; bank B shifts it up 2 semitones"
+      },
+      {
+        "voice": "bass",
+        "composite": "analog-voice",
+        "part": "octave pattern 0 12 on 8th offbeats, cutoff 900Hz"
+      },
+      {
+        "voice": "lead",
+        "composite": "analog-voice",
+        "part": "rate 1/8, notes 14 . 12 . 10 . 7 ., square, snapshot 'open' raises cutoff from 1kHz to 5kHz"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "stab tone",
+        "use": "500Hz to 8kHz over bars 40-47; back to 800Hz over bars 88-95"
+      },
+      {
+        "macro": "m2",
+        "target": "glue duck",
+        "use": "0dB to -18dB over bars 48-51, then holds"
+      }
+    ]
+  },
+  {
+    "id": "s1-7",
+    "slate": "s1",
+    "index": 7,
+    "run_id": "phase1b-slate/s1/7",
+    "tempo_bpm": 132,
+    "groove": "electro-break",
+    "key": "D aeolian",
+    "root": "D",
+    "sections": [
+      {
+        "name": "intro",
+        "bars": 8,
+        "plan": "kick on steps 1, 4, 11 and snare on 5, 13 from bar 0"
+      },
+      {
+        "name": "bass",
+        "bars": 24,
+        "plan": "bass enters at bar 8; cowbell enters at bar 16 on steps 3, 8, 14; m1 raises bass tone over bars 24-31"
+      },
+      {
+        "name": "lead",
+        "bars": 32,
+        "plan": "lead enters at bar 32 playing the motif; lead switches to bank B at bar 48"
+      },
+      {
+        "name": "cut",
+        "bars": 16,
+        "plan": "kick and snare exit at bar 64; m2 raises lead resonance over bars 72-79; kick and snare return at bar 80"
+      },
+      {
+        "name": "end",
+        "bars": 24,
+        "plan": "lead exits at bar 88; cowbell exits at bar 92; m1 lowers bass tone over bars 96-103"
+      }
+    ],
+    "motif": {
+      "name": "line",
+      "steps": "0 . 3 5 . 7 . 5 3 . . 0 . -2 . .",
+      "voice": "lead"
+    },
+    "roster": [
+      {
+        "voice": "kick",
+        "composite": "drum-kit",
+        "row": "kick",
+        "part": "steps 1, 4, 11, kick-drive 12dB"
+      },
+      {
+        "voice": "snare",
+        "composite": "drum-kit",
+        "row": "snare",
+        "part": "steps 5 and 13, step 16 at 25%"
+      },
+      {
+        "voice": "cowbell",
+        "composite": "drum-kit",
+        "row": "perc2",
+        "part": "steps 3, 8, 14"
+      },
+      {
+        "voice": "bass",
+        "composite": "sequenced-part-sub",
+        "part": "16ths on the root with note 12 on steps 4 and 12, square, tone on m1"
+      },
+      {
+        "voice": "lead",
+        "composite": "analog-voice",
+        "part": "saw plays the motif, resonance on m2; bank B shifts it up 7 semitones"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "bass tone",
+        "use": "300Hz to 3.5kHz over bars 24-31; back to 300Hz over bars 96-103"
+      },
+      {
+        "macro": "m2",
+        "target": "lead resonance",
+        "use": "0.2 to 0.8 over bars 72-79"
+      }
+    ]
+  },
+  {
+    "id": "s1-8",
+    "slate": "s1",
+    "index": 8,
+    "run_id": "phase1b-slate/s1/8",
+    "tempo_bpm": 146,
+    "groove": "four-on-the-floor",
+    "key": "F minor",
+    "root": "F",
+    "sections": [
+      {
+        "name": "intro",
+        "bars": 16,
+        "plan": "kick every quarter from bar 0; ohat enters at bar 8 on offbeats"
+      },
+      {
+        "name": "rumble",
+        "bars": 32,
+        "plan": "bass enters at bar 16 on 16ths; perc enters at bar 24; m1 raises bass cutoff over bars 40-47"
+      },
+      {
+        "name": "seq",
+        "bars": 32,
+        "plan": "seq enters at bar 48 playing the motif; tom enters at bar 64 on steps 7 and 15"
+      },
+      {
+        "name": "break",
+        "bars": 16,
+        "plan": "kick and bass exit at bar 80; m2 raises space room over bars 80-87; m3 raises seq tone over bars 88-95"
+      },
+      {
+        "name": "peak",
+        "bars": 48,
+        "plan": "kick and bass re-enter at bar 96; seq switches to bank B at bar 112; m1 drops bass cutoff over bars 128-135"
+      },
+      {
+        "name": "outro",
+        "bars": 16,
+        "plan": "seq and tom exit at bar 144; perc exits at bar 152; kick ends at bar 160"
+      }
+    ],
+    "motif": {
+      "name": "drill",
+      "steps": "0 . 0 12 . 0 . 7 0 . 0 . 3?50 . 0 .",
+      "voice": "seq"
+    },
+    "roster": [
+      {
+        "voice": "kick",
+        "composite": "drum-kit",
+        "row": "kick",
+        "part": "every quarter note, kick-tune 45Hz, kick-decay 600ms"
+      },
+      {
+        "voice": "ohat",
+        "composite": "drum-kit",
+        "row": "ohat",
+        "part": "steps 3, 7, 11, 15"
+      },
+      {
+        "voice": "perc",
+        "composite": "drum-kit",
+        "row": "perc1",
+        "part": "steps 2, 10 and 12 at 50%"
+      },
+      {
+        "voice": "tom",
+        "composite": "drum-kit",
+        "row": "tom",
+        "part": "steps 7 and 15, tom-tune 110Hz"
+      },
+      {
+        "voice": "bass",
+        "composite": "analog-voice",
+        "part": "16ths on F1 except the kick steps, cutoff on m1, drive 12dB"
+      },
+      {
+        "voice": "seq",
+        "composite": "sequenced-part-sub",
+        "part": "plays the motif, saw, tone on m3; bank B shifts it up 3 semitones"
+      }
+    ],
+    "macros": [
+      {
+        "macro": "m1",
+        "target": "bass cutoff",
+        "use": "150Hz to 1.5kHz over bars 40-47; back to 200Hz over bars 128-135"
+      },
+      {
+        "macro": "m2",
+        "target": "space room",
+        "use": "10% to 60% over bars 80-87"
+      },
+      {
+        "macro": "m3",
+        "target": "seq tone",
+        "use": "500Hz to 7kHz over bars 88-95"
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "what": "One real claude-haiku-5-5 concept check on test_run.good_brief() with sections[0].plan replaced by concept text, and one on the unchanged brief (ledger run id phase1b-slate/concept-test).",
+  "concept_brief": {
+    "sections[0].plan": "a meditation on memory slowly dissolving into silence",
+    "haiku_answer": "{\"concept\": true, \"quote\": \"a meditation on memory slowly dissolving into silence\"}",
+    "check_brief": [
+      "concept or philosophy text (Haiku): 'a meditation on memory slowly dissolving into silence'"
+    ]
+  },
+  "plain_brief": {
+    "haiku_answer": "{\"concept\": false, \"quote\": \"\"}",
+    "check_brief": []
+  },
+  "usd": 0.0000844
+}
