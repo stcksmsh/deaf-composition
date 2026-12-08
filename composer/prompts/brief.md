@@ -1,37 +1,22 @@
-Turn this style row into a concrete track brief.
-
-Style row:
-{{ROW}}
-
-Rules:
-- Keep the tempo and key/mode of the row exactly.
-- Every constraint of the row must be met by something concrete in the brief: a voice, a
-  pattern, a macro or a section.
-- 64 to 160 bars in total. Sections tile the track; each is a multiple of 4 bars, 8 to 64
-  bars long.
-- One recurring motif: a step pattern of 8 or 16 steps in the patch DSL's melodic step
-  syntax (semitones from the voice root, `.` for a rest, `n?p` for a step played with p %
-  probability).
-- A roster of 4 to 6 voices. Each names one composite: `analog-voice`, `drum-kit`,
-  `sequenced-part` or `sequenced-part-sub`. A `drum-kit` voice plays one row, so name the
-  row (`kick snare clap chat ohat tom perc1 perc2`); several drum rows are several voices.
-- Concrete musical constraints only: tempo, key/mode, sections with bar lengths, the motif,
-  the roster and what each voice plays. No mood words, no references to artists or
-  genres outside the row. No hip-hop beats and no drum and bass.
-
-Answer with one JSON object in a ```json fenced block and nothing else:
+This slate of track briefs was written to the slate rules (the same rules as for any brief:
+fields, ranges, groove families, roster, prose limited to concrete musical facts):
 
 ```json
-{
-  "tempo_bpm": 132,
-  "key": "F minor",
-  "root": "F",
-  "sections": [{"name": "intro", "bars": 16, "plan": "what enters, which macro moves"}],
-  "motif": {"name": "stab", "steps": "0 . . 3 . . 7 . . . . . . . . .", "voice": "stab"},
-  "roster": [
-    {"voice": "kick", "composite": "drum-kit", "row": "kick", "part": "four-on-the-floor, every quarter note"},
-    {"voice": "bass", "composite": "analog-voice", "part": "16th notes on the root, filter on macro m1"}
-  ],
-  "macros": [{"macro": "m1", "target": "bass cutoff", "use": "16-bar build before the drop"}]
-}
+{{SLATE}}
 ```
+
+Brief {{INDEX}} (1-based) is too close to brief {{CLOSE}}: their distance is {{DISTANCE}},
+below {{THRESHOLD}}. The distance is the mean of five parts in 0..1: tempo (difference / 30
+bpm, capped at 1), groove (0 same family, 1 different), key (semitones between the roots
+the short way round / 12, plus 0.5 for a different mode), form (summed difference of section
+lengths in order, padded with 0, over the longer track's bars) and roster (1 - the overlap of
+composites, drum-kit voices counted by row).
+
+Write a new brief {{INDEX}} that is at least {{THRESHOLD}} away from every other brief of the
+slate. Same rules: tempo 60 to 150, groove one of `four-on-the-floor shuffled-house
+electro-break broken-idm beatless`, `key` as `<root> <mode>` and `root`, sections 8 to 64
+bars each in multiples of 4 and 64 to 160 bars in all, an 8- or 16-step motif, 4 to 6
+voices, macros, and nothing else. No artist names, no mood adjectives, no concept text, no
+hip-hop beats, no drum and bass.
+
+Answer with that one brief as a JSON object in a ```json fenced block and nothing else.

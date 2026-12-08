@@ -5,7 +5,6 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
-from types import MappingProxyType
 
 import numpy as np
 
@@ -224,28 +223,89 @@ class BlocksTest(unittest.TestCase):
             run.blocks(GOOD + "```cue\nx\n```", ["patch", "cue"])
 
 
+def good_brief(**kw):
+    b = {"tempo_bpm": 132, "groove": "four-on-the-floor", "key": "F minor", "root": "F",
+         "sections": [{"name": "a", "bars": 32, "plan": "kick and hat; m1 opens the bass cutoff over 16 bars"},
+                      {"name": "b", "bars": 64, "plan": "stab plays the motif from bar 32"}],
+         "motif": {"steps": "0 . 3 . 7 . . . 0 . 3 . 7 . . ."},
+         "roster": [{"voice": "kick", "composite": "drum-kit", "row": "kick", "part": "every quarter note"},
+                    {"voice": "bass", "composite": "analog-voice", "part": "16th notes on the root"},
+                    {"voice": "stab", "composite": "sequenced-part", "part": "the motif"},
+                    {"voice": "hat", "composite": "drum-kit", "row": "chat", "part": "offbeat 8ths"}],
+         "macros": [{"macro": "m1", "target": "bass cutoff", "use": "200 Hz to 2 kHz over bars 16-32"}]}
+    b.update(kw)
+    return b
+
+
+class ConceptClient(FakeClient):
+    """A fake Haiku: answers the concept check, records the call."""
+
+    def call(self, **kw):
+        if kw["purpose"] != "concept" or kw["model"] != run.HAIKU:
+            raise AssertionError(f"unexpected call {kw['purpose']} to {kw['model']}")
+        return super().call(**kw)
+
+
 class BriefTest(unittest.TestCase):
-    ROW = MappingProxyType({"id": "techno", "tempo_bpm": 132})
-
-    def brief(self, **kw):
-        b = {"tempo_bpm": 132, "sections": [{"name": "a", "bars": 32}, {"name": "b", "bars": 64}],
-             "motif": {"steps": "0 . 3 . 7 . . . 0 . 3 . 7 . . ."},
-             "roster": [{"voice": "kick", "composite": "drum-kit", "row": "kick"},
-                        {"voice": "bass", "composite": "analog-voice"},
-                        {"voice": "stab", "composite": "sequenced-part"},
-                        {"voice": "hat", "composite": "drum-kit", "row": "chat"}]}
-        b.update(kw)
-        return b
-
     def test_valid_brief(self):
-        self.assertEqual(run.check_brief(self.brief(), self.ROW), [])
+        self.assertEqual(run.check_brief(good_brief()), [])
 
     def test_rule_breaks_are_reported(self):
-        errs = run.check_brief(self.brief(tempo_bpm=120, sections=[{"bars": 10}],
-                                          roster=[{"voice": "kick", "composite": "drum-kit"}]), self.ROW)
+        errs = run.check_brief(good_brief(tempo_bpm=170, sections=[{"bars": 10}], key="F minr", title="x",
+                                          roster=[{"voice": "kick", "composite": "drum-kit"}]))
         text = "\n".join(errs)
-        for want in ("tempo_bpm 120", "multiple of 4", "not 64..160", "4 to 6 voices"):
+        for want in ("tempo_bpm 170", "multiple of 4", "not 64..160", "4 to 6 voices", "key 'F minr'",
+                     "unknown fields ['title']"):
             self.assertIn(want, text)
+
+    def test_two_kick_voices_pass(self):
+        roster = good_brief()["roster"] + [{"voice": "kick2", "composite": "drum-kit", "row": "kick"}]
+        self.assertEqual(run._roster_errors(roster), [])
+        self.assertEqual(run.check_brief(good_brief(roster=roster)), [])
+
+    def assert_rejected(self, b, want, client=None):
+        errs = run.check_brief(b, client, "test")
+        self.assertTrue(any(want in e for e in errs), errs)
+
+    def test_artist_name_is_rejected(self):
+        b = good_brief()
+        b["roster"][2]["part"] = "chopped filter stab like Daft Punk"
+        self.assert_rejected(b, "roster[2].part: artist name Daft Punk")
+
+    def test_mood_adjective_is_rejected(self):
+        b = good_brief()
+        b["sections"][1]["plan"] = "the drop should feel euphoric"
+        self.assert_rejected(b, "sections[1].plan: mood adjective euphoric")
+
+    def test_dnb_groove_is_rejected(self):
+        self.assert_rejected(good_brief(groove="drum-and-bass"), "groove 'drum-and-bass' must be one of")
+        self.assert_rejected(good_brief(groove="drum-and-bass"), "groove: hip-hop or drum and bass drum-and-bass")
+
+    def test_hip_hop_beat_is_rejected(self):
+        b = good_brief(groove="broken-idm")
+        b["roster"][0]["part"] = "boom bap hip-hop beat, kick on 1 and the and of 2"
+        self.assert_rejected(b, "roster[0].part: hip-hop or drum and bass boom bap, hip-hop")
+
+    def test_concept_text_is_rejected_by_the_haiku_verdict(self):
+        b = good_brief()
+        b["sections"][0]["plan"] = "a meditation on memory slowly dissolving into silence"
+        client = ConceptClient(['{"concept": true, "quote": "a meditation on memory"}'])
+        self.assert_rejected(b, "concept or philosophy text (Haiku): 'a meditation on memory'", client)
+        self.assertIn("a meditation on memory slowly dissolving", client.calls[0]["user"])
+
+    def test_concept_check_passes_plain_text(self):
+        client = ConceptClient(['```json\n{"concept": false, "quote": ""}\n```'])
+        self.assertEqual(run.check_brief(good_brief(), client, "test"), [])
+
+    def test_unparseable_concept_answer_fails_the_check(self):
+        client = ConceptClient(["I think it is fine."])
+        self.assertEqual(run.check_brief(good_brief(), client, "test"),
+                         ["concept check: unparseable answer: 'I think it is fine.'"])
+
+    def test_denylist_reads_only_free_text(self):
+        b = good_brief()
+        b["motif"]["name"] = "dark"  # not a prose field
+        self.assertEqual(run.check_brief(b), [])
 
 
 class SummaryTest(unittest.TestCase):

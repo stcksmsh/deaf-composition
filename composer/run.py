@@ -1,7 +1,7 @@
-"""Phase 1 first pass: one track brief per style row, then attempts that write, compile,
-render, mix and master (composer/mix), gate and score a patch plus a cue score.
+"""Phase 1: briefs, then attempts that write, compile, render, mix and master (composer/mix),
+gate and score a patch plus a cue score.
 
-    python -m composer.run brief <brief>            # Opus: style row -> runs/phase1-first/<brief>/brief.json
+    python -m composer.run slate [--id S]           # Opus: 8 briefs -> runs/phase1b-slate/<S>/ (composer/slate.py)
     python -m composer.run attempt <brief> <seed>   # Sonnet writes; Haiku repairs at most once
     python -m composer.run all [--brief B]...       # briefs, then seeds 1-5 of each; skips recorded attempts
     python -m composer.run rerender <brief> <seed>  # render the committed DSL again, compare sha256
@@ -85,15 +85,115 @@ def blocks(text, names):
 
 
 def load_row(bid):
+    """A Phase 1 style row; runs/phase1-first records refer to them, new runs start from a slate."""
     return tomllib.loads((BRIEFS / f"{bid}.toml").read_text(encoding="utf-8"))
 
 
-def check_brief(b, row):
-    """Errors of an Opus brief against the row and the owner's limits; [] if it is usable."""
+def _words(*ws):
+    return re.compile(r"\b(?:" + "|".join(re.escape(w).replace(r"\ ", r"[\s-]+") for w in ws) + r")\b",
+                      re.IGNORECASE)
+
+
+# The owner's standing rules for briefs. Matched as whole words in the free-text fields only
+# (FREE_TEXT, plus the groove value), never in DSL values, so a `warm` or `dark` control
+# setting in a patch is not affected.
+DENY = {
+    "artist name": _words(
+        "daft punk", "thomas bangalter", "justice", "cassius", "stardust", "modjo", "kavinsky",
+        "mr oizo", "mr. oizo", "sebastian", "boys noize", "laurent garnier", "aphex twin", "aphex",
+        "richard d james", "autechre", "squarepusher", "boards of canada", "kraftwerk", "drexciya",
+        "jeff mills", "richie hawtin", "plastikman", "basic channel", "brian eno", "eno", "carl craig",
+        "derrick may", "juan atkins", "underworld", "chemical brothers", "orbital", "burial",
+        "four tet", "jon hopkins", "floating points", "moderat", "ed banger", "warp records"),
+    "mood adjective": _words(
+        "dark", "moody", "melancholic", "melancholy", "dreamy", "euphoric", "uplifting", "haunting",
+        "ethereal", "nostalgic", "emotional", "sad", "happy", "joyful", "hopeful", "hypnotic", "epic",
+        "eerie", "mysterious", "brooding", "menacing", "ominous", "triumphant", "chill", "energetic",
+        "intense", "atmospheric", "cinematic", "introspective", "wistful", "serene", "tranquil",
+        "blissful", "anxious", "playful", "majestic", "otherworldly", "spiritual", "sublime"),
+    "hip-hop or drum and bass": _words(
+        "hip hop", "hiphop", "boom bap", "trap", "drill", "lo-fi beat", "drum and bass", "drum & bass",
+        "drum n bass", "dnb", "d&b", "jungle", "liquid funk", "neurofunk", "amen break", "two step",
+        "2-step"),
+}
+GROOVES = ("four-on-the-floor", "shuffled-house", "electro-break", "broken-idm", "beatless")
+MODES = ("major", "minor", "ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian")
+# DnB sits at 160-180 bpm; the owner's styles fit under 150. Slow and sparse is allowed.
+TEMPO_RANGE = (60, 150)
+_KEY = re.compile(r"([A-G][#b]?) (" + "|".join(MODES) + r")\Z", re.IGNORECASE)
+BRIEF_KEYS = {"tempo_bpm", "key", "root", "groove", "sections", "motif", "roster", "macros"}
+RECORD_KEYS = {"id", "run_id", "slate", "index"}
+CONCEPT_SYSTEM = "You check text for a music producer. Answer only with the JSON asked for."
+CONCEPT_PROMPT = """These are the free-text fields of a track brief. They must state only concrete \
+musical facts: what plays, when, which parameter moves. Does any field contain concept or \
+philosophy text instead: a story, an idea or theme the track is "about", an image, a feeling to \
+evoke, a metaphor?
+
+Answer with one JSON object and nothing else: {"concept": true or false, "quote": "the offending \
+words, or empty"}
+
+Fields:
+"""
+
+
+def free_text(b):
+    """[(field path, text)]: the fields a brief writes in prose (sections[].plan, roster[].part,
+    macros[].use). The denylist and the concept check read only these."""
+    out = []
+    for key, field in (("sections", "plan"), ("roster", "part"), ("macros", "use")):
+        items = b.get(key)
+        for i, item in enumerate(items if isinstance(items, list) else []):
+            if isinstance(item, dict) and isinstance(item.get(field), str):
+                out.append((f"{key}[{i}].{field}", item[field]))
+    return out
+
+
+def concept_errors(b, client, run_id):
+    """One Haiku call: [] if the free text is plain musical fact, else one error. An answer
+    that is not the JSON asked for fails the check, with the raw text in the error."""
+    fields = "\n".join(f"{k}: {v}" for k, v in free_text(b))
+    text = client.call(system=CONCEPT_SYSTEM, user=CONCEPT_PROMPT + fields, model=HAIKU, max_tokens=4000,
+                       purpose="concept", run_id=run_id)
+    m = re.search(r"\{.*\}", text, re.DOTALL)
+    try:
+        v = json.loads(m.group(0)) if m else None
+    except ValueError:
+        v = None
+    if not isinstance(v, dict) or not isinstance(v.get("concept"), bool):
+        return [f"concept check: unparseable answer: {text.strip()[:500]!r}"]
+    return [f"concept or philosophy text (Haiku): {v.get('quote')!r}"] if v["concept"] else []
+
+
+def check_brief(b, client=None, run_id=None):
+    """Errors of a brief against the owner's rules; [] if it is usable. With a client and no
+    other error, one Haiku call also checks the free text for concept or philosophy text."""
+    errs = (_header_errors(b) + _section_errors(b.get("sections")) + _roster_errors(b.get("roster"))
+            + _motif_errors(b.get("motif")) + _deny_errors(b))
+    if client is not None and not errs:
+        errs += concept_errors(b, client, run_id)
+    return errs
+
+
+def _header_errors(b):
     errs = []
-    if b.get("tempo_bpm") != row["tempo_bpm"]:
-        errs.append(f"tempo_bpm {b.get('tempo_bpm')!r} is not the row's {row['tempo_bpm']}")
-    secs = b.get("sections")
+    extra = sorted(set(b) - BRIEF_KEYS - RECORD_KEYS)
+    if extra:
+        errs.append(f"unknown fields {extra}: a brief holds only {sorted(BRIEF_KEYS)}")
+    tempo = b.get("tempo_bpm")
+    if not isinstance(tempo, int) or not TEMPO_RANGE[0] <= tempo <= TEMPO_RANGE[1]:
+        errs.append(f"tempo_bpm {tempo!r} must be a whole number in {TEMPO_RANGE[0]}..{TEMPO_RANGE[1]}")
+    key = _KEY.match(b["key"]) if isinstance(b.get("key"), str) else None
+    if not key:
+        errs.append(f"key {b.get('key')!r} must be '<root> <mode>', mode one of {MODES}")
+    elif b.get("root") != key.group(1):
+        errs.append(f"root {b.get('root')!r} is not the key's root {key.group(1)!r}")
+    if b.get("groove") not in GROOVES:
+        errs.append(f"groove {b.get('groove')!r} must be one of {GROOVES}")
+    return errs
+
+
+def _section_errors(secs):
+    errs = []
     if not isinstance(secs, list) or not secs:
         errs.append("no sections")
         secs = []
@@ -104,11 +204,22 @@ def check_brief(b, row):
     total = sum(s["bars"] for s in secs if isinstance(s, dict) and isinstance(s.get("bars"), int))
     if not 64 <= total <= 160:
         errs.append(f"{total} bars in all, not 64..160")
-    errs += _roster_errors(b.get("roster"))
-    motif = b.get("motif")
+    return errs
+
+
+def _motif_errors(motif):
     steps = motif.get("steps") if isinstance(motif, dict) else None
-    if not isinstance(steps, str) or len(steps.split()) not in (8, 16):
-        errs.append("motif.steps must be 8 or 16 steps")
+    return [] if isinstance(steps, str) and len(steps.split()) in (8, 16) else ["motif.steps must be 8 or 16 steps"]
+
+
+def _deny_errors(b):
+    texts = free_text(b) + ([("groove", b["groove"])] if isinstance(b.get("groove"), str) else [])
+    errs = []
+    for what, rx in DENY.items():
+        for field, text in texts:
+            hits = sorted({m.group(0) for m in rx.finditer(text)})
+            if hits:
+                errs.append(f"{field}: {what} {', '.join(hits)}")
     return errs
 
 
@@ -126,27 +237,6 @@ def _roster_errors(roster):
         elif v["composite"] == "drum-kit" and v.get("row") not in DRUM_ROWS:
             errs.append(f"voice {v['voice']!r}: a drum-kit voice needs a row in {DRUM_ROWS}")
     return errs
-
-
-def make_brief(client, bid, runs=RUNS):
-    """One Opus call: the style row becomes a concrete brief, written to <runs>/<bid>/brief.json."""
-    row = load_row(bid)
-    text = client.call(system=system_block(), user=fill("brief", ROW=json.dumps(row, indent=2)),
-                       model=OPUS, max_tokens=3000, purpose="brief", run_id=brief_run_id(bid))
-    try:
-        b = json.loads(blocks(text, ["json"])["json"])
-    except ValueError as e:
-        raise ValueError(f"{bid}: brief is not one JSON block: {e}") from None
-    if not isinstance(b, dict):
-        raise TypeError(f"{bid}: brief is not a JSON object")
-    errs = check_brief(b, row)
-    if errs:
-        raise ValueError(f"{bid}: brief breaks the rules: " + "; ".join(errs))
-    b = {"id": bid, "run_id": brief_run_id(bid), "row": row, **b}
-    path = runs / bid / "brief.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(b, indent=2) + "\n", encoding="utf-8")
-    return b
 
 
 def run_cmd(cmd, timeout=None):
@@ -400,11 +490,9 @@ def _paths(a):
     return {"kabl_pin": Path(a.kabl_pin), "kabl_render": Path(a.kabl_render)}
 
 
-def _brief(client, bid):
-    path = RUNS / bid / "brief.json"
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
-    return make_brief(client, bid)
+def _brief(bid):
+    """The committed Phase 1 brief of a style row; new briefs come from `slate`."""
+    return json.loads((RUNS / bid / "brief.json").read_text(encoding="utf-8"))
 
 
 def _line(rec):
@@ -418,7 +506,7 @@ def main(argv=None):
     ap.add_argument("--kabl-pin", default=os.environ.get("KABL_PIN"), help="kabl checkout at the pinned commit")
     ap.add_argument("--kabl-render", default=os.environ.get("KABL_RENDER"), help="kabl-render binary")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("brief").add_argument("brief", choices=BRIEF_ORDER)
+    sub.add_parser("slate").add_argument("--id", help="slate id (default: the first unused s1, s2, ...)")
     for name in ("attempt", "rerender"):
         p = sub.add_parser(name)
         p.add_argument("brief", choices=BRIEF_ORDER)
@@ -435,14 +523,16 @@ def main(argv=None):
         return 0
     client = Client()
     try:
-        if a.cmd == "brief":
-            print(json.dumps(make_brief(client, a.brief), indent=2))
-            return 0
+        if a.cmd == "slate":
+            from composer import slate  # slate imports this module
+            rec = slate.make_slate(client, a.id or slate.next_id())
+            print(slate.report(rec), end="")
+            return 0 if rec["status"] == "ok" else 1
         paths = _paths(a)
         if a.cmd == "attempt":
             if (RUNS / a.brief / str(a.seed) / "record.json").exists():
                 sys.exit(f"error: {a.brief}/{a.seed} is already recorded")
-            print(_line(attempt(client, _brief(client, a.brief), a.seed, **paths)))
+            print(_line(attempt(client, _brief(a.brief), a.seed, **paths)))
             return 0
         return run_all(client, a.brief or BRIEF_ORDER, paths)
     except (BudgetExceeded, CallFailed) as e:
@@ -454,7 +544,7 @@ def run_all(client, bids, paths):
     """Every unrecorded attempt of the briefs, in order; 1 once the median cost of the
     recorded attempts (at least 4) is over MEDIAN_STOP_USD."""
     for bid in bids:
-        brief = _brief(client, bid)
+        brief = _brief(bid)
         for seed in SEEDS:
             if (RUNS / bid / str(seed) / "record.json").exists():
                 continue

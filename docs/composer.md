@@ -3,13 +3,79 @@
 `composer/run.py` turns the four owner-approved style rows into tracks without ever hearing
 them. The model sees only DSL errors, hard-gate failures and the compact critic report.
 
-## Flow
+## Briefs: the slate (Phase 1b)
 
-Per brief (`composer/briefs/<id>.toml`, the owner's row verbatim): one `claude-opus-5-5` call
-(`composer/prompts/brief.md`) writes `runs/phase1-first/<id>/brief.json`: tempo, key/mode,
-sections with bar lengths, one motif, a roster of 4-6 voices with their composites. The
-brief is checked (row tempo, 64-160 bars, sections a multiple of 4 in 8..64, roster size,
-known composites, drum rows, an 8- or 16-step motif) and refused if it breaks a rule.
+The four style rows (`composer/briefs/<id>.toml`) were the input of Phase 1's first pass and
+stay readable for its records (`runs/phase1-first/<id>/brief.json`); new runs start from a
+slate instead. `python -m composer.run slate [--id S]` (`composer/slate.py`):
+
+1. One `claude-opus-5-5` call (`composer/prompts/slate.md`) writes 8 briefs as one JSON array.
+   Opus chooses the tracks within the owner's taste space (French touch, filter house,
+   electro, IDM, techno, ambient) and is told the distance below and that pairs must be at
+   least 0.3 apart.
+2. Every brief goes through `run.check_brief` (below), the concept check included.
+3. Not parseable, not exactly 8, or any brief refused: one repair call (`slate.md` with the
+   previous answer and every error), checked the same way. If that fails too the slate is
+   recorded as failed, with the errors of both calls.
+4. Distinctness: for each brief in order, the nearest earlier brief. If their distance is
+   under 0.3 (`slate.TOO_CLOSE`), only the later brief is written again, once, by Opus
+   (`composer/prompts/brief.md`, given the slate and the distance). The new brief replaces
+   it if it passes `check_brief`; if it is still too close it is kept and the distance
+   recorded (informative, not a failure).
+
+Written to `runs/phase1b-slate/<S>/` (S is the first unused `s1`, `s2`, ... unless given):
+`slate.json`, the 8 briefs, each with `id` `<S>-<i>`, `slate`, `index` (1-based) and `run_id`
+`phase1b-slate/<S>/<i>`, so attempts made from a brief later get their own run ids under it;
+and `checks.json`: each call's parse errors and per-brief `check_brief` errors, the pairwise
+distances before and after the retries, every retry (old brief, new brief, its errors, which
+was kept, any distance still under the threshold), `close_pairs` and `status`. The Opus calls
+are in the ledger under run id `phase1b-slate/<S>`, the Haiku checks under
+`phase1b-slate/<S>/<i>`.
+
+### Brief fields
+
+`tempo_bpm` (whole number, 60..150: drum and bass lives at 160-180), `groove` (one of
+`four-on-the-floor`, `shuffled-house`, `electro-break`, `broken-idm`, `beatless`), `key`
+(`<root> <mode>`, mode one of major, minor, ionian, dorian, phrygian, lydian, mixolydian,
+aeolian, locrian) and `root` (the key's root), `sections` (name, bars, plan), `motif`
+(name, 8 or 16 steps, voice), `roster` (voice, composite, drum-kit row, part), `macros`
+(macro, target, use). Any other field is refused.
+
+### Distance
+
+From structured fields only, no LLM. The mean of five parts, each 0..1:
+
+| part | value |
+|---|---|
+| tempo | \|difference\| / 30 bpm, capped at 1 |
+| groove | 0 for the same groove family, else 1 |
+| key | semitones between the roots the short way round (0..6) / 12, plus 0.5 if the modes differ (aeolian = minor, ionian = major) |
+| form | sum of \|difference\| of section lengths in order, padded with 0, over the longer track's bars, capped at 1 |
+| roster | 1 - multiset Jaccard index of the composites, drum-kit voices counted by row |
+
+Threshold 0.3. Same groove, form and roster with the tempo 10 bpm and the root 4 semitones
+apart scores 0.13; a different groove family alone adds 0.2.
+
+### check_brief
+
+`run.check_brief(brief, client=None, run_id=None)` returns the errors, `[]` if usable:
+
+- the fields and ranges above; sections a multiple of 4 bars in 8..64, 64..160 bars in all;
+  an 8- or 16-step motif; 4-6 voices with distinct lowercase names, known composites, a
+  drum row for each `drum-kit` voice. Two `drum-kit` voices may both play row `kick`.
+- a denylist (`run.DENY`), matched case-insensitively as whole words: artist names, mood
+  adjectives (dark, dreamy, euphoric, hypnotic, ...) and hip-hop or drum and bass words
+  (hip hop, boom bap, trap, drum and bass, dnb, jungle, amen break, ...). It reads only the
+  free-text fields `sections[].plan`, `roster[].part` and `macros[].use`, plus the `groove`
+  value, never names or DSL values, so a `dark` motif name or a later `warm` patch setting
+  is not affected.
+- with a client and no other error, the concept check: one `claude-haiku-5-5` call on the
+  same free-text fields asks whether any of them is concept or philosophy text (a story,
+  theme, image, feeling to evoke, metaphor) and answers `{"concept": bool, "quote": ...}`.
+  `true` refuses the brief with the quote; an answer that is not that JSON fails the check
+  with the raw text in the error.
+
+## Attempts
 
 Per attempt (seeds 1-5): one `claude-sonnet-5-5` call (`compose.md`) writes a ```patch and a
 ```cue block. Then, in `.../data/<id>/<seed>/first/`:
@@ -36,7 +102,7 @@ export TMPDIR=/secondary/deaf-composition-data/scratch/tmp DC_BUDGET_USD=15
 # kabl checkout at composer/patch's pinned commit, and the kabl-render binary
 # (or export KABL_PIN and KABL_RENDER instead of passing the flags)
 K="--kabl-pin <checkout> --kabl-render <binary>"
-$V -m composer.run brief techno            # Opus brief only
+$V -m composer.run slate                   # Opus slate of 8 briefs -> runs/phase1b-slate/s<N>/
 $V -m composer.run $K attempt techno 1     # one attempt (refused if already recorded)
 $V -m composer.run $K all                  # every unrecorded attempt, briefs in order
 $V -m composer.run $K rerender techno 1    # render the committed DSL again, compare sha256
