@@ -8,6 +8,9 @@ from dataclasses import dataclass, field
 NAME = re.compile(r"[a-z][a-z0-9_-]*")
 MACRO = re.compile(r"m[1-8]")
 BANKS = ("A", "B", "C")
+# kabl routes a macro output to any number of params (builtins/macros.rs: "as many controls as
+# you like"); 16 keeps a macro line readable and is kabl's per-launch macro-target cap.
+MAX_MACRO_TARGETS = 16
 
 
 @dataclass(frozen=True, order=True)
@@ -194,8 +197,8 @@ def macro_line(src, args, n, diags):
         diags.append(Diag(n, args[0], f"macro {args[0]} is already mapped"))
         return
     pairs = args[1:]
-    if len(pairs) % 2 or not 1 <= len(pairs) // 2 <= 4:
-        diags.append(Diag(n, args[0], "a macro maps 1 to 4 '<target> <lo..hi>' pairs"))
+    if len(pairs) % 2 or not 1 <= len(pairs) // 2 <= MAX_MACRO_TARGETS:
+        diags.append(Diag(n, args[0], f"a macro maps 1 to {MAX_MACRO_TARGETS} '<target> <lo..hi>' pairs"))
         return
     targets = []
     for target, rng in zip(pairs[::2], pairs[1::2]):

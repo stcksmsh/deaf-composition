@@ -5,7 +5,7 @@ check(text) parses and validates, and returns every diagnostic sorted by line.
 from decimal import Decimal
 from itertools import pairwise
 
-from .parse import HEADER, Diagnostic, parse
+from .parse import HEADER, LANES, Diagnostic, parse
 
 MIN_RAMP_DELTA = Decimal("0.2")
 MIN_RAMP_BARS = 2
@@ -14,6 +14,8 @@ MAX_MORPH_BEATS = 16  # kabl_core::composite::MAX_MORPH_BEATS
 STAGED_WINDOW = 8
 MAX_HARD_CUTS = 2
 WINDOW_BARS = 16
+# Events that ramp a value over bars: macros and the per-voice fade and tone lanes.
+RAMPS = ("macro",) + LANES
 
 
 def activity(score):
@@ -42,7 +44,7 @@ def changes(per_bar):
 def has_lead_in(score, b, changed):
     """True if a lead-in (R1 a, b or c) ends on bar b."""
     for e in score.events:
-        if (e.kind == "macro" and e.bar + e.length == b and e.length >= MIN_RAMP_BARS
+        if (e.kind in RAMPS and e.bar + e.length == b and e.length >= MIN_RAMP_BARS
                 and abs(e.end - e.start) >= MIN_RAMP_DELTA):
             return True
         if e.kind == "morph" and e.bar * 4 + e.beats == b * 4 and e.beats >= MIN_MORPH_BEATS:
@@ -70,7 +72,7 @@ def validate(score):
     for e in score.events:
         if e.kind == "cue" and e.cue not in score.cues:
             err("S11", e.line, f"no cue named '{e.cue}'", "cue")
-        if e.kind == "morph" and e.voice not in roster:
+        if e.kind in ("morph",) + LANES and e.voice not in roster:
             err("S11", e.line, f"voice '{e.voice}' is not in the roster", "voice")
 
     total = score.bars
@@ -101,17 +103,20 @@ def validate(score):
         else:
             inside.append(e)
     for e in inside:
-        if e.kind == "macro" and e.bar + e.length > total:
+        if e.kind in RAMPS and e.bar + e.length > total:
             err("S09", e.line, f"ramp runs past the last bar ({total})", "over")
         if e.kind == "morph" and e.bar * 4 + e.beats > total * 4:
             err("S09", e.line, f"morph runs past the last bar ({total})", "over")
         if e.kind == "morph" and e.beats > MAX_MORPH_BEATS:
             err("S12", e.line, f"morph lasts {e.beats} beats; kabl morphs over at most {MAX_MORPH_BEATS}", "over")
 
-    ramps = sorted((e for e in inside if e.kind == "macro"), key=lambda e: (e.macro, e.bar, e.line))
+    def lane(e):
+        return f"m{e.macro}" if e.kind == "macro" else f"{e.kind} {e.voice}"
+
+    ramps = sorted((e for e in inside if e.kind in RAMPS), key=lambda e: (lane(e), e.bar, e.line))
     for a, b in pairwise(ramps):
-        if a.macro == b.macro and b.bar < a.bar + a.length:
-            err("S10", b.line, f"m{b.macro} is still ramping (line {a.line}, bars {a.bar}-{a.bar + a.length})",
+        if lane(a) == lane(b) and b.bar < a.bar + a.length:
+            err("S10", b.line, f"{lane(b)} is still ramping (line {a.line}, bars {a.bar}-{a.bar + a.length})",
                 "bar")
 
     if not any(e.kind == "cue" and e.bar == 0 for e in score.events):
@@ -146,7 +151,7 @@ def validate(score):
             voices = ", ".join(sorted(changed[t]))
             err("R3", line, f"{voices} change together at bar {t} with no lead-in ending there", "cue")
 
-    window_events = [e.bar for e in inside if e.kind in ("cue", "macro")]
+    window_events = [e.bar for e in inside if e.kind in ("cue",) + RAMPS]
     for sec in score.sections:
         if sec.bars % 4:
             err("R4a", sec.line, f"section length must be a multiple of 4 bars, got {sec.bars}", "bars")

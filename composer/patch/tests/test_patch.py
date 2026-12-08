@@ -13,9 +13,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from composer.cuescore.compile import compile_score, dumps, meta_only
 from composer.patch import __main__ as cli, kabl, units
 from composer.patch.catalogue import catalogue
-from composer.patch.compile import VOICE_COMPOSITES, MetaError, StepError, compile_source, grid_cells, parse_steps, transpose, write_outputs
+from composer.patch.compile import (VOICE_COMPOSITES, MetaError, StepError, compile_source, f32, grid_cells, parse_steps,
+                                    transpose, write_outputs)
+from composer.patch.parse import parse
 
 DATA = Path(__file__).resolve().parent / "data"
 KABL = DATA / "kabl"
@@ -514,6 +517,119 @@ class Cli(unittest.TestCase):
                 self.assertIn(f"error: {meta}: ", err)
                 self.assertIn(want, err)
                 self.assertFalse((Path(tmp) / "out").exists())
+
+
+TWO_KICKS = """track mini
+tempo 120
+voice kick drum-kit level -3dB row kick
+  A x . . . x . . . x . . . x . . .
+voice bass drum-kit level -6dB row kick
+  set kick-tune 70Hz
+  A x . x . x . x . x . x . x . x .
+"""
+
+
+class Automation(unittest.TestCase):
+    """The cue score's `fade` and `tone` lanes: one macro module per automated voice."""
+
+    def compile(self, patch, *events):
+        cue = (DATA / "score" / "mini_120.cue").read_text(encoding="utf-8") + "".join(f"at {e}\n" for e in events)
+        meta, diags = meta_only(cue)
+        self.assertEqual(diags, [])
+        errs = []
+        out = compile_source(patch, dumps(meta), KABL, PIN, errs)
+        if out is None:
+            return None, None, errs
+        score, _, diags = compile_score(cue, json.loads(json.dumps(out[2])))
+        self.assertEqual(diags, [])
+        return out, score, errs
+
+    def test_fade_and_tone_route_a_lane_macro(self):
+        text = mini().replace("  snapshot dark cutoff 300Hz\n", "")
+        (p, stems, binding, pm), score, errs = self.compile(
+            text, "0 fade bass 0->1 over 4 bars lin", "4 tone bass 0.1->0.9 over 4 bars smooth", "8 m1 0->1 over 2 bars lin")
+        self.assertEqual(errs, [])
+        bass = pm["voices"]["bass"]
+        lane = pm["automation"]["bass"]
+        self.assertEqual(p.modules[lane["module"]]["kind"], "macro")
+        self.assertEqual(p.modules[lane["module"]]["params"], {"m1": 0.0, "m2": f32(0.1)})
+        self.assertGreater(lane["module"], max(p.modules) - 1)  # added last: earlier ids are unchanged
+        # fade: m1 -> the voice's mixer level, which rests at 0 and reaches its -6dB at m1 = 1
+        mixer = bass["mixer"]
+        fade = p.cables[lane["fade"]]
+        self.assertEqual(fade["from"], {"Module": {"id": lane["module"], "port": "m1"}})
+        self.assertEqual(fade["to"], {"Param": {"id": mixer["module"], "param": mixer["param"]}})
+        self.assertEqual(fade["params"]["amount"], f32(units.db_to_level(-6.0)))
+        self.assertEqual(p.modules[mixer["module"]]["params"][mixer["param"]], 0.0)
+        # tone: m2 -> the analog voice's cutoff, from the bottom of its travel over all of it
+        tone = p.cables[lane["tone"]]
+        controls = p.composites[bass["composite"]]["controls"].values()
+        ref = next(e["target"] for e in controls if e["label"] == "Cutoff")
+        self.assertEqual(tone["to"], ref)
+        self.assertEqual(tone["params"]["amount"], 1.0)
+        filt = p.modules[ref["Param"]["id"]]
+        self.assertEqual(filt["params"]["cutoff_hz"], KINDS[filt["kind"]]["params"]["cutoff_hz"][0])
+        # the score names the lane module, and the patch's own macro module for m1
+        self.assertEqual(binding["automation"], {"bass": {"module": str(lane["module"]), "fade": 1, "tone": 2}})
+        self.assertEqual(binding["macro"], str(pm["macro"]))
+        ramps = [e for e in score["events"] if e["type"] == "macro"]
+        self.assertEqual([(e["bar"], e["module"], e["macro"]) for e in ramps],
+                         [(0, str(lane["module"]), 1), (4, str(lane["module"]), 2), (8, str(pm["macro"]), 1)])
+        # the kick stem silences bass through its fade route too
+        self.assertEqual(stems["kick"].cables[lane["fade"]]["params"]["amount"], 0.0)
+        self.assertEqual(stems["bass"].cables[lane["fade"]]["params"]["amount"], fade["params"]["amount"])
+
+    def test_no_lanes_no_new_keys(self):
+        (_, _, binding, pm), _, _ = self.compile(mini())
+        self.assertEqual(set(binding), {"morph"})
+        self.assertNotIn("automation", pm)
+
+    def test_tone_on_a_param_set_elsewhere_is_an_error(self):
+        lane = "0 tone bass 0->1 over 4 bars lin"
+        for patch, line in ((mini(), 16),  # snapshot dark cutoff 300Hz
+                            (mini().replace("  snapshot dark cutoff 300Hz\n", "  set cutoff 2kHz\n"), 16),
+                            (mini().replace("  snapshot dark cutoff 300Hz\n", "").replace(
+                                "macro m1 bass.drive 0dB..12dB", "macro m1 bass.cutoff 200Hz..2kHz"), 17)):
+            with self.subTest(line=line):
+                out, _, errs = self.compile(patch, lane)
+                self.assertIsNone(out)
+                self.assertEqual([(d.line, d.field) for d in errs], [(line, "cutoff")])
+                self.assertIn("the cue score's tone ramp (score line 15) also drives 'bass.cutoff'", errs[0].reason)
+
+    def test_tone_on_a_raw_voice_is_an_error(self):
+        out, _, errs = self.compile(RAW, "0 tone bass 0->1 over 4 bars lin")
+        self.assertIsNone(out)
+        self.assertEqual([(d.line, d.field) for d in errs], [(5, "voice")])
+
+    def test_malformed_automation_is_a_meta_error(self):
+        meta = json.loads(score_meta("mini_120"))
+        for bad in ({}, [{"voice": "lead", "lane": "fade", "rest": 0, "line": 3}],
+                    [{"voice": "bass", "lane": "pan", "rest": 0, "line": 3}],
+                    [{"voice": "bass", "lane": "fade", "rest": 2, "line": 3}],
+                    [{"voice": "bass", "lane": "fade", "rest": 0, "line": 3}] * 2):
+            with self.subTest(bad), self.assertRaisesRegex(MetaError, "'automation'"):
+                compile_source(mini(), json.dumps(dict(meta, automation=bad)), KABL, PIN, [])
+
+    def test_two_kick_voices_crossfade(self):
+        (_, _, binding, pm), score, errs = self.compile(
+            TWO_KICKS, "0 fade kick 1->0 over 8 bars lin", "0 fade bass 0->1 over 8 bars lin")
+        self.assertEqual(errs, [])
+        self.assertEqual([pm["voices"][v]["package"] for v in ("kick", "bass")], ["drum-kit", "drum-kit"])
+        self.assertEqual([(e["module"], e["from"], e["to"]) for e in score["events"] if e["type"] == "macro"],
+                         [(binding["automation"]["kick"]["module"], 1.0, 0.0),
+                          (binding["automation"]["bass"]["module"], 0.0, 1.0)])
+        self.assertIsNone(binding["macro"])
+
+
+class MacroTargets(unittest.TestCase):
+    def test_a_macro_drives_up_to_16_params(self):
+        def macro(n):
+            diags = []
+            src = parse("macro m1 " + " ".join(f"bass.{k} 0..1" for k in range(n)) + "\n", diags)
+            return [len(t) for _, t, _ in src.macros], [(d.line, d.field, d.reason) for d in diags]
+        self.assertEqual(macro(16), ([16], []))
+        self.assertEqual(macro(17), ([], [(1, "m1", "a macro maps 1 to 16 '<target> <lo..hi>' pairs")]))
+        self.assertEqual(macro(0)[0], [])
 
 
 class Determinism(unittest.TestCase):

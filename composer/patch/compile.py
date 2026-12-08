@@ -22,6 +22,9 @@ STEP = re.compile(r"(\.|x|[+-]?\d+)(?:\?(\d+))?")
 # kabl's route amount (panels::ROUTE_AMOUNT): a CableParam control's raw range.
 ROUTE_AMOUNT = (-1.0, 1.0, 0.25, "", "Linear")
 X_STEP = 210.0
+# The control a cue score's `tone` lane moves, per voice composite.
+TONE = {"analog-voice": "cutoff", "drum-kit": "bus-tone", "sequenced-part": "tone", "sequenced-part-sub": "tone"}
+LANES = ("fade", "tone")  # composer.cuescore's lanes, driven by outputs m1 and m2 of a voice's lane macro
 HELD_GAIN = "the output vca's gain is 0 so the rest bank D is silent; the compiler sets it, open the vca through its cv"
 
 
@@ -513,6 +516,12 @@ def load_meta(meta_text):
     first = meta.get("first_cue")
     if type(first) is not int or first not in [cue["index"] for cue in meta["cues"]]:
         raise MetaError(f"missing or malformed field 'first_cue' (the index of the cue launched at bar 0); {regen}")
+    lanes = meta.get("automation", [])
+    if not isinstance(lanes, list) or not all(
+            isinstance(e, dict) and e.get("voice") in meta["roster"] and e.get("lane") in LANES
+            and type(e.get("line")) is int and type(e.get("rest")) in (int, float) and 0 <= e["rest"] <= 1
+            for e in lanes) or len({(e["voice"], e["lane"]) for e in lanes}) != len(lanes):
+        raise MetaError(f"field 'automation' must list distinct roster voice lanes (voice, lane fade or tone, rest 0-1, line); {regen}")
     return meta
 
 
@@ -724,6 +733,7 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
     for v, b in built:
         for snap in p.composites.get(b.composite, {}).get("snapshots", []):
             snap["clock"] = clock
+    lanes = automate(c, voices, built, meta, snap_targets, bus_y)
 
     if diags:
         diags.sort()
@@ -731,6 +741,10 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
     name = src.track[0]
     binding = {"morph": {v.name: {"composite": str(b.composite), "snapshots": {s: str(sid) for s, (sid, _, _) in b.snapshots.items()}}
                          for v, b in built if b.composite is not None}}
+    if lanes:
+        binding["automation"] = {voice: {"module": str(e["module"]), **{k: LANES.index(k) + 1 for k in LANES if k in e}}
+                                 for voice, e in lanes.items()}
+        binding["macro"] = str(macro) if macro else None
     stems = {}
     for v, b in built:
         stem = copy.deepcopy(p)
@@ -738,6 +752,8 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
             if w is not v:
                 m, param = other.mixer
                 stem.modules[m]["params"][param] = 0.0
+                if "fade" in lanes.get(w.name, {}):  # the fade's route carries the level
+                    stem.cables[lanes[w.name]["fade"]]["params"]["amount"] = 0.0
         stems[v.name] = stem
     patch_meta = {
         "schema": "kabl-patch-meta/1",
@@ -751,7 +767,50 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
         "voices": {v.name: {"package": b.package, "composite": b.composite, "modules": b.modules, "seq": b.seq,
                             "mixer": {"module": b.mixer[0], "param": b.mixer[1]}, "line": v.line} for v, b in built},
     }
+    if lanes:
+        patch_meta["automation"] = lanes
     return p, stems, binding, patch_meta
+
+
+def automate(c, voices, built, meta, snap_targets, y):
+    """Give every voice the cue score ramps a lane macro: output m1 routed to its mixer level
+    (fade), m2 to its tone control (tone). A fade scales the voice's level, 0 silent to 1 its
+    `level`; a tone ramp sweeps the control's whole knob travel. Each knob rests at the
+    score's first `from` for its lane. Returns {voice: {"module": id, lane: route cable id}}."""
+    p = c.patch
+    lanes = {}
+    for entry in meta.get("automation", []):
+        name, lane, line = entry["voice"], entry["lane"], entry["line"]
+        b = voices.get(name)
+        if b is None:  # not built or not in this patch: reported already
+            continue
+        what = f"the cue score's {lane} ramp (score line {line})"
+        if lane == "fade":
+            m, param = b.mixer
+            ref = {"Param": {"id": m, "param": param}}
+            amount = p.modules[m]["params"].get(param, 0.0)
+            p.modules[m]["params"][param] = 0.0
+        else:
+            ctl = TONE.get(b.package)
+            if ctl is None:
+                c.err(b.line, "voice", f"{what} needs a tone control, which a {b.package} voice has not; use a macro")
+                continue
+            ref = b.controls[ctl][1]["target"]
+            key = kabl.ref_id(ref)
+            first = c.owner.get(key) or snap_targets.get(key)
+            if first is not None:
+                c.err(first, ctl, f"{what} also drives '{name}.{ctl}'; a param is set in one place only")
+                continue
+            lo = c.info(ref)[0][0]
+            c.write(ref, lo, b.line, ctl)
+            amount = 1.0
+        e = lanes.get(name)
+        if e is None:
+            e = lanes[name] = {"module": p.add("macro", 24 + X_STEP * (7 + len(lanes)), y)}
+        knob = f"m{LANES.index(lane) + 1}"
+        p.modules[e["module"]]["params"][knob] = f32(entry["rest"])
+        e[lane] = p.connect({"Module": {"id": e["module"], "port": knob}}, ref, {"amount": f32(amount)})
+    return lanes
 
 
 def macro_target(c, voices, bus, target, line):
