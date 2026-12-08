@@ -1,6 +1,6 @@
 """Mix and master the per-voice stems of one attempt in REAPER, headless.
 
-    python -m composer.mix <stems dir> --spec <spec.json> --out <wav>
+    python -m composer.mix <stems dir> --spec <spec.json> --out <wav> [--voices <dir>]
     python -m composer.mix --default-spec <patch.meta.json>     # print the default spec
 
 The stems dir holds one `<voice>.wav` per voice (48 kHz stereo). The spec (docs/mix.md) sets
@@ -8,8 +8,9 @@ each voice's level, pan, filters, EQ, compression, ducking from the key voice an
 and the master chain. `render()` writes the spec as a REAPER project (our two JSFX plus
 ReaLimit), renders it with `xvfb-run -a reaper -renderproject`, measures the result with the
 composer's own BS.1770-4 meters and renders again with corrected gains until it sits at the
-target loudness under the ceiling. Everything is a pure function of the stems and the spec,
-so the same inputs give the same bytes.
+target loudness under the ceiling. Given a voices dir, the first pass also renders each
+voice's track output (after its FX, fader and pan, before the master) as <voice>.wav there.
+Everything is a pure function of the stems and the spec, so the same inputs give the same bytes.
 """
 import base64
 import fcntl
@@ -211,14 +212,17 @@ def _indent(lines, n):
     return [" " * n + ln for ln in lines]
 
 
-def project(spec, stems, out, key_db, gains):
+def project(spec, stems, out, key_db, gains, stems_out=False):
     """REAPER project text. stems: {voice: (path, seconds)}; key_db: absolute key threshold;
     gains: None for no master chain, else {trim, drive, out} in dB with drive None for the
-    chain without the limiter."""
+    chain without the limiter. stems_out: `out` is a dir and REAPER renders the master to
+    <out>/Master.wav and each voice's track output to <out>/<voice>.wav."""
+    # RENDER_STEMS 1 is "master mix + stems (selected tracks)", named by RENDER_PATTERN.
+    pattern, stems_mode = ("$track", 1) if stems_out else ("", 0)
     lines = ['<REAPER_PROJECT 0.1 "7.75/linux-x86_64" 0',
-             f'  RENDER_FILE "{out}"', '  RENDER_PATTERN ""', f"  RENDER_FMT 0 2 {SR}", "  RENDER_1X 0",
+             f'  RENDER_FILE "{out}"', f'  RENDER_PATTERN "{pattern}"', f"  RENDER_FMT 0 2 {SR}", "  RENDER_1X 0",
              "  RENDER_RANGE 1 0 0 0 1000", "  RENDER_RESAMPLE 3 0 1", "  RENDER_ADDTOPROJ 0",
-             "  RENDER_STEMS 0", "  RENDER_DITHER 0", f"  SAMPLERATE {SR} 1 0",
+             f"  RENDER_STEMS {stems_mode}", "  RENDER_DITHER 0", f"  SAMPLERATE {SR} 1 0",
              # 32-bit float WAV
              "  <RENDER_CFG", "    ZXZhdyAAAQ==", "  >", "  MASTER_NCH 2 2"]
     m = spec["master"]
@@ -238,6 +242,8 @@ def project(spec, stems, out, key_db, gains):
              # PERF 3 turns off media buffering and anticipative FX: with them on, REAPER
              # renders the same project to different samples from one run to the next.
              f"NCHAN {4 if duck else 2}", "PERF 3"]
+        if stems_out and name in stems:
+            t.append("SEL 1")
         if duck:  # the key voice's stem, before its own FX and fader, into channels 3/4
             t.append(f"AUXRECV {index[key]} 1 1 0 0 0 0 0 2 -1:U 4177951 -1 ''")
         if name in buses:
@@ -392,30 +398,41 @@ def _round(v):
     return round(v, 2) if math.isfinite(v) else None
 
 
-def render(stems_dir, spec, out, *, runner=run_reaper, resource=RESOURCE):
+def render(stems_dir, spec, out, *, voices=None, runner=run_reaper, resource=RESOURCE):
     """Mix and master <stems_dir>/<voice>.wav by the spec into `out` (32-bit float WAV) and
-    its project into <out>.rpp. Returns the mastering report. Raises SpecError for a bad
-    spec or stems, MixFailed when REAPER fails, times out or writes nothing. REAPER runs in
-    a slot dir of `resource` of its own, so renders may run at the same time."""
+    its project into <out>.rpp; with `voices`, also each voice's post-FX track output into
+    <voices>/<voice>.wav. Returns the mastering report. Raises SpecError for a bad spec or
+    stems, MixFailed when REAPER fails, times out or writes nothing. REAPER runs in a slot
+    dir of `resource` of its own, so renders may run at the same time."""
     out = Path(out)
     spec, stems, key_db = _load_stems(stems_dir, spec)
     with slot(resource) as d:
-        return _render(spec, stems, key_db, out, runner, d)
+        return _render(spec, stems, key_db, out, runner, d, None if voices is None else Path(voices))
 
 
-def _render(spec, stems, key_db, out, runner, resource):
+def _render(spec, stems, key_db, out, runner, resource, voices=None):
     install_jsfx(resource)
     tmp_wav, rpp = out.with_name(out.stem + ".pass.wav"), out.with_suffix(".rpp")
+    pass_dir = out.with_name(out.stem + ".voices.pass")
 
     def go(gains):
+        # The voices come from the first pass, the raw mix: a track's output does not depend
+        # on the master chain, and REAPER renders the same master with or without stems.
+        with_voices = voices is not None and gains is None
         tmp_wav.unlink(missing_ok=True)
-        rpp.write_text(project(spec, stems, tmp_wav, key_db, gains), encoding="utf-8")
+        if with_voices:
+            shutil.rmtree(pass_dir, ignore_errors=True)
+            pass_dir.mkdir()
+        rpp.write_text(project(spec, stems, pass_dir if with_voices else tmp_wav, key_db, gains, with_voices),
+                       encoding="utf-8")
         try:
             p = runner(reaper_cmd(rpp, resource), timeout=REAPER_TIMEOUT)
         except subprocess.TimeoutExpired as e:
             raise MixFailed(f"REAPER timed out after {REAPER_TIMEOUT} s: {_tail(e.stderr)}") from None
         if p.returncode != 0:
             raise MixFailed(f"REAPER exited with status {p.returncode}: {_tail(p.stdout + p.stderr)}")
+        if with_voices and (pass_dir / "Master.wav").exists():
+            os.replace(pass_dir / "Master.wav", tmp_wav)
         if not tmp_wav.exists():
             raise MixFailed(f"REAPER wrote no output: {_tail(p.stdout + p.stderr)}")
         return _measure(tmp_wav)
@@ -424,8 +441,15 @@ def _render(spec, stems, key_db, out, runner, resource):
     try:
         gains, rep = _loudness(go, m)
         canonical_wav(tmp_wav, out)
+        if voices is not None:
+            voices.mkdir(parents=True, exist_ok=True)
+            for v in stems:
+                if not (pass_dir / f"{v}.wav").exists():
+                    raise MixFailed(f"REAPER wrote no track output for voice '{v}'")
+                canonical_wav(pass_dir / f"{v}.wav", voices / f"{v}.wav")
     finally:
         tmp_wav.unlink(missing_ok=True)
+        shutil.rmtree(pass_dir, ignore_errors=True)
     rpp.write_text(project(spec, stems, out, key_db, gains), encoding="utf-8")
     lufs = rep["lufs"]
     short = m["target_lufs"] - lufs if math.isfinite(lufs) and lufs < m["target_lufs"] - LOUDNESS_TOL else 0.0

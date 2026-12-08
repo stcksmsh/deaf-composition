@@ -322,14 +322,14 @@ def mix_spec(patch_meta, roster, over=None):
     return spec if over is None else _merge(spec, over)
 
 
-def _mix(stem_dir, patch_meta, roster, wav, spec_path, reaper, over):
+def _mix(stem_dir, patch_meta, roster, wav, spec_path, reaper, over, voices):
     """Mix and master the stems (composer/mix) with the default spec and the composer's
-    `over` merged in: (report, None), or (None, a render_failure) when the spec is bad or
-    REAPER fails."""
+    `over` merged in, writing each voice's post-FX track output to `voices`: (report, None),
+    or (None, a render_failure) when the spec is bad or REAPER fails."""
     spec = mix_spec(json.loads(patch_meta.read_text(encoding="utf-8")), roster, over)
     spec_path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     try:
-        return mix.render(stem_dir, spec, wav, runner=reaper), None
+        return mix.render(stem_dir, spec, wav, voices=voices, runner=reaper), None
     except (mix.MixFailed, mix.SpecError) as e:
         return None, {"check": "render_failure", "detail": f"mix: {e}"}
 
@@ -359,9 +359,10 @@ def _compile(patch_text, cue_text, work, kabl_pin, runner):
 def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, reaper=mix.run_reaper,
           critic=report.run_critic, mix_over=None, check=None):
     """Compile, render the stems, mix and master them in REAPER, gate and (when the gate
-    passes and critic is given) score one patch plus cue score in `work`; the critic gets
-    the stems for its per-voice features. Returns {stage, errors, ...}: errors are DSL
-    errors, `check` errors or hard-gate failures as text for the repair call; [] means the
+    passes and critic is given) score one patch plus cue score in `work`; the gate gets the
+    raw stems and the critic each voice after its mix chain, for its per-voice features.
+    Returns {stage, errors, ...}: errors are DSL errors, `check` errors or hard-gate
+    failures as text for the repair call; [] means the
     mastered mix passed the gate. reaper: the REAPER runner (composer.mix). mix_over: the
     composer's mix spec, merged over the default. check(score meta, patch meta): errors
     found after the compile and before any render (stage "intent")."""
@@ -375,19 +376,23 @@ def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, 
         errs = check(m, json.loads((out / "patch.meta.json").read_text(encoding="utf-8")))
         if errs:
             return {"stage": "intent", "errors": errs}
-    stem_dir = work / "stems"
-    if stem_dir.exists():  # the mix takes every WAV in here
-        shutil.rmtree(stem_dir)
+    stem_dir, voice_dir = work / "stems", work / "voices"
+    for d in (stem_dir, voice_dir):
+        if d.exists():  # the mix takes every WAV in stems, the critic every WAV in voices
+            shutil.rmtree(d)
     stem_dir.mkdir()
     try:
         return _listen(work, m["roster"], kabl_render, runner, reaper, critic, mix_over)
     finally:
-        shutil.rmtree(stem_dir)  # each stem is hundreds of MB; the gate and the critic were their last use
+        # each WAV is hundreds of MB; the gate and the critic were their last use
+        shutil.rmtree(stem_dir)
+        shutil.rmtree(voice_dir, ignore_errors=True)
 
 
 def _listen(work, roster, kabl_render, runner, reaper, critic, mix_over):
     """Render the stems, mix, gate and score: the rest of `build`."""
     out, score, stem_dir, mix_wav = work / "build", work / "score.json", work / "stems", work / "mix.wav"
+    voice_dir = work / "voices"
     s = json.loads(score.read_text(encoding="utf-8"))
     mix_wav.unlink(missing_ok=True)
     wavs = {v: stem_dir / f"{v}.wav" for v in roster}
@@ -398,8 +403,9 @@ def _listen(work, roster, kabl_render, runner, reaper, critic, mix_over):
     master = None
     if not failures:
         master, failure = _mix(stem_dir, out / "patch.meta.json", roster, mix_wav, work / "mix.spec.json", reaper,
-                               mix_over)
+                               mix_over, voice_dir)
         failures += [failure] if failure else []
+    # the raw stems: a voice the mix makes silent is not a stem that failed to render
     failures += gate.check(mix_wav, wavs, s, roster)
     res ={"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(mix_wav), "master": master}
     if rendered[0][0] is not None:
@@ -409,7 +415,7 @@ def _listen(work, roster, kabl_render, runner, reaper, critic, mix_over):
         return res
     res.update(errors=[], mix_sha256=sha256(mix_wav))
     if critic is not None:
-        events = critic(mix_wav, score, work / "events.json", stems=stem_dir)
+        events = critic(mix_wav, score, work / "events.json", stems=voice_dir)
         rep, txt = report.build([], events)
         res.update(stage="done", events=events["events"], features=events.get("features"), report=rep,
                    report_text=txt)

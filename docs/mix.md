@@ -5,8 +5,10 @@ mix spec into one mastered stereo WAV by writing a REAPER project and rendering 
 `composer.run` does this for every attempt with the default spec, and the critic loop
 (docs/composer.md) with the composer's own spec merged over it (`run.mix_spec`: objects
 merged key by key, anything else, lists included, replaced). The hard gate and the critic
-then judge the mastered mix; the gate reads the stems for `silent_stem` and the critic for
-its per-voice features, after which they are deleted.
+then judge the mastered mix. The gate reads the raw stems for `silent_stem`; the critic
+measures its per-voice features on each voice's post-FX track output (below), so it hears
+what the spec's EQ, compression, ducking, fader and pan did. Both sets of WAVs are deleted
+after the critic.
 
 ## Rendering
 
@@ -14,6 +16,7 @@ its per-voice features, after which they are deleted.
 V=/secondary/deaf-composition-data/composer-venv/bin/python
 $V -m composer.mix --default-spec <build>/patch.meta.json > spec.json   # the default spec
 $V -m composer.mix <stems dir> --spec spec.json --out mix.wav           # prints the report
+$V -m composer.mix <stems dir> --spec spec.json --out mix.wav --voices <dir>  # and the post-FX voices
 ```
 
 - `<stems dir>` holds one `<voice>.wav` per voice, 48 kHz stereo (kabl-render's stems are
@@ -21,6 +24,14 @@ $V -m composer.mix <stems dir> --spec spec.json --out mix.wav           # prints
 - The output is a 48 kHz stereo 32-bit float WAV with only `fmt ` and `data` chunks, no
   dither, exactly as long as the longest stem. The REAPER project that made it is written
   next to it as `<out>.rpp`.
+- With `--voices <dir>` (`render(..., voices=dir)`), the first pass also writes each voice's
+  track output as `<dir>/<voice>.wav`, same format: the stem after `dc_eq`, `dc_dyn` (so
+  ducked by the key), its fader and pan, before the master and without bus returns; a bus
+  gets no file. The pass renders "master mix + stems (selected tracks)" (`RENDER_STEMS 1`,
+  `RENDER_PATTERN "$track"`, the voice tracks `SEL 1`). Its master output is the same
+  samples as without stems, so the mastered mix has the same bytes with or without
+  `--voices`. A voice whose output is silent gives a silent file, not an error. Writing the
+  voices costs little: on a 5-voice, 189 s track the pass took 8.6 s against 7.1 s without.
 - REAPER runs as `xvfb-run -a reaper -cfgfile <slot>/reaper.ini -renderproject <rpp>`,
   never on a real display and without the MCP bridge. REAPER rewrites its config and caches
   in its resource folder, so each render takes a slot folder of its own,
@@ -52,7 +63,7 @@ The master chain is: input trim, `dc_eq` (high-pass, low-pass, EQ), `dc_dyn` (bu
 compressor), drive, ReaLimit (threshold and ceiling 0 dB), output trim. The stage renders
 in passes:
 
-1. the voices alone, to measure the raw loudness;
+1. the voices alone, to measure the raw loudness (and, when asked, to write the post-FX voices);
 2. with the trim that sets the raw mix to `input_lufs` and the master EQ and compressor, to
    measure the loudness and true peak going into the limiter;
 3. up to 4 limited passes, each correcting the drive by the loudness error and the output
