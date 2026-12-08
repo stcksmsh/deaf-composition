@@ -48,7 +48,7 @@ against the scores of `composer/cuescore`'s `techno_132.cue` and `ambient_80.cue
 | `tempo <bpm>` | Must equal the cue score's `tempo_bpm`. |
 | `motif <name> <steps...>` | A melodic pattern voices can reuse. At most one. |
 | `voice <name> <composite> [level <dB>] [row <row>]` | A voice: one of `analog-voice`, `drum-kit`, `sequenced-part`, `sequenced-part-sub`, or `raw`. 1 to 8 voices. `level` is its mixer level, -60dB..0dB (default 0dB). A `drum-kit` voice needs `row` (`kick snare clap chat ohat tom perc1 perc2`) and plays only that row. |
-| `macro m<1-8> <target> <lo>..<hi> [<target> <lo>..<hi>]...` | A macro knob driving 1 to 4 params. A target is `<voice>.<control>`, `<voice>.<n>.<param>` for a raw voice, or `<bus>.<control>`. The param rests at `lo`; the knob's full turn reaches `hi`, following the param's taper. `hi` below `lo` sweeps down. |
+| `macro m<1-8> <target> <lo>..<hi> [<target> <lo>..<hi>]...` | A macro knob driving 1 to 16 params. A target is `<voice>.<control>`, `<voice>.<n>.<param>` for a raw voice, or `<bus>.<control>`. The param rests at `lo`; the knob's full turn reaches `hi`, following the param's taper. `hi` below `lo` sweeps down. |
 | `bank <cue> <voice> <A\|B\|C>` | The pattern bank `voice` plays in `cue` (name or index). A voice plays bank A in every cue that lists it unless told otherwise, and the all-rest bank D in every cue that does not. |
 | `bus <glue\|space\|sum> <control> <value>` | Sets a mix bus control. |
 
@@ -76,7 +76,8 @@ are expected. The tests check the same property of each composite above from its
 
 A control or param is set in one place only: a second `set`, a macro on a param a `set` or a
 snapshot already sets, or a pattern that writes a sequencer param a `set` wrote, is an error
-naming the first line.
+naming the first line. So is a cue score `tone` ramp on a voice whose tone control a `set`,
+snapshot or macro already drives: the error names the patch line and the score line.
 
 ### Steps
 
@@ -97,6 +98,31 @@ Voices feed one `mixer` (up to 4 voices; more go through sub-mixers into a top m
 the `glue-bus`, `space` and `stereo-sum` composites in series, then `out`. The clock drives
 every sequencer (through a `clock.div` per rate), the `space` delay's sync, and the `cues`
 module, whose cues follow the score: one cue per score cue, labelled with its name.
+
+The glue bus's `tone` is a 4-pole lowpass on the whole mix. Its factory value, 1600 Hz,
+dulls everything above it, so the compiler opens it to 20kHz unless a `bus glue tone`
+line or a macro sets it. Every stem passes through the same glue bus, so stems get the
+same default. Example: `bus glue tone 8kHz` darkens the mix on purpose.
+
+Level fades and tone moves are written in the cue score (`fade` and `tone`), not here, and
+spend none of `m1`..`m8`. For each voice the score ramps, the compiler adds a `macro`
+module after every other module: its `m1` drives the voice's mixer level, which then rests
+at 0 and reaches the voice's `level` at a full turn, and its `m2` drives the voice's tone
+control (`cutoff`, `tone` or `bus-tone`) over its whole range from the bottom. Each knob
+rests at the score's first `from` for it. A stem silences the other voices' fade routes as
+well as their mixer levels. Two `drum-kit` voices may both play `row kick`, so a score can
+crossfade them:
+
+```
+voice kick drum-kit level -6dB row kick
+  A x . . . x . . . x . . . x . . .
+voice kick2 drum-kit level -6dB row kick
+  set kick-tune 90Hz
+  A x . . . x . . . x . . . x . . .
+```
+
+with `at 8 fade kick 1->0 over 4 bars lin` and `at 8 fade kick2 0->1 over 4 bars lin` in
+the score.
 
 ## Units
 

@@ -32,6 +32,9 @@ def track(*events, sections=((0, 16), (16, 16)), bars=32):
 
 
 SECTION_LINE = 11  # line of the second section in track(); its events start on line 13
+# A patch binding with a fade and tone lane for bass and a fade lane for kick, as the patch compiler writes it.
+LANED = dict(BINDING, macro="40", automation={"bass": {"module": "41", "fade": 1, "tone": 2},
+                                              "kick": {"module": "42", "fade": 1}})
 
 
 class DataFiles(unittest.TestCase):
@@ -290,6 +293,75 @@ class Compile(unittest.TestCase):
             f.write_text(track())
             self.assertEqual(main(["check", str(f)]), 1)
             self.assertEqual(main(["check", str(DATA / "valid" / "ambient_80.cue")]), 0)
+
+
+class Lanes(unittest.TestCase):
+    """`fade <voice>` and `tone <voice>` ramps: one line, no macro."""
+
+    def test_parse_and_compile(self):
+        src = track("0 fade bass 0->1 over 4 bars lin", "12 tone bass 0.2->0.8 over 4 bars smooth",
+                    "16 fade kick 1->0.5 over 2 bars exp", "20 m3 0->1 over 2 bars log")
+        score, meta, diags = compile_score(src, LANED)
+        self.assertEqual(diags, [])
+        self.assertEqual(score["events"][1:], [
+            {"bar": 0, "type": "macro", "macro": 1, "module": "41", "from": 0.0, "to": 1.0, "bars": 4, "curve": "lin"},
+            {"bar": 12, "type": "macro", "macro": 2, "module": "41", "from": 0.2, "to": 0.8, "bars": 4, "curve": "smooth"},
+            {"bar": 16, "type": "macro", "macro": 1, "module": "42", "from": 1.0, "to": 0.5, "bars": 2, "curve": "exp"},
+            {"bar": 20, "type": "macro", "macro": 3, "module": "40", "from": 0.0, "to": 1.0, "bars": 2, "curve": "log"},
+        ])
+        self.assertEqual(meta["automation"], [
+            {"voice": "kick", "lane": "fade", "rest": 1.0, "line": 15},
+            {"voice": "bass", "lane": "fade", "rest": 0.0, "line": 13},
+            {"voice": "bass", "lane": "tone", "rest": 0.2, "line": 14},
+        ])
+
+    def test_no_lanes_no_new_keys(self):
+        score, meta, _ = compile_score(track("12 m1 0.3->0.5 over 4 bars lin"), BINDING)
+        self.assertNotIn("automation", meta)
+        self.assertNotIn("module", score["events"][1])
+
+    def test_rest_is_the_first_ramps_from(self):
+        _, meta, _ = compile_score(track("14 m1 0->1 over 2 bars lin", "20 fade bass 0.5->1 over 2 bars lin",
+                                         "2 fade bass 0->0.5 over 4 bars lin"),
+                                   LANED)
+        self.assertEqual(meta["automation"], [{"voice": "bass", "lane": "fade", "rest": 0.0, "line": 15}])
+
+    def test_lead_in(self):
+        self.assertEqual(codes(track("12 fade bass 0->1 over 4 bars lin")), [])
+        self.assertEqual(codes(track("12 tone pad 0.9->0.1 over 4 bars lin")), [])
+        self.assertEqual(codes(track("12 fade bass 0.9->1 over 4 bars lin")), [("R1", SECTION_LINE)])
+
+    def test_errors(self):
+        self.assertEqual(codes(track("14 m1 0->1 over 2 bars lin", "4 fade lead 0->1 over 4 bars lin")), [("S11", 14)])
+        self.assertEqual(codes(track("14 m1 0->1 over 2 bars lin", "4 tone bass 0->1.5 over 4 bars lin")), [("S05", 14)])
+        self.assertEqual(codes(track("14 m1 0->1 over 2 bars lin", "30 fade bass 1->0 over 4 bars lin")), [("S09", 14)])
+        self.assertEqual(codes(track("14 m1 0->1 over 2 bars lin", "4 fade bass 0->1")), [("S01", 14)])
+        self.assertEqual(codes(track("14 m1 0->1 over 2 bars lin", "4 fade")), [("S01", 14)])
+
+    def test_overlap_follows_the_macro_rule(self):
+        # S10 per lane: the same voice's fade twice overlaps; its tone, another voice or an m1 does not.
+        lead = "14 m1 0->1 over 2 bars lin"
+        self.assertEqual(codes(track(lead, "2 fade bass 0->1 over 4 bars lin", "5 fade bass 1->0 over 2 bars lin")),
+                         [("S10", 15)])
+        self.assertEqual(codes(track(lead, "2 fade bass 0->1 over 4 bars lin", "6 fade bass 1->0 over 2 bars lin")), [])
+        self.assertEqual(codes(track(lead, "2 fade bass 0->1 over 4 bars lin", "3 tone bass 1->0 over 2 bars lin",
+                                     "3 fade kick 1->0 over 2 bars lin", "3 m1 1->0 over 2 bars lin")), [])
+        _, diags = check(track(lead, "2 tone bass 0->1 over 4 bars lin", "5 tone bass 1->0 over 2 bars lin"))
+        self.assertEqual(diags[0].message, "tone bass is still ramping (line 14, bars 2-6)")
+
+    def test_binding(self):
+        _, _, diags = compile_score(track("12 fade bass 0->1 over 4 bars lin"), BINDING)
+        self.assertEqual([(d.code, d.line) for d in diags], [("B03", 13)])
+        _, _, diags = compile_score(track("12 tone kick 0->1 over 4 bars lin"), LANED)
+        self.assertEqual([(d.code, d.line) for d in diags], [("B03", 13)])
+        _, _, diags = compile_score(track("12 m1 0->1 over 4 bars lin"), dict(LANED, macro=None))
+        self.assertEqual([(d.code, d.line) for d in diags], [("B03", 13)])
+        for bad in ({"morph": {}, "automation": []}, {"morph": {}, "automation": {"bass": {"fade": 1}}},
+                    {"morph": {}, "automation": {"bass": {"module": "4", "fade": 9}}},
+                    {"morph": {}, "automation": {"bass": {"module": "4", "pan": 1}}},
+                    {"morph": {}, "automation": {"bass": {"module": "4"}}, "macro": 3}):
+            with self.subTest(bad), self.assertRaises(TypeError):
+                load_binding(bad)
 
 
 if __name__ == "__main__":
