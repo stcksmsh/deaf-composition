@@ -1,0 +1,58 @@
+track s1-7
+tempo 132
+
+motif line 0 . 3 5 . 7 . 5 3 . . 0 . -2 . .
+
+voice kick drum-kit level -4dB row kick
+  A x . . x . . . . . . x . . . . .
+  set kick-drive 12dB
+  set kick-tune 50Hz
+  set kick-decay 350ms
+
+voice snare drum-kit level -8dB row snare
+  A . . . . x . . . . . . . x . . x?25
+  set snare-decay 180ms
+
+voice cowbell drum-kit level -12dB row tom
+  A . . x . . . . x . . . . . x . .
+  set tom-tune 420Hz
+  set tom-level 0dB
+
+voice bass sequenced-part-sub level -6dB
+  A 0 0 0 12 0 0 0 0 0 0 0 12 0 0 0 0
+  set transpose -22st
+  set wave square
+  set unison 1
+  set attack 2ms
+  set decay 120ms
+  set sustain 0.6
+  set release 50ms
+  gate 55%
+
+voice lead analog-voice level -9dB
+  A motif line
+  B motif line 7
+  set wave-1 saw
+  set octave-1 D4
+  set mix-2 0
+  set unison 3
+  set detune 12ct
+  set drive 6dB
+  set filter-attack 1ms
+  set filter-decay 200ms
+  set filter-sustain 0.25
+  set amp-attack 3ms
+  set amp-decay 220ms
+  set amp-sustain 0.35
+  set amp-release 150ms
+  set env-depth 0.4
+  gate 55%
+
+macro m1 bass.tone 300Hz..3.5kHz
+macro m2 lead.resonance 0.2..0.8
+
+bank c-leadb lead B
+bank c-cut lead B
+
+bus space echo 15%
+bus space room 12%

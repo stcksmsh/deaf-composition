@@ -1,0 +1,88 @@
+track s1-2
+tempo 78
+
+motif climb 0 . 4 . 7 . 4 . 9 . 7 . 4 . 2 .
+
+voice pulse sequenced-part level -9dB
+  A 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0?75
+  set transpose -14st
+  set wave triangle
+  set attack 3ms
+  set decay 180ms
+  set sustain 0
+  set release 100ms
+  set tone 3kHz
+  rate 1/8
+  gate 30%
+
+voice pad analog-voice level -8dB
+  A 0 . . . . . . . 7 . . . . . . .
+  set octave-1 Bb2
+  set octave-2 Bb2
+  set wave-1 saw
+  set wave-2 saw
+  set mix-2 0.5
+  set unison 3
+  set detune 15ct
+  set cutoff 1.2kHz
+  set resonance 0.1
+  set amp-attack 1.5s
+  set amp-decay 500ms
+  set amp-sustain 0.9
+  set amp-release 2s
+  rate 1/2
+  gate 100%
+  snapshot open cutoff 2.4kHz
+  snapshot home cutoff 1.2kHz
+
+voice arp sequenced-part-sub level -12dB
+  A motif climb
+  set transpose -2st
+  set wave square
+  set unison 2
+  set detune 8ct
+  set attack 2ms
+  set decay 140ms
+  set sustain 0.2
+  set release 120ms
+  rate 1/16
+  gate 50%
+
+voice bass analog-voice level -8dB
+  A 0 . -5 . -3 . -7 .
+  set octave-1 Bb1
+  set octave-2 Bb1
+  set wave-1 saw
+  set wave-2 square
+  set mix-2 0.3
+  set cutoff 600Hz
+  set amp-attack 10ms
+  set amp-decay 300ms
+  set amp-sustain 0.8
+  set amp-release 250ms
+  rate 1/2
+  gate 90%
+
+voice lead analog-voice level -11dB
+  A 12 11?50 9 7 12 11?50 9 7
+  set octave-1 Bb3
+  set octave-2 Bb3
+  set wave-1 saw
+  set wave-2 saw
+  set mix-2 0.4
+  set unison 2
+  set detune 10ct
+  set cutoff 2.5kHz
+  set amp-attack 20ms
+  set amp-decay 400ms
+  set amp-sustain 0.6
+  set amp-release 500ms
+  rate 1/4
+  gate 80%
+
+macro m1 arp.tone 600Hz..5kHz
+macro m2 space.feedback 20%..60%
+
+bus space echo 25%
+bus space room 25%
+bus space decay 2.5s

@@ -1,0 +1,154 @@
+```patch
+track s1-5
+tempo 120
+motif loop 0 . . 0 . . 7 . . 0 . . 10 . 7 .
+
+voice kick drum-kit level -4dB row kick
+  A x . . . x . . . x . . . x . . .
+  set kick-tune 52Hz
+  set kick-decay 300ms
+  set kick-drive 6dB
+  set bus-tone 12kHz
+
+voice ohat drum-kit level -10dB row ohat
+  A . . x x?50 . . x x?50 . . x x?50 . . x x?50
+  set hat-level -4dB
+
+voice perc drum-kit level -10dB row perc1
+  A . . . . . x?75 . . . . . . . x?75 . .
+  set bus-tone 10kHz
+
+voice chord analog-voice level -9dB
+  A motif loop
+  B motif loop 5
+  set wave-1 saw
+  set wave-2 saw
+  set octave-1 A3
+  set octave-2 E4
+  set mix-2 0.7
+  set resonance 0.4
+  set amp-attack 5ms
+  set amp-decay 300ms
+  set amp-sustain 0.4
+  set amp-release 120ms
+  gate 55%
+  snapshot bright drive 8dB
+
+voice bass sequenced-part-sub level -6dB
+  A . . 0 . . . 0 . . . 10 . . . 7 .
+  set wave sine
+  set transpose -3st
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.2
+  set release 80ms
+  gate 70%
+
+macro m1 chord.cutoff 250Hz..6kHz
+macro m2 glue.duck -6dB..-24dB
+
+bank c_return2 chord B
+
+bus glue threshold -20dB
+bus glue ratio 3
+bus space echo 12%
+bus space time 375ms
+bus space feedback 35%
+bus space room 18%
+bus space decay 2.5s
+```
+
+```cue
+# s1-5: 120 bars
+tempo 120
+meter 4/4
+bars 120
+seed 1
+roster kick ohat perc chord bass
+
+cue c_intro:   kick
+cue c_intro2:  kick ohat
+cue c_filter:  kick ohat chord
+cue c_groove:  kick ohat chord bass
+cue c_full:    kick ohat perc chord bass
+cue c_break:   ohat perc chord
+cue c_return:  kick ohat perc chord bass
+cue c_return2: kick ohat perc chord bass
+cue c_out1:    kick ohat perc bass
+cue c_out2:    kick ohat bass
+cue c_out3:    kick ohat
+
+section intro     0   16
+section filter    16  16
+section groove    32  32
+section breakdown 64  16
+section return    80  24
+section outro     104 16
+
+at 0   cue c_intro
+at 8   cue c_intro2
+at 8   fade ohat 0->1 over 2 bars lin
+at 12  tone ohat 0.7->1 over 4 bars smooth
+at 16  cue c_filter
+at 16  m1 0->1 over 16 bars lin
+at 32  cue c_groove
+at 32  fade bass 0->1 over 2 bars lin
+at 40  cue c_full
+at 40  fade perc 0->1 over 2 bars lin
+at 48  m2 0->1 over 8 bars smooth
+at 60  fade bass 1->0 over 4 bars lin
+at 64  cue c_break
+at 64  m1 1->0.15 over 8 bars smooth
+at 72  m1 0.15->1 over 8 bars smooth
+at 80  cue c_return
+at 80  fade bass 0->1 over 2 bars lin
+at 88  cue c_return2
+at 88  morph chord bright over 16 beats
+at 100 fade chord 1->0 over 4 bars lin
+at 104 cue c_out1
+at 106 fade perc 1->0 over 2 bars lin
+at 108 cue c_out2
+at 108 fade bass 1->0 over 4 bars lin
+at 112 cue c_out3
+```
+
+```intent
+{
+  "sections": [
+    {"name": "intro", "voices": ["kick", "ohat"], "loudness_lu": -3.5, "density": 6, "emphasis": "low"},
+    {"name": "filter", "voices": ["kick", "ohat", "chord"], "loudness_lu": -1.5, "density": 9, "emphasis": "low"},
+    {"name": "groove", "voices": ["kick", "ohat", "chord", "bass", "perc"], "loudness_lu": 1.5, "density": 10, "emphasis": "low"},
+    {"name": "breakdown", "voices": ["ohat", "perc", "chord"], "loudness_lu": -3, "density": 8, "emphasis": "lowmid"},
+    {"name": "return", "voices": ["kick", "ohat", "perc", "chord", "bass"], "loudness_lu": 1.5, "density": 11, "emphasis": "low"},
+    {"name": "outro", "voices": ["kick", "ohat", "bass"], "loudness_lu": -3, "density": 8, "emphasis": "low"}
+  ],
+  "voices": [
+    {"voice": "kick", "runs": [
+      {"enter": 0, "exit": 64, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 80, "exit": 120, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "ohat", "runs": [{"enter": 8, "exit": 120, "rise_bars": 2, "fall_bars": 0}]},
+    {"voice": "perc", "runs": [{"enter": 40, "exit": 108, "rise_bars": 2, "fall_bars": 2}]},
+    {"voice": "chord", "runs": [{"enter": 16, "exit": 104, "rise_bars": 8, "fall_bars": 4}]},
+    {"voice": "bass", "runs": [
+      {"enter": 32, "exit": 64, "rise_bars": 2, "fall_bars": 4},
+      {"enter": 80, "exit": 112, "rise_bars": 2, "fall_bars": 4}]}
+  ],
+  "payoff": {"bar": 80, "loudness_lu": 4, "density": 3, "band": "low", "band_db": 8},
+  "tolerance": {"plays": 8, "loudness_lu": 2.5, "density": 3, "emphasis_db": 6, "enter_bar": 1,
+                "exit_bar": 2, "rise_bars": 2, "fall_bars": 2, "payoff_lu": 2.5, "payoff_density": 3,
+                "payoff_band_db": 5}
+}
+```
+
+```mix
+{
+  "voices": {
+    "ohat": {"pan": 0.2, "hp_hz": 300},
+    "perc": {"pan": -0.25},
+    "chord": {"duck": {"amount_db": 5, "attack_ms": 5, "release_ms": 160}},
+    "bass": {"duck": {"amount_db": 8, "attack_ms": 3, "release_ms": 120}}
+  }
+}
+```
+
+STATUS: revise

@@ -1,0 +1,31 @@
+{
+  "slate": "s1",
+  "index": 5,
+  "brief": "s1-5",
+  "run_id": "phase1b-dry/s1/5",
+  "cap_usd": 0.8,
+  "rounds": [
+    {
+      "round": 0,
+      "outcome": "failed",
+      "repaired": true,
+      "stage": "gate",
+      "gaps_outside": null,
+      "gap_total": null,
+      "done_declared": false,
+      "usd": 0.230084,
+      "mix_sha256": null
+    }
+  ],
+  "stop": {
+    "rule": "failed",
+    "reason": "round 0 failed after its repair (gate: silent_stem: stem 'perc' is silent (peak -inf dBFS)); there is no round to keep"
+  },
+  "kept_round": null,
+  "tolerance_flags": null,
+  "metrics": {
+    "round0": null,
+    "kept": null
+  },
+  "spend_usd": 0.230084
+}

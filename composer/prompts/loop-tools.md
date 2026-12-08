@@ -11,3 +11,5 @@ Tools you have (all in the references above):
 - The glue bus's `duck` (-60dB..0dB) in the patch, and per-voice `duck` in the mix spec, to
   lower other voices under the kick.
 - The mix spec: per-voice level, pan, filters, EQ, compressor and duck; buses; the master.
+- Known limit of this renderer: drum-kit rows `perc1` and `perc2` render silence, and a
+  silent stem fails the gate. Use the other rows.

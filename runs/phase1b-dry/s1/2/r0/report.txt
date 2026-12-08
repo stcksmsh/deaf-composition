@@ -1,0 +1,49 @@
+Gate: PASS
+Critic over 80 bars: 0 freeze (0 bars), 0 dropout, 0 jump
+freeze = N bars without change; intended or not is your call.
+Mix over 80 bars: -14 LUFS integrated, short-term max -10.4 LUFS, loudness range 7.3 LU, true peak -1 dBTP, sample peak -1.1 dBFS.
+Columns: LUFS = loudness; peak = sample peak dBFS; crest = peak over RMS, dB; band levels dB (sub 20-60, low 60-250, lowmid 250-500, mid 500-2000, high 2000-6000, air 6000-20000 Hz; floor -90); centroid = spectral centroid Hz; width = side share of the energy (0 mono, 0.5 unrelated channels); onsets per bar; - = not measurable.
+Sections (stmax = loudest 3 s, LUFS; TP = true peak dBTP; short = under 3 s):
+section      stmax   TP  LUFS peak crest   sub   low lowmid   mid  high   air centroid width onsets
+pulse 0-16     -17 -6.1 -18.5 -6.1  11.9   -19 -25.3  -44.8 -48.3   -72   -90       62  0.01    1.1
+arp 16-32    -12.6 -1.1 -14.3 -1.1  13.4 -17.7 -18.1  -29.2 -32.4 -47.3 -65.2       98  0.04   16.4
+full 32-56   -10.4   -1 -12.3 -1.1    12 -17.4 -17.1  -22.2 -25.1 -33.7 -50.7      206  0.04   12.8
+gap 56-64    -14.1 -1.1 -15.8 -1.1  15.4 -21.6 -19.4  -28.6 -29.5 -39.2 -55.6      160  0.06   13.4
+return 64-80 -11.9 -1.1 -13.9 -1.1  13.1 -17.6 -17.7  -28.8 -30.3 -41.4   -58      112  0.04   14.6
+Every 4 bars (bar = the block's first bar):
+bar  LUFS peak crest   sub   low lowmid   mid  high   air centroid width onsets
+0   -18.8   -8  10.2 -19.1 -25.8  -48.3 -55.5 -77.9   -90       60  0.01    1.5
+4   -18.8   -8  10.1 -19.1 -25.5  -48.2 -55.3 -77.8   -90       60  0.01    1.5
+8   -18.5 -7.8  10.2 -18.9 -25.6  -47.2 -52.7 -75.9   -90       60  0.01      1
+12  -18.2 -6.1  11.6 -18.8 -24.4  -40.8 -43.2 -67.1   -90       66  0.01    0.5
+16  -14.4 -1.1  13.6 -18.4 -17.8    -30 -34.4   -59   -89       94  0.04   15.5
+20  -14.3 -1.1  13.5 -17.8   -18  -29.5 -33.9 -57.6 -88.3       93  0.04   13.5
+24  -14.5 -1.1  13.5 -17.9 -18.2  -29.2   -33   -54 -79.6       96  0.04   18.2
+28  -13.9 -1.1  12.9 -16.8 -18.3  -28.3 -29.8 -41.6 -59.2      109  0.03   18.2
+32    -14 -1.1  13.3 -17.9   -18  -28.5 -29.6 -39.7 -55.7      122  0.04   16.8
+36    -13 -1.1  12.3   -17 -16.9  -27.1 -28.7 -39.5   -56      121  0.04   17.2
+40  -12.9 -1.1  12.6 -18.6 -16.9  -24.3 -26.8   -36 -52.9      172  0.04   12.8
+44  -11.4 -1.1  11.5 -17.7 -16.9  -20.1 -23.2 -31.5 -48.6      263  0.04    9.5
+48  -11.6 -1.1  11.6 -17.6 -17.1  -20.2 -23.4 -31.6 -48.8      262  0.05     10
+52  -11.2 -1.1  11.1 -16.2 -17.1  -20.1 -23.4 -31.5 -48.7      240  0.04   10.5
+56    -16 -1.1  15.4 -21.2 -19.6  -28.8 -29.6 -39.1 -55.4      155  0.06   13.2
+60  -15.7 -1.1  15.4 -22.1 -19.1  -28.5 -29.3 -39.2 -55.7      165  0.06   13.5
+64    -14 -1.1  13.4 -18.2 -17.8  -28.9 -29.3 -39.4 -55.8      126  0.04   14.2
+68  -13.9 -1.1  13.2 -17.9 -17.7  -28.9 -29.8   -40 -56.1      121  0.04   13.8
+72  -13.9 -1.1  13.2 -17.9 -17.5  -28.4 -30.2 -41.7 -59.4      114  0.04     15
+76  -13.7 -1.1  12.7 -16.6 -17.9  -29.3 -32.7 -53.2 -78.7       92  0.03   15.5
+Spectral change between consecutive 8-bar blocks, mean dB difference over 24 bands 30 Hz-16 kHz (bar N: the block from N against the one before): 8: 5.3, 16: 8.6, 24: 7, 32: 2.9, 40: 3.7, 48: 1.2, 56: 5.4, 64: 1, 72: 2.7
+Voices per section: LUFS, centroid Hz, then each band's share of all stems' energy in that band, % (sub low lowmid mid high air); - = under the -70 LUFS gate.
+- pulse 0: arp -; bass -; lead -; pad -37.9 217Hz 0 4 45 70 64 24; pulse -26.1 60Hz 100 96 55 30 36 76
+- arp 16: arp -25.2 111Hz 28 64 68 61 96 100; bass -; lead -; pad -27.9 218Hz 0 16 30 38 4 0; pulse -26.2 60Hz 72 20 1 1 0 0
+- full 32: arp -24.8 155Hz 23 51 15 25 22 28; bass -27.9 122Hz 8 18 5 4 0 0; lead -23.2 652Hz 0 0 75 61 75 71; pad -27.2 230Hz 0 15 5 9 2 0; pulse -26 60Hz 69 17 0 0 0 0
+- gap 56: arp -24.7 149Hz 100 86 80 81 93 100; bass -60.6 83Hz 0 0 0 0 0 0; lead -33.4 446Hz 0 0 5 2 1 0; pad -29.9 251Hz 0 14 15 17 6 0; pulse -42 59Hz 0 0 0 0 0 0
+- return 64: arp -24.9 144Hz 21 62 75 77 96 100; bass -; lead -; pad -27.4 204Hz 0 17 23 23 4 0; pulse -25.7 60Hz 79 20 1 0 0 0
+Kick ducking: absent (no stem named kick).
+Entries and exits: bars on-off (a bar is on when its RMS is above -60 dBFS), rise and fall in bars (from 40 dB under the voice's level, at least -60 dBFS, to within 3 dB of it), and that level in and out, dBFS: the loudest bar of the run's first 8 bars, and of its last 8.
+- arp: 16-80 rise 0 fall 0 level -25.7 -25.4
+- bass: 32-56 rise 3 fall 0.75 level -28.6 -28.3
+- lead: 40-57 rise 3.5 fall 0.75 level -25 -24.9
+- pad: 8-10 rise 0.25 fall 1.25 level -46.6 -46.6; 12-15 rise 0.25 fall 2 level -35.5 -35.5; 16-19 rise 0.25 fall 2.5 level -27.5 -27.5; 20-23 rise 1 fall 2 level -28 -28; 24-27 rise 1.25 fall 2 level -27.4 -27.4; 28-31 rise 0.25 fall 2 level -28 -28; 32-35 rise 1.25 fall 2.25 level -27.1 -27.1; 36-39 rise 1.25 fall 2.25 level -26.9 -26.9; 40-43 rise 1.25 fall 2.25 level -26.9 -26.9; 44-47 rise 1.25 fall 2.25 level -26.8 -26.8; 48-51 rise 1.25 fall 2.25 level -26.9 -26.9; 52-55 rise 1.25 fall 2.25 level -27.1 -27.1; 56-59 rise 1.25 fall 2 level -31.4 -31.4; 60-63 rise 0.25 fall 2 level -28.8 -28.8; 64-67 rise 1.25 fall 2.25 level -27 -27; 68-71 rise 1.25 fall 2.25 level -27.5 -27.5; 72-75 rise 1.25 fall 2.5 level -26.9 -26.9; 76-79 rise 1.25 fall 2 level -26.8 -26.8
+- pulse: 0-57 rise 0.25 fall 0.75 level -24.9 -24.3; 64-80 rise 0.5 fall 0 level -24.3 -24.3
+Note: no stem named kick: kick ducking absent

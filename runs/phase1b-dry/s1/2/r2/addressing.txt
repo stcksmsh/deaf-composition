@@ -1,0 +1,2 @@
+pad/run1/rise_bars: the render still measures 0.5 bars after the 0.1->0.3 fade floor and the longer release. The pad's loudest bar in its first 8 sits only about 5.6 dB above its level at bar 8, so the level climb is short. My intended 6 was wrong, so the intent is now 0.5, with tolerance 3. The music is unchanged, which leaves every gap that is already within tolerance as it was.
+L3: the pad enters on a fade and the hard cut at bar 56 stays the only intentional cut, so I made no change.

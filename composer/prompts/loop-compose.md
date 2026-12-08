@@ -1,5 +1,9 @@
 Write the patch, the cue score, the intent table and the mix spec for this track brief.
 
+Your thinking and your answer share one limit of 20000 tokens; the answer alone takes about
+6000. Keep your thinking under 8000 tokens: decide, do not draft the files in your thinking,
+then write them once. An answer cut off by the limit is lost.
+
 Track brief:
 {{BRIEF}}
 

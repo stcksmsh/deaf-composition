@@ -235,7 +235,9 @@ def project(spec, stems, out, key_db, gains):
         s = spec["voices"][name] if name in stems else spec["buses"][name]
         duck = s["duck"] if key is not None and s["duck"] and s["duck"]["amount_db"] > 0 else None
         t = [f'NAME "{name}"', f"VOLPAN {_fmt(_db(s['level_db']))} {_fmt(s['pan'])} -1 -1 1",
-             f"NCHAN {4 if duck else 2}"]
+             # PERF 3 turns off media buffering and anticipative FX: with them on, REAPER
+             # renders the same project to different samples from one run to the next.
+             f"NCHAN {4 if duck else 2}", "PERF 3"]
         if duck:  # the key voice's stem, before its own FX and fader, into channels 3/4
             t.append(f"AUXRECV {index[key]} 1 1 0 0 0 0 0 2 -1:U 4177951 -1 ''")
         if name in buses:

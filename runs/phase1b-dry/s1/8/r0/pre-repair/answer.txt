@@ -1,0 +1,103 @@
+```patch
+track s1_8
+tempo 146
+
+motif drill 0 . 0 12 . 0 . 7 0 . 0 . 3?50 . 0 .
+
+voice kick drum-kit level -4dB row kick
+  A x . . . x . . . x . . . x . . .
+  set kick-tune 45Hz
+  set kick-decay 600ms
+  set kick-drive 6dB
+
+voice ohat drum-kit level -14dB row ohat
+  A . . . x . . . x . . . x . . . x
+  set hat-level -4dB
+
+voice perc drum-kit level -14dB row perc1
+  A . . x?50 . . . . . . . x?50 . x?50 . . .
+
+voice tom drum-kit level -10dB row tom
+  A . . . . . . . x . . . . . . . x
+  set tom-tune 110Hz
+  set tom-level -2dB
+
+voice bass analog-voice level -8dB
+  A . 0 0 0 . 0 0 0 . 0 0 0 . 0 0 0
+  set wave-1 saw
+  set octave-1 F1
+  set wave-2 square
+  set octave-2 F1
+  set mix-2 0.35
+  set drive 12dB
+  set amp-attack 1ms
+  set amp-decay 150ms
+  set amp-sustain 0.5
+  set amp-release 60ms
+  set filter-attack 1ms
+  set filter-decay 200ms
+  set filter-sustain 0.2
+  set env-depth 0.3
+  snapshot grit resonance 0.4
+
+voice seq sequenced-part-sub level -12dB
+  A motif drill
+  B 3 . 3 15 . 3 . 10 3 . 3 . 6?50 . 3 .
+  set wave saw
+  set transpose 5st
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.4
+  set release 120ms
+  gate 60%
+  snapshot wide unison 4 detune 30ct
+  snapshot thick unison 6 detune 45ct
+
+macro m1 bass.cutoff 150Hz..1.5kHz
+macro m2 space.room 10%..60%
+macro m3 seq.tone 500Hz..7kHz
+
+bank pkb seq B
+
+bus space echo 12%
+bus space feedback 35%
+bus space tone 6kHz
+bus space damp 6kHz
+bus space decay 2.5s
+bus space predelay 20ms
+```
+
+```cue
+# s1_8: 146 bpm, 160 bars
+tempo 146
+meter 4/4
+bars 160
+seed 1
+roster kick ohat perc tom bass seq
+
+cue c_a: kick
+cue c_b: kick ohat
+cue c_c: kick ohat bass
+cue c_d: kick ohat bass perc
+cue c_e: kick ohat bass perc seq
+cue c_f: kick ohat bass perc seq tom
+cue brk: ohat perc tom seq
+cue pk:  kick ohat perc tom bass seq
+cue pkb: kick ohat perc tom bass seq
+cue o1:  kick ohat perc bass
+cue o2:  kick ohat bass
+
+section intro  0   16
+section rumble 16  32
+section seq    48  32
+section break  80  16
+section peak   96  48
+section outro  144 16
+
+at 0   cue c_a
+at 8   cue c_b                              # ohat enters
+at 12  tone kick 0.7->1.0 over 4 bars smooth
+at 16  cue c_c                              # bass enters
+at 24  cue c_d                              # perc enters
+at 40  m1 0.0->1.0 over 8 bars exp          # bass cutoff 150Hz to 1.5kHz
+at 48  cue c

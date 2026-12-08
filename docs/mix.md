@@ -34,7 +34,11 @@ $V -m composer.mix <stems dir> --spec spec.json --out mix.wav           # prints
   `MixFailed` with the end of REAPER's output; `composer.run` records it as the hard-gate
   failure `render_failure` with the detail `mix: ...`.
 - The same stems and spec give the same bytes: every gain is computed from measurements of
-  earlier renders of the same project, and nothing time-dependent is kept in the file.
+  earlier renders of the same project, and nothing time-dependent is kept in the file. Every
+  track is written with `PERF 3` (no media buffering, no anticipative FX): with those on,
+  renders of the same project differed by up to 0.1 in sample value from run to run (on a
+  4-minute mix, in 2 of 2 renders, from a few seconds in); with them off, 9 renders of it
+  were identical.
 
 ## Signal flow
 

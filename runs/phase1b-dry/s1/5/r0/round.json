@@ -1,0 +1,50 @@
+{
+  "round": 0,
+  "outcome": "failed",
+  "repaired": true,
+  "stage": "gate",
+  "gaps_outside": null,
+  "gap_total": null,
+  "done_declared": false,
+  "usd": 0.230084,
+  "mix_sha256": null,
+  "first": {
+    "stage": "gate",
+    "errors": [
+      "silent_stem: stem 'perc' is silent (peak -inf dBFS)"
+    ]
+  },
+  "final": {
+    "stage": "gate",
+    "errors": [
+      "silent_stem: stem 'perc' is silent (peak -inf dBFS)"
+    ]
+  },
+  "gate": [
+    {
+      "check": "silent_stem",
+      "detail": "stem 'perc' is silent (peak -inf dBFS)"
+    }
+  ],
+  "master": {
+    "lufs": -14.06,
+    "true_peak_dbtp": -1.05,
+    "target_lufs": -14.0,
+    "ceiling_dbtp": -1.0,
+    "raw_lufs": -25.83,
+    "trim_db": 5.83,
+    "drive_db": 7.76,
+    "out_db": -1.38,
+    "limiter_gr_db": 3.5,
+    "max_gr_db": 6.0,
+    "limited_by_max_gr": false,
+    "shortfall_lu": 0.0,
+    "true_peak_overshoot_db": 0.0,
+    "passes": 4,
+    "key": "kick"
+  },
+  "mix": "/secondary/deaf-composition-data/runs/phase1b-dry/s1/5/r0/repair/mix.wav",
+  "tolerance_flags": [],
+  "cap": null,
+  "metrics": null
+}

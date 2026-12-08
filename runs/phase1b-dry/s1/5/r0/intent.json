@@ -1,0 +1,25 @@
+{
+  "sections": [
+    {"name": "intro", "voices": ["kick", "ohat"], "loudness_lu": -3.5, "density": 6, "emphasis": "low"},
+    {"name": "filter", "voices": ["kick", "ohat", "chord"], "loudness_lu": -1.5, "density": 9, "emphasis": "low"},
+    {"name": "groove", "voices": ["kick", "ohat", "chord", "bass", "perc"], "loudness_lu": 1.5, "density": 10, "emphasis": "low"},
+    {"name": "breakdown", "voices": ["ohat", "perc", "chord"], "loudness_lu": -3, "density": 8, "emphasis": "lowmid"},
+    {"name": "return", "voices": ["kick", "ohat", "perc", "chord", "bass"], "loudness_lu": 1.5, "density": 11, "emphasis": "low"},
+    {"name": "outro", "voices": ["kick", "ohat", "bass"], "loudness_lu": -3, "density": 8, "emphasis": "low"}
+  ],
+  "voices": [
+    {"voice": "kick", "runs": [
+      {"enter": 0, "exit": 64, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 80, "exit": 120, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "ohat", "runs": [{"enter": 8, "exit": 120, "rise_bars": 2, "fall_bars": 0}]},
+    {"voice": "perc", "runs": [{"enter": 40, "exit": 108, "rise_bars": 2, "fall_bars": 2}]},
+    {"voice": "chord", "runs": [{"enter": 16, "exit": 104, "rise_bars": 8, "fall_bars": 4}]},
+    {"voice": "bass", "runs": [
+      {"enter": 32, "exit": 64, "rise_bars": 2, "fall_bars": 4},
+      {"enter": 80, "exit": 112, "rise_bars": 2, "fall_bars": 4}]}
+  ],
+  "payoff": {"bar": 80, "loudness_lu": 4, "density": 3, "band": "low", "band_db": 8},
+  "tolerance": {"plays": 8, "loudness_lu": 2.5, "density": 3, "emphasis_db": 6, "enter_bar": 1,
+                "exit_bar": 2, "rise_bars": 2, "fall_bars": 2, "payoff_lu": 2.5, "payoff_density": 3,
+                "payoff_band_db": 5}
+}

@@ -1,0 +1,347 @@
+{
+  "round": 0,
+  "outcome": "scored",
+  "repaired": false,
+  "stage": "done",
+  "gaps_outside": 7,
+  "gap_total": 10.442,
+  "done_declared": false,
+  "usd": 0.247628,
+  "mix_sha256": "2599d2f5ad7e77cc278466aa41fbf0984b68bacad2c881c10e84dbdb98bdf0f6",
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "master": {
+    "lufs": -14.01,
+    "true_peak_dbtp": -1.05,
+    "target_lufs": -14.0,
+    "ceiling_dbtp": -1.0,
+    "raw_lufs": -23.35,
+    "trim_db": 3.35,
+    "drive_db": 7.52,
+    "out_db": -1.08,
+    "limiter_gr_db": 2.95,
+    "max_gr_db": 6.0,
+    "limited_by_max_gr": false,
+    "shortfall_lu": 0.0,
+    "true_peak_overshoot_db": 0.0,
+    "passes": 4,
+    "key": null
+  },
+  "mix": "/secondary/deaf-composition-data/runs/phase1b-dry/s1/2/r0/first/mix.wav",
+  "tolerance_flags": [],
+  "cap": null,
+  "metrics": {
+    "sharpness": {
+      "arp": [
+        {
+          "on": 16,
+          "off": 80,
+          "rise": 0.0,
+          "fall": 0.0
+        }
+      ],
+      "bass": [
+        {
+          "on": 32,
+          "off": 56,
+          "rise": 3.0,
+          "fall": 0.75
+        }
+      ],
+      "lead": [
+        {
+          "on": 40,
+          "off": 57,
+          "rise": 3.5,
+          "fall": 0.75
+        }
+      ],
+      "pad": [
+        {
+          "on": 8,
+          "off": 10,
+          "rise": 0.25,
+          "fall": 1.25
+        },
+        {
+          "on": 12,
+          "off": 15,
+          "rise": 0.25,
+          "fall": 2.0
+        },
+        {
+          "on": 16,
+          "off": 19,
+          "rise": 0.25,
+          "fall": 2.5
+        },
+        {
+          "on": 20,
+          "off": 23,
+          "rise": 1.0,
+          "fall": 2.0
+        },
+        {
+          "on": 24,
+          "off": 27,
+          "rise": 1.25,
+          "fall": 2.0
+        },
+        {
+          "on": 28,
+          "off": 31,
+          "rise": 0.25,
+          "fall": 2.0
+        },
+        {
+          "on": 32,
+          "off": 35,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 36,
+          "off": 39,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 40,
+          "off": 43,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 44,
+          "off": 47,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 48,
+          "off": 51,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 52,
+          "off": 55,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 56,
+          "off": 59,
+          "rise": 1.25,
+          "fall": 2.0
+        },
+        {
+          "on": 60,
+          "off": 63,
+          "rise": 0.25,
+          "fall": 2.0
+        },
+        {
+          "on": 64,
+          "off": 67,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 68,
+          "off": 71,
+          "rise": 1.25,
+          "fall": 2.25
+        },
+        {
+          "on": 72,
+          "off": 75,
+          "rise": 1.25,
+          "fall": 2.5
+        },
+        {
+          "on": 76,
+          "off": 79,
+          "rise": 1.25,
+          "fall": 2.0
+        }
+      ],
+      "pulse": [
+        {
+          "on": 0,
+          "off": 57,
+          "rise": 0.25,
+          "fall": 0.75
+        },
+        {
+          "on": 64,
+          "off": 80,
+          "rise": 0.5,
+          "fall": 0.0
+        }
+      ]
+    },
+    "entry_spacing": [
+      {
+        "bar": 8,
+        "voice": "pad",
+        "after": 8
+      },
+      {
+        "bar": 12,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 16,
+        "voice": "arp",
+        "after": 4
+      },
+      {
+        "bar": 16,
+        "voice": "pad",
+        "after": 0
+      },
+      {
+        "bar": 20,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 24,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 28,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 32,
+        "voice": "bass",
+        "after": 4
+      },
+      {
+        "bar": 32,
+        "voice": "pad",
+        "after": 0
+      },
+      {
+        "bar": 36,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 40,
+        "voice": "lead",
+        "after": 4
+      },
+      {
+        "bar": 40,
+        "voice": "pad",
+        "after": 0
+      },
+      {
+        "bar": 44,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 48,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 52,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 56,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 60,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 64,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 64,
+        "voice": "pulse",
+        "after": 0
+      },
+      {
+        "bar": 68,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 72,
+        "voice": "pad",
+        "after": 4
+      },
+      {
+        "bar": 76,
+        "voice": "pad",
+        "after": 4
+      }
+    ],
+    "grid8": {
+      "events": 44,
+      "on_grid": 15,
+      "share": 0.34
+    },
+    "payoff": {
+      "bar": 40,
+      "loudness_lu": 1.39,
+      "density": -5.85,
+      "sub_db": -0.7,
+      "low_db": 0.52,
+      "lowmid_db": 6.03,
+      "mid_db": 4.49,
+      "high_db": 6.41,
+      "air_db": 5.61
+    },
+    "evolution": [
+      {
+        "bar": 0,
+        "change_db": 5.3
+      },
+      {
+        "bar": 16,
+        "change_db": 7.8
+      },
+      {
+        "bar": 32,
+        "change_db": 3.3
+      },
+      {
+        "bar": 48,
+        "change_db": 3.3
+      },
+      {
+        "bar": 64,
+        "change_db": 1.85
+      }
+    ],
+    "evolution_mean_db": 4.31,
+    "kick": {
+      "voice": null,
+      "per_voice": {}
+    }
+  }
+}

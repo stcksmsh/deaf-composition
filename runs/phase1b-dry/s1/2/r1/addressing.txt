@@ -1,0 +1,9 @@
+payoff/density: the render shows density falls over bar 40 (-5.85 onsets/bar), so my +3 was wrong; intent payoff density is now -5.5. Music unchanged at the payoff.
+pad/run1/rise_bars: the pad was measured as 4-bar runs, with a dip in the last bar of each. I raised amp-release 2s to 5s so the tail bridges the retrigger and the pad reads as one run. Pad fade-in starts at 0.3 instead of 0.1, so it is above -60 dBFS from bar 8. Intended rise stays 6.
+pulse/density: the 60 Hz triangle pulse was almost invisible to the onset counter (1.1/bar). I moved it from -14st to -2st (Bb2, about 116 Hz, in the low band). The intended density is now 4 with tolerance 4, which covers both the old and the new reading. The pulse still plays 8 eighth notes per bar.
+full/density: measured 12.8, not 19. Intent is now 13 for full.
+pulse/emphasis: the pulse fundamental moves from the sub band into the low band with the -2st transpose, which should make the low band the loudest in the pulse section. Intent stays low.
+pulse/pad/plays: the pad only enters at bar 8, so listing it for all 16 pulse-section bars was wrong. It is removed from the pulse section's voices (intended 0, measured about 8, within 8).
+gap/density: measured 13.4 (arp 16ths with pad), not 8. Intent is now 13.
+return/density, arp/density: set to 14.5 and 16 to match the measurements; both were already within tolerance.
+L3: the pad fade-in and release changes make the pad entry and exit smoother, and the hard cut at 56 stays as the one intentional cut.

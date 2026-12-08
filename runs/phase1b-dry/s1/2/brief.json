@@ -1,0 +1,81 @@
+{
+  "id": "s1-2",
+  "slate": "s1",
+  "index": 2,
+  "run_id": "phase1b-slate/s1/2",
+  "tempo_bpm": 78,
+  "groove": "beatless",
+  "key": "Bb major",
+  "root": "Bb",
+  "sections": [
+    {
+      "name": "pulse",
+      "bars": 16,
+      "plan": "pulse alone on 8th notes from bar 0; pad enters at bar 8"
+    },
+    {
+      "name": "arp",
+      "bars": 16,
+      "plan": "arp enters at bar 16 playing the motif; m1 opens arp tone over bars 24-31"
+    },
+    {
+      "name": "full",
+      "bars": 24,
+      "plan": "bass enters at bar 32; lead enters at bar 40; m2 raises space echo feedback over bars 40-47"
+    },
+    {
+      "name": "gap",
+      "bars": 8,
+      "plan": "bass, lead and pulse exit at bar 56; pad and arp only; hard cut on bar 56 written in the score"
+    },
+    {
+      "name": "return",
+      "bars": 16,
+      "plan": "pulse re-enters at bar 64; m1 closes arp tone over bars 72-79; all voices end at bar 80"
+    }
+  ],
+  "motif": {
+    "name": "climb",
+    "steps": "0 . 4 . 7 . 4 . 9 . 7 . 4 . 2 .",
+    "voice": "arp"
+  },
+  "roster": [
+    {
+      "voice": "pulse",
+      "composite": "sequenced-part",
+      "part": "root note on every 8th step, triangle wave, gate 30%, decay 180ms"
+    },
+    {
+      "voice": "pad",
+      "composite": "analog-voice",
+      "part": "notes 0 and 7 held 16 steps each, amp-attack 1.5s, cutoff 1.2kHz"
+    },
+    {
+      "voice": "arp",
+      "composite": "sequenced-part-sub",
+      "part": "plays the motif on 16ths, square wave, tone on m1"
+    },
+    {
+      "voice": "bass",
+      "composite": "analog-voice",
+      "part": "notes 0, -5, -3, -7 one per bar on Bb1"
+    },
+    {
+      "voice": "lead",
+      "composite": "analog-voice",
+      "part": "rate 1/4, notes 12, 11?50, 9, 7 at gate 80%, saw through cutoff 2.5kHz"
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "arp tone",
+      "use": "600Hz to 5kHz over bars 24-31; back to 600Hz over bars 72-79"
+    },
+    {
+      "macro": "m2",
+      "target": "space feedback",
+      "use": "20% to 60% over bars 40-47"
+    }
+  ]
+}

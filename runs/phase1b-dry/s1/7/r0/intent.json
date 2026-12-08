@@ -1,0 +1,24 @@
+{
+  "sections": [
+    {"name": "intro", "voices": ["kick", "snare"], "loudness_lu": -4, "density": 5, "emphasis": "sub"},
+    {"name": "bass", "voices": ["kick", "snare", "bass", "cowbell"], "loudness_lu": -1.5, "density": 14, "emphasis": "low"},
+    {"name": "lead", "voices": ["kick", "snare", "bass", "cowbell", "lead"], "loudness_lu": 1.5, "density": 20, "emphasis": "low"},
+    {"name": "cut", "voices": ["bass", "cowbell", "lead"], "loudness_lu": -0.5, "density": 16, "emphasis": "low"},
+    {"name": "end", "voices": ["kick", "snare", "bass", "cowbell"], "loudness_lu": -0.5, "density": 17, "emphasis": "low"}
+  ],
+  "voices": [
+    {"voice": "kick", "runs": [
+      {"enter": 0, "exit": 64, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 80, "exit": 104, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "snare", "runs": [
+      {"enter": 0, "exit": 64, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 80, "exit": 104, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "cowbell", "runs": [{"enter": 16, "exit": 92, "rise_bars": 1, "fall_bars": 3}]},
+    {"voice": "bass", "runs": [{"enter": 8, "exit": 104, "rise_bars": 3, "fall_bars": 0}]},
+    {"voice": "lead", "runs": [{"enter": 32, "exit": 88, "rise_bars": 3, "fall_bars": 3}]}
+  ],
+  "payoff": {"bar": 32, "loudness_lu": 1.5, "density": 6, "band": "mid", "band_db": 3},
+  "tolerance": {"plays": 8, "loudness_lu": 2, "density": 6, "emphasis_db": 4, "enter_bar": 1,
+                "exit_bar": 2, "rise_bars": 2, "fall_bars": 2, "payoff_lu": 2, "payoff_density": 5,
+                "payoff_band_db": 4}
+}

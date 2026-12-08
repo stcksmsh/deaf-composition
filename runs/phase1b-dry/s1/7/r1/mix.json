@@ -1,0 +1,7 @@
+{
+  "voices": {
+    "cowbell": {"pan": -0.3},
+    "lead": {"pan": 0.2, "duck": {"amount_db": 5, "attack_ms": 5, "release_ms": 160}},
+    "bass": {"duck": {"amount_db": 9, "attack_ms": 3, "release_ms": 100}}
+  }
+}

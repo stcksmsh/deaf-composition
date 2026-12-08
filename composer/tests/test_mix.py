@@ -154,6 +154,16 @@ class RenderTest(unittest.TestCase):
         self.assertIn('NAME "pad"', out.with_suffix(".rpp").read_text())
         self.assertAlmostEqual(report["lufs"], -14.0, delta=0.5)
 
+    def test_every_track_renders_without_buffering_or_anticipative_fx(self):
+        write_stem(self.stems / "kick.wav", kick(1))
+        write_stem(self.stems / "bass.wav", sine(1))
+        spec = {"voices": {"bass": {"sends": {"verb": -12}}}, "buses": {"verb": {}}}
+        _, out = self.render(spec)
+        tracks = out.with_suffix(".rpp").read_text().split("<TRACK")[1:]
+        self.assertEqual(len(tracks), 3)
+        for t in tracks:
+            self.assertIn("\n    PERF 3\n", t)
+
     def test_same_stems_and_spec_give_the_same_bytes(self):
         write_stem(self.stems / "kick.wav", kick(4))
         write_stem(self.stems / "bass.wav", sine(4))

@@ -1,0 +1,8 @@
+{
+  "voices": {
+    "pulse": {"hp_hz": 40, "level_db": -2},
+    "pad": {"hp_hz": 40},
+    "arp": {"pan": -0.25},
+    "lead": {"pan": 0.25}
+  }
+}

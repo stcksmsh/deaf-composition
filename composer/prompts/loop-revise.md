@@ -2,6 +2,10 @@ Revise this track. Round {{ROUND}} of at most {{ROUNDS}} revisions. Below are th
 previous answer, the critic's full report on its render, the gap list between your intent
 table and what the critic measured, and what your last revision changed.
 
+Your thinking and your answer share one limit of 20000 tokens; the answer alone takes about
+6000. Keep your thinking under 8000 tokens: decide, do not draft the files in your thinking,
+then write them once. An answer cut off by the limit is lost.
+
 Track brief:
 {{BRIEF}}
 
