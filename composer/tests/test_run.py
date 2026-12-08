@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from composer import run
+from composer import mix, run
 
 ROSTER = ["kick", "bass"]
 BRIEF = {"id": "techno", "tempo_bpm": 240, "roster": [{"voice": v} for v in ROSTER]}
@@ -18,13 +19,14 @@ SR = 48000
 
 
 def write_tone(path, seconds=1.0, amp=0.3):
+    """48 kHz stereo 16-bit, as kabl-render's stems and REAPER's render are 48 kHz stereo."""
     t = np.arange(int(SR * seconds)) / SR
     x = (amp * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
     with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(SR)
-        w.writeframes(x.tobytes())
+        w.writeframes(np.repeat(x, 2).tobytes())
 
 
 class FakeClient:
@@ -38,13 +40,31 @@ class FakeClient:
 
 
 class FakeRunner:
-    """Stands in for the compilers and kabl-render: records each command, writes what the
-    real step would. A patch holding BAD fails to compile; render_timeout makes kabl-render
-    time out on the mix."""
+    """Stands in for the compilers, kabl-render and REAPER (reaper()): records each command,
+    writes what the real step would. A patch holding BAD fails to compile; render_timeout
+    makes kabl-render time out on the bass stem; reaper_fail makes REAPER exit with status 1
+    and reaper_timeout makes it time out."""
 
-    def __init__(self, render_timeout=False):
+    def __init__(self, render_timeout=False, reaper_fail=False, reaper_timeout=False):
         self.cmds = []
         self.render_timeout = render_timeout
+        self.reaper_fail = reaper_fail
+        self.reaper_timeout = reaper_timeout
+        self.stems_at_mix = None
+
+    def reaper(self, cmd, timeout=None):
+        self.cmds.append(cmd)
+        if timeout != mix.REAPER_TIMEOUT:
+            raise AssertionError("REAPER must run with its timeout")
+        rpp = Path(cmd[-1])
+        self.stems_at_mix = sorted(p.name for p in rpp.parent.joinpath("stems").glob("*.wav"))
+        if self.reaper_timeout:
+            raise subprocess.TimeoutExpired(cmd, timeout, stderr=b"reaper hung")
+        if self.reaper_fail:
+            return subprocess.CompletedProcess(cmd, 1, "", "jackd: no server\nreaper: render failed\n")
+        out = re.search(r'RENDER_FILE "(.*)"', rpp.read_text()).group(1)
+        write_tone(out)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
 
     def __call__(self, cmd, timeout=None):
         self.cmds.append(cmd)
@@ -58,13 +78,15 @@ class FakeRunner:
             for v in ROSTER:
                 (Path(arg["--out"]) / "stems" / v).mkdir(parents=True, exist_ok=True)
             (Path(arg["--out"]) / "binding.json").write_text("{}")
+            (Path(arg["--out"]) / "patch.meta.json").write_text(json.dumps(
+                {"voices": {"kick": {"package": "drum-kit"}, "bass": {"package": "sequenced-part-sub"}}}))
         elif cmd[1:3] == ["-m", "composer.cuescore"]:
             Path(arg["--out"]).write_text(json.dumps(
                 {"tempo_bpm": 240, "meter": [4, 4], "total_bars": 1, "seed": 3}))
         else:
             if timeout != run.RENDER_TIMEOUT:
                 raise AssertionError("kabl-render must run with the render timeout")
-            if self.render_timeout and cmd[1].endswith("patch"):
+            if self.render_timeout and cmd[1].endswith("bass"):
                 raise subprocess.TimeoutExpired(cmd, timeout, stderr=b"still rendering")
             write_tone(arg["--out"])
             return subprocess.CompletedProcess(cmd, 0, json.dumps({"frames": SR, "seed": 3}) + "\n", "")
@@ -77,8 +99,10 @@ class FakeRunner:
                 out.append(f"cuescore {c[3]}")
             elif c[1:3] == ["-m", "composer.patch"]:
                 out.append("patch compile")
+            elif "-renderproject" in c:
+                out.append("reaper")
             else:
-                out.append("render mix" if c[1].endswith("patch") else f"render {Path(c[1]).name}")
+                out.append(f"render {Path(c[1]).name}")
         return out
 
 
@@ -101,20 +125,24 @@ class AttemptTest(unittest.TestCase):
     def go(self, answers, runner):
         client = FakeClient(answers)
         rec = run.attempt(client, BRIEF, 3, runs=self.runs, data=self.data, kabl_pin="/k", kabl_render="/kr",
-                          runner=runner, critic=fake_critic)
+                          runner=runner, reaper=runner.reaper, critic=fake_critic)
         return client, rec
 
     def test_pipeline_order_and_record(self):
         runner = FakeRunner()
         client, rec = self.go([GOOD], runner)
         self.assertEqual(runner.stages()[:3], ["cuescore meta", "patch compile", "cuescore compile"])
-        self.assertEqual(sorted(runner.stages()[3:]), ["render bass", "render kick", "render mix"])
+        # the stems render, then REAPER mixes and masters them in passes, then the gate and critic
+        self.assertEqual(sorted(runner.stages()[3:5]), ["render bass", "render kick"])
+        self.assertGreaterEqual(len(runner.stages()[5:]), 2)
+        self.assertEqual(set(runner.stages()[5:]), {"reaper"})
+        self.assertEqual(runner.stems_at_mix, ["bass.wav", "kick.wav"])
         self.assertEqual([c["model"] for c in client.calls], [run.SONNET])
         self.assertEqual(client.calls[0]["run_id"], "phase1-first/techno/3")
         self.assertEqual(client.calls[0]["system"], run.system_block())
         self.assertEqual(rec["outcome"], "first_try")
         for k in ("brief", "seed", "run_id", "repaired", "first", "final", "outcome", "gate", "events",
-                  "critic_counts", "score_seed", "mix", "mix_sha256", "render"):
+                  "critic_counts", "score_seed", "mix", "mix_sha256", "master", "render"):
             self.assertIn(k, rec)
         self.assertEqual(rec["gate"], [])
         self.assertEqual(rec["critic_counts"], {"freeze": 0, "dropout": 1, "jump": 0})
@@ -126,7 +154,12 @@ class AttemptTest(unittest.TestCase):
         for f in ("track.patch", "track.cue", "brief.json", "gate.json", "report.json", "report.txt"):
             self.assertTrue((d / f).is_file(), f)
         self.assertFalse((d / "pre-repair").exists())
-        self.assertFalse(any(p.name.startswith("stem-") for p in self.data.rglob("*.wav")))
+        self.assertEqual(sorted(p.name for p in self.data.rglob("*.wav")), ["mix.wav"])
+        self.assertFalse((Path(rec["mix"]).parent / "stems").exists())
+        self.assertEqual(rec["master"]["target_lufs"], -14.0)
+        spec = json.loads((Path(rec["mix"]).parent / "mix.spec.json").read_text())
+        self.assertEqual(spec["key"], "kick")
+        self.assertIn("duck", spec["voices"]["bass"])
 
     def test_repair_runs_exactly_once(self):
         runner = FakeRunner()
@@ -159,11 +192,27 @@ class AttemptTest(unittest.TestCase):
         self.assertEqual((self.runs / "techno" / "3" / "pre-repair" / "answer.txt").read_text(), "no blocks here")
 
     def test_render_timeout_is_a_render_failure(self):
-        _, rec = self.go([GOOD, GOOD], FakeRunner(render_timeout=True))
+        runner = FakeRunner(render_timeout=True)
+        _, rec = self.go([GOOD, GOOD], runner)
         self.assertEqual(rec["outcome"], "failed")
         checks = [f["check"] for f in rec["gate"]]
         self.assertIn("render_failure", checks)
         self.assertTrue(any("timed out after 300 s: still rendering" in e for e in rec["final"]["errors"]))
+        self.assertNotIn("reaper", runner.stages())  # no stems, no mix
+
+    def test_reaper_failure_is_a_render_failure(self):
+        runner = FakeRunner(reaper_fail=True)
+        _, rec = self.go([GOOD, GOOD], runner)
+        self.assertEqual(rec["outcome"], "failed")
+        self.assertIn("render_failure", [f["check"] for f in rec["gate"]])
+        self.assertTrue(any("mix: REAPER exited with status 1: reaper: render failed" in e
+                            for e in rec["final"]["errors"]))
+        self.assertIsNone(rec["master"])
+        self.assertEqual(list(self.data.rglob("*.wav")), [])
+
+    def test_reaper_timeout_is_a_render_failure(self):
+        _, rec = self.go([GOOD, GOOD], FakeRunner(reaper_timeout=True))
+        self.assertTrue(any("mix: REAPER timed out after 300 s: reaper hung" in e for e in rec["final"]["errors"]))
 
 
 class BlocksTest(unittest.TestCase):

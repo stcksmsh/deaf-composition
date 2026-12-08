@@ -1,5 +1,5 @@
 """Phase 1 first pass: one track brief per style row, then attempts that write, compile,
-render, gate and score a patch plus a cue score.
+render, mix and master (composer/mix), gate and score a patch plus a cue score.
 
     python -m composer.run brief <brief>            # Opus: style row -> runs/phase1-first/<brief>/brief.json
     python -m composer.run attempt <brief> <seed>   # Sonnet writes; Haiku repairs at most once
@@ -24,7 +24,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from composer import gate, report
+from composer import gate, mix, report
 from composer.llm import DEFAULT_LEDGER, BudgetExceeded, CallFailed, Client
 
 REPO = Path(__file__).resolve().parent.parent
@@ -178,10 +178,24 @@ def _render(runner, kabl_render, source, score, seed, wav, what):
     return json.loads(p.stdout.strip().splitlines()[-1]), None
 
 
-def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, critic=report.run_critic):
-    """Compile, render, gate and (when the gate passes and critic is given) score one patch
-    plus cue score in `work`. Returns {stage, errors, ...}: errors are DSL errors or hard-gate
-    failures as text for the repair call; [] means the render passed the gate."""
+def _mix(stem_dir, patch_meta, roster, wav, spec_path, reaper):
+    """Mix and master the stems with the default spec (composer/mix): (report, None), or
+    (None, a render_failure) when REAPER fails."""
+    voices = json.loads(patch_meta.read_text(encoding="utf-8"))["voices"]
+    spec = mix.default_spec({v: voices.get(v, {}).get("package") for v in roster})
+    spec_path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+    try:
+        return mix.render(stem_dir, spec, wav, runner=reaper), None
+    except (mix.MixFailed, mix.SpecError) as e:
+        return None, {"check": "render_failure", "detail": f"mix: {e}"}
+
+
+def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, reaper=mix.run_reaper,
+          critic=report.run_critic):
+    """Compile, render the stems, mix and master them in REAPER, gate and (when the gate
+    passes and critic is given) score one patch plus cue score in `work`. Returns {stage,
+    errors, ...}: errors are DSL errors or hard-gate failures as text for the repair call;
+    [] means the mastered mix passed the gate. reaper: the REAPER runner (composer.mix)."""
     work.mkdir(parents=True, exist_ok=True)
     patch, cue = work / "track.patch", work / "track.cue"
     patch.write_text(patch_text, encoding="utf-8")
@@ -202,24 +216,31 @@ def build(patch_text, cue_text, work, *, kabl_pin, kabl_render, runner=run_cmd, 
 
     s = json.loads(score.read_text(encoding="utf-8"))
     roster = json.loads(meta.read_text(encoding="utf-8"))["roster"]
-    sources = {"mix": out / "patch"} | {v: out / "stems" / v for v in roster}
-    wavs = {k: work / ("mix.wav" if k == "mix" else f"stem-{k}.wav") for k in sources}
-    with ThreadPoolExecutor(len(sources)) as ex:
-        rendered = list(ex.map(lambda k: _render(runner, kabl_render, sources[k], score, s["seed"], wavs[k],
-                                                 "mix" if k == "mix" else f"stem '{k}'"), sources))
+    stem_dir, mix_wav = work / "stems", work / "mix.wav"
+    if stem_dir.exists():  # the mix takes every WAV in here
+        shutil.rmtree(stem_dir)
+    stem_dir.mkdir()
+    mix_wav.unlink(missing_ok=True)
+    wavs = {v: stem_dir / f"{v}.wav" for v in roster}
+    with ThreadPoolExecutor(len(roster)) as ex:
+        rendered = list(ex.map(lambda v: _render(runner, kabl_render, out / "stems" / v, score, s["seed"], wavs[v],
+                                                 f"stem '{v}'"), roster))
     failures = [f for _, f in rendered if f]
-    failures += gate.check(wavs["mix"], {v: wavs[v] for v in roster}, s, roster)
-    for v in roster:  # each stem is hundreds of MB and only feeds the silent-stem check
-        wavs[v].unlink(missing_ok=True)
-    res = {"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(wavs["mix"])}
+    master = None
+    if not failures:
+        master, failure = _mix(stem_dir, out / "patch.meta.json", roster, mix_wav, work / "mix.spec.json", reaper)
+        failures += [failure] if failure else []
+    failures += gate.check(mix_wav, wavs, s, roster)
+    shutil.rmtree(stem_dir)  # each stem is hundreds of MB; the gate's silent-stem check was their last use
+    res = {"stage": "gate", "gate": failures, "score_seed": s["seed"], "mix": str(mix_wav), "master": master}
     if rendered[0][0] is not None:
         res["render"] = rendered[0][0]
     if failures:
         res["errors"] = [f"{f['check']}: {f['detail']}" for f in failures]
         return res
-    res.update(errors=[], mix_sha256=sha256(wavs["mix"]))
+    res.update(errors=[], mix_sha256=sha256(mix_wav))
     if critic is not None:
-        events = critic(wavs["mix"], score, work / "events.json")
+        events = critic(mix_wav, score, work / "events.json")
         rep, txt = report.build([], events)
         res.update(stage="done", events=events["events"], report=rep, report_text=txt)
     return res
@@ -272,7 +293,7 @@ def attempt(client, brief, seed, *, runs=RUNS, data=DATA, **build_kw):
     rec["gate"] = res.get("gate")
     rec["events"] = res.get("events")
     rec["critic_counts"] = res["report"]["counts"] if "report" in res else None
-    for k in ("score_seed", "mix", "mix_sha256", "render"):
+    for k in ("score_seed", "mix", "mix_sha256", "master", "render"):
         rec[k] = res.get(k)
     _write_dsl(rec_dir, dsl, text)
     (rec_dir / "brief.json").write_text(btxt + "\n", encoding="utf-8")

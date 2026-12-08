@@ -1,0 +1,90 @@
+desc:deaf-composition EQ: gain, 24 dB/oct high-pass, 12 dB/oct low-pass, 4 bands
+// Written by composer/mix; the slider order is the order composer/mix writes the values in.
+slider1:0<-60,60,0.01>Gain (dB)
+slider2:0<0,20000,1>High-pass (Hz, 0 = off)
+slider3:0<0,20000,1>Low-pass (Hz, 0 = off)
+slider4:0<0,3,1{off,peak,low shelf,high shelf}>Band 1 type
+slider5:1000<20,20000,1>Band 1 freq (Hz)
+slider6:0<-24,24,0.01>Band 1 gain (dB)
+slider7:1<0.1,10,0.01>Band 1 Q
+slider8:0<0,3,1{off,peak,low shelf,high shelf}>Band 2 type
+slider9:1000<20,20000,1>Band 2 freq (Hz)
+slider10:0<-24,24,0.01>Band 2 gain (dB)
+slider11:1<0.1,10,0.01>Band 2 Q
+slider12:0<0,3,1{off,peak,low shelf,high shelf}>Band 3 type
+slider13:1000<20,20000,1>Band 3 freq (Hz)
+slider14:0<-24,24,0.01>Band 3 gain (dB)
+slider15:1<0.1,10,0.01>Band 3 Q
+slider16:0<0,3,1{off,peak,low shelf,high shelf}>Band 4 type
+slider17:1000<20,20000,1>Band 4 freq (Hz)
+slider18:0<-24,24,0.01>Band 4 gain (dB)
+slider19:1<0.1,10,0.01>Band 4 Q
+
+in_pin:left
+in_pin:right
+out_pin:left
+out_pin:right
+
+@init
+// 7 biquads (2 high-pass stages, low-pass, 4 bands), 16 memory slots each:
+// [0..4] normalised b0 b1 b2 a1 a2, [5] on, [6..9] left x1 x2 y1 y2, [10..13] right.
+NBQ = 7;
+
+function bq_set(i, b0, b1, b2, a0, a1, a2) local(c) (
+  c = i * 16;
+  c[0] = b0 / a0; c[1] = b1 / a0; c[2] = b2 / a0; c[3] = a1 / a0; c[4] = a2 / a0;
+  c[5] = 1;
+);
+
+function bq_off(i) (
+  (i * 16)[5] = 0;
+);
+
+// RBJ audio EQ cookbook. kind: 1 peak, 2 low shelf, 3 high shelf, 4 high-pass, 5 low-pass.
+function bq_design(i, kind, f, g, q) local(A, w, cw, sw, al, sa) (
+  A = 10 ^ (g / 40);
+  w = 2 * $pi * min(f, 0.49 * srate) / srate;
+  cw = cos(w); sw = sin(w);
+  al = sw / (2 * q);
+  sa = 2 * sqrt(A) * al;
+  kind == 1 ? bq_set(i, 1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A) :
+  kind == 2 ? bq_set(i, A * ((A + 1) - (A - 1) * cw + sa), 2 * A * ((A - 1) - (A + 1) * cw),
+                     A * ((A + 1) - (A - 1) * cw - sa), (A + 1) + (A - 1) * cw + sa,
+                     -2 * ((A - 1) + (A + 1) * cw), (A + 1) + (A - 1) * cw - sa) :
+  kind == 3 ? bq_set(i, A * ((A + 1) + (A - 1) * cw + sa), -2 * A * ((A - 1) + (A + 1) * cw),
+                     A * ((A + 1) + (A - 1) * cw - sa), (A + 1) - (A - 1) * cw + sa,
+                     2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - sa) :
+  kind == 4 ? bq_set(i, (1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + al, -2 * cw, 1 - al) :
+  kind == 5 ? bq_set(i, (1 - cw) / 2, 1 - cw, (1 - cw) / 2, 1 + al, -2 * cw, 1 - al) :
+  bq_off(i);
+);
+
+function bq_run(i, s, x) local(c, y) (
+  c = i * 16;
+  c[5] ? (
+    s += c;
+    y = c[0] * x + c[1] * s[0] + c[2] * s[1] - c[3] * s[2] - c[4] * s[3];
+    s[1] = s[0]; s[0] = x; s[3] = s[2]; s[2] = y;
+    y;
+  ) : x;
+);
+
+@slider
+gain = 10 ^ (slider1 / 20);
+// 4th-order Butterworth high-pass as two biquads (Q 0.5412 and 1.3066).
+slider2 > 0 ? (bq_design(0, 4, slider2, 0, 0.5412); bq_design(1, 4, slider2, 0, 1.3066)) : (bq_off(0); bq_off(1));
+slider3 > 0 ? bq_design(2, 5, slider3, 0, 0.7071) : bq_off(2);
+bq_design(3, slider4, slider5, slider6, slider7);
+bq_design(4, slider8, slider9, slider10, slider11);
+bq_design(5, slider12, slider13, slider14, slider15);
+bq_design(6, slider16, slider17, slider18, slider19);
+
+@sample
+l = spl0 * gain; r = spl1 * gain;
+i = 0;
+loop(NBQ,
+  l = bq_run(i, 6, l);
+  r = bq_run(i, 10, r);
+  i += 1;
+);
+spl0 = l; spl1 = r;
