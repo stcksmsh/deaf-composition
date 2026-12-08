@@ -172,6 +172,31 @@ ledger spend); and per round `r<k>/`: the raw `answer.txt` (and `pre-repair/answ
 `rerender-loop <slate> <i> <round>` renders a round's committed files again and stores
 `{sha256, match}` in its `round.json`.
 
+### Run names, `loop-all`, `listen`
+
+`loop <slate> <i> --name <run-name>` makes the run id `<run-name>/<slate>/<i>` and puts the
+records under `runs/<run-name>/` and the mixes under
+`/secondary/deaf-composition-data/runs/<run-name>/`; without `--name` the name is
+`phase1b-dry`, as before. A name is letters, digits, `.`, `_` and `-` (not starting with `.`
+or `-`, no `..`, no slash). The per-track cap counts the ledger spend of that run id only, so
+a new name starts every track at $0. Running a track again under the same name keeps its old
+record until the new one is complete, and its spend adds to the same run id.
+
+`loop-all <slate> --name <run-name> [--jobs N]` runs every brief of the slate on N threads
+(default 4), each with its own run id and cap. The first track that stops on `DC_BUDGET_USD`
+ends the run: tracks not yet started are skipped (listed as skipped), tracks in flight stop
+at their next call, and every record already written stays. The exit status is 1 then, and
+when a track raised.
+
+`listen <run-name>` writes into `/secondary/deaf-composition-data/listen/<run-name>/`, for
+each track of `runs/<run-name>/`, round 0 and the kept round as 320k mp3 at the master's
+loudness: `<i>-a.mp3` and `<i>-b.mp3` in a random order (seeded by the run name and track),
+the louder of the two turned down by plain gain to the integrated loudness of the quieter;
+when the kept round is round 0 only `<i>-only.mp3`. `finals/<i>.mp3` is the kept round with no
+gain, for listening to the set. `key.json` there maps a and b to `r0` and `final` (and
+records the only-tracks); it is not committed and the command never prints it, only the file
+names, and the tracks whose round 0 never passed (nothing is written for them).
+
 ## Commands
 
 ```sh
@@ -186,6 +211,9 @@ $V -m composer.run $K all                  # every unrecorded attempt, briefs in
 $V -m composer.run $K rerender techno 1    # render the committed DSL again, compare sha256
 $V -m composer.run summary                 # runs/phase1-first/summary.md
 $V -m composer.run $K loop s1 6            # critic loop on brief 6 of slate s1
+$V -m composer.run $K loop s1 6 --name r8  # same, as run r8 (runs/r8/, ledger run id r8/s1/6)
+$V -m composer.run $K loop-all s1 --name r8 --jobs 4   # all 8 briefs, in parallel
+$V -m composer.run listen r8               # blind pairs and finals/ for listening
 $V -m composer.run $K rerender-loop s1 6 2 # render round 2 again, compare sha256
 $V -m composer.export                      # 10 blind-listen files + key.json
 $V -m composer.export --single techno/1 --name early-techno.wav

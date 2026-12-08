@@ -6,7 +6,9 @@ gate and score a patch plus a cue score.
     python -m composer.run all [--brief B]...       # briefs, then seeds 1-5 of each; skips recorded attempts
     python -m composer.run rerender <brief> <seed>  # render the committed DSL again, compare sha256
     python -m composer.run summary                  # runs/phase1-first/summary.md from the run records
-    python -m composer.run loop <slate> <i>         # Phase 1b critic loop on a slate brief (composer/loop.py)
+    python -m composer.run loop <slate> <i> [--name N]   # Phase 1b critic loop on a slate brief (composer/loop.py)
+    python -m composer.run loop-all <slate> --name N [--jobs J]   # every brief of the slate, in parallel
+    python -m composer.run listen <name>            # blind pairs of a loop run's tracks for listening
     python -m composer.run rerender-loop <slate> <i> <round>  # render a loop round again, compare sha256
 
 --kabl-pin (kabl checkout at the commit composer/patch pins) and --kabl-render (kabl-render
@@ -605,14 +607,29 @@ def _parser():
         p = sub.add_parser(name)
         p.add_argument("slate")
         p.add_argument("index", type=int)
-        if name == "rerender-loop":
+        if name == "loop":
+            p.add_argument("--name", type=_run_name, default="phase1b-dry", help="run name (default phase1b-dry)")
+        else:
             p.add_argument("round", type=int)
+    p = sub.add_parser("loop-all")
+    p.add_argument("slate")
+    p.add_argument("--name", type=_run_name, required=True)
+    p.add_argument("--jobs", type=int, default=4)
+    sub.add_parser("listen").add_argument("name", type=_run_name)
     return ap
+
+
+def _run_name(text):
+    from composer import loop  # loop imports this module
+    try:
+        return loop.check_name(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
 def main(argv=None):
     a = _parser().parse_args(argv)
-    if a.cmd in ("loop", "rerender-loop"):
+    if a.cmd in ("loop", "rerender-loop", "loop-all", "listen"):
         return _loop_cmd(a)
 
     if a.cmd == "summary":
@@ -642,12 +659,25 @@ def main(argv=None):
 
 def _loop_cmd(a):
     from composer import loop  # loop imports this module
+    if a.cmd == "listen":
+        files, failed = loop.listen(a.name)
+        print("\n".join(files))
+        if failed:
+            print("failed (round 0 never passed): " + ", ".join(failed), file=sys.stderr)
+        return 0
     paths = _paths(a)
     if a.cmd == "rerender-loop":
         print(json.dumps(loop.rerender(a.slate, a.index, a.round, **paths)))
         return 0
+    where = {"name": a.name, "runs": loop.RUNS.with_name(a.name), "data": loop.DATA.with_name(a.name)}
+    if a.cmd == "loop-all":
+        results = loop.loop_all(Client(), a.slate, jobs=a.jobs, **where, **paths)
+        for i, rec, err in results:
+            print(loop.line(rec) if rec else f"{a.slate}/{i}: " + (f"{type(err).__name__}: {err}" if err else
+                  "skipped: the phase budget was reached"))
+        return 0 if all(rec and "phase budget" not in rec["stop"]["reason"] for _, rec, _ in results) else 1
     try:
-        print(loop.line(loop.loop(Client(), loop.load_brief(a.slate, a.index), a.slate, a.index, **paths)))
+        print(loop.line(loop.loop(Client(), loop.load_brief(a.slate, a.index), a.slate, a.index, **where, **paths)))
     except CallFailed as e:
         print(f"stop: CallFailed: {e}", file=sys.stderr)
         return 1
