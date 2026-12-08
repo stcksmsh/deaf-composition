@@ -17,6 +17,13 @@ clean = ""
 # scripts/ insert src/ into sys.path before importing; E402 is the house pattern there.
 # E731: owner-approved (assigned lambdas, e.g. the mel helpers in critic/k2_surprise.py).
 allow_suppress = ["E402", "E731"]
+# Owner 2026-12-08: research project, more leeway. These are advisory, not blocking.
+# Test integrity (test-weakened, test-removed, tautological-assert), gate files and secrets stay blocking.
+warn = ["suppression-added", "dependency-added", "file-too-large", "duplicate-code", "near-duplicate-code", "variant-of-existing", "versioned-name", "todo-added", "stub-added"]
+
+[slice]
+# Owner 2026-12-08: the machine has CPU/RAM headroom for parallel slices.
+max_in_flight = 4
 
 [done]
 branch_prefix = "claude/"
@@ -25,7 +32,8 @@ require = ["clean_tree", "pushed", "pr"]
 run = ["test", "test_critic", "test_composer"]
 gate_timeout_s = 1800
 auto_clean = false
-min_free_gb = 0
+# Refuse to finish when the repo disk (/secondary) has less than this free.
+min_free_gb = 20
 stop_retries = 2
 
 [done.expect]
@@ -41,7 +49,8 @@ guard = true
 require = ["verify", "review", "ci"]
 # Owner's choice (PR #1): the repo has no CI, so the guard would otherwise refuse every coordinator merge.
 allow_no_ci = true
-coordinator = "ask"
+# Owner 2026-12-08: the coordinator merges once verify, review and the guard pass.
+coordinator = "auto"
 
 [guard]
 secret_read = true
@@ -56,6 +65,7 @@ scratch = ".claude/tmp"
 [rules]
 notes = [
   "Never write to the root disk (/ or /tmp). Scratch, worktrees and TMPDIR go under /secondary; TMPDIR=/secondary/deaf-composition-data/scratch/tmp.",
+  "Delete data as soon as it is no longer needed (stems, non-exported renders, scratch, build dirs). CPU and RAM are plentiful: parallel runs are fine.",
   "v0 code (src/, scripts/, tests/) uses .venv/bin/python (3.11). critic/ and composer/ use their venvs under /secondary/deaf-composition-data/ (see their READMEs). Never bare python/python3, never install into the repo .venv from critic/ or composer/.",
   "Start REAPER only via `scripts/start_reaper_mcp_bridge.sh start` (headless, xvfb-run). Never launch REAPER on the real display.",
   "Render only with `xvfb-run -a reaper -renderproject <path>`.",
