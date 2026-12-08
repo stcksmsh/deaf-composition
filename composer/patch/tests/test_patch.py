@@ -673,6 +673,37 @@ class GlueTone(unittest.TestCase):
                          [1000.0] * 3)
 
 
+class Osc2Root(unittest.TestCase):
+    """analog-voice's osc 2 plays the voice's octave-1 root unless the voice sets octave-2."""
+
+    def osc_hz(self, text):
+        (p, _, _, meta), diags = build(text)
+        self.assertEqual(diags, [])
+        c = p.composites[meta["voices"]["bass"]["composite"]]
+        hz = {}
+        for e in c["controls"].values():
+            if e["label"] in ("Octave 1", "Octave 2"):
+                _, mid, param = kabl.ref_id(e["target"])
+                hz[e["label"]] = p.modules[mid]["params"].get(param, KINDS["osc.va"]["params"][param][2])
+        return hz["Octave 1"], hz["Octave 2"], c.get("snapshots", [])
+
+    def test_osc2_follows_octave_1(self):
+        # s1/6's bass: `set octave-1 B1` alone left osc 2 at the factory C4 (261.63 Hz).
+        one, two, _ = self.osc_hz(mini().replace("octave-1 A1", "octave-1 B1"))
+        self.assertAlmostEqual(one, units.note_hz("B1"), places=3)
+        self.assertAlmostEqual(two, units.note_hz("B1"), places=3)
+
+    def test_an_explicit_octave_2_is_kept(self):
+        one, two, _ = self.osc_hz(mini().replace("set octave-1 A1", "set octave-1 A1\n  set octave-2 E2"))
+        self.assertAlmostEqual(one, 55.0, places=3)
+        self.assertAlmostEqual(two, units.note_hz("E2"), places=3)
+
+    def test_a_snapshot_of_octave_1_moves_osc_2_too(self):
+        _, _, snaps = self.osc_hz(mini().replace("snapshot dark cutoff 300Hz", "snapshot dark cutoff 300Hz octave-1 B1"))
+        self.assertEqual(len(snaps), 1)
+        self.assertEqual(sorted(snaps[0]["values"].values()), sorted([300.0, units.note_hz("B1"), units.note_hz("B1")]))
+
+
 def space_refs(p):
     """{control: (module id, param)} of the space bus in a compiled patch."""
     space = next(c for c in p.composites.values() if c["name"] == "Space")

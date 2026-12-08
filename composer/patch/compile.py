@@ -2,7 +2,7 @@
 import copy
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import kabl, units
@@ -92,6 +92,20 @@ def transpose(steps, shift):
             raise StepError(f"step {n}: pitch {pitch} {shift:+d} is out of range -24..24 st")
         out.append((on, pitch + shift if on else 0, p))
     return out
+
+
+def osc2_follows(v):
+    """`v` with octave-2 set wherever octave-1 is, when the voice never names octave-2.
+    analog-voice's osc 2 otherwise stays at kabl's factory 261.63 Hz (C4) under a voice
+    rooted elsewhere by octave-1: phase1b s1/6 played a C4 osc 2 under bass B1 and lead B3,
+    a minor 9th and a minor 2nd above every note."""
+    named = any(k == "octave-2" for k, _, _ in v.sets) or any(k == "octave-2" for _, pairs, _ in v.snapshots
+                                                             for k, _ in pairs)
+    if named:
+        return v
+    return replace(v, sets=v.sets + [("octave-2", t, line) for k, t, line in v.sets if k == "octave-1"],
+                   snapshots=[(name, pairs + [("octave-2", t) for k, t in pairs if k == "octave-1"], line)
+                              for name, pairs, line in v.snapshots])
 
 
 def grid_cells(steps):
@@ -603,7 +617,9 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
 
     built = []
     for i, v in enumerate(src.voices):
-        b = c.voice(v, 10 + kabl.ROW_HEIGHT * (i + 1), motif, clock_out)
+        if v.composite == "analog-voice":
+            v = osc2_follows(v)
+        b = c.voice(v,10 + kabl.ROW_HEIGHT * (i + 1), motif, clock_out)
         if b is not None:
             built.append((v, b))
 
