@@ -95,8 +95,8 @@ def _words(*ws):
 
 
 # The owner's standing rules for briefs. Matched as whole words in the free-text fields only
-# (FREE_TEXT, plus the groove value), never in DSL values, so a `warm` or `dark` control
-# setting in a patch is not affected.
+# (free_text(), plus the groove value), never in names or DSL values, so a `dark` motif name
+# or a later patch setting is not affected.
 DENY = {
     "artist name": _words(
         "daft punk", "thomas bangalter", "justice", "cassius", "stardust", "modjo", "kavinsky",
