@@ -68,6 +68,13 @@ These appear only when the critic is given a stems directory: `score_track.py --
 or `report.run_critic(..., stems=DIR)`. DIR holds one WAV per voice, named `<voice>.wav` or
 `stem-<voice>.wav`. Without stems the report says `Per-voice data: absent`.
 
+In the composer pipeline (`composer.run`, the critic loop) DIR holds each voice after its mix
+chain: the track output REAPER renders after the voice's EQ, compression, ducking from the
+key, fader and pan, before the master bus (docs/mix.md). So every per-voice number below,
+`duck` included, measures the mixed part, not kabl's raw stem, and a change to the mix spec
+shows up in it. The kick's onsets come from the processed kick. A voice whose output is
+silent is listed with `-` LUFS.
+
 ### Voices per section
 
 Each line is `voice LUFS centroidHz s1 s2 s3 s4 s5 s6`.

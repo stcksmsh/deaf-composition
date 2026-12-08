@@ -44,6 +44,23 @@ def rms_db(x):
     return 10 * np.log10(np.mean(x ** 2) + 1e-20)
 
 
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def dips(y, kicks):
+    """Per kick after the first: how far y falls within 50 ms of the kick, against the 20 ms
+    just before it."""
+    w = int(0.020 * SR)
+    out = []
+    for k in range(1, kicks):
+        s = int(k * KICK_EVERY * SR)
+        before = rms_db(y[s - w:s])
+        after = min(rms_db(y[a:a + w]) for a in range(s, s + int(0.050 * SR) - w + 1, w // 4))
+        out.append(before - after)
+    return out
+
+
 class SpecTest(unittest.TestCase):
     def test_defaults_fill_and_absent_voices_are_neutral(self):
         s = mix.check_spec({}, ["kick", "bass"])
@@ -90,9 +107,9 @@ class RenderTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def render(self, spec, name="mix.wav"):
+    def render(self, spec, name="mix.wav", voices=None):
         out = self.dir / name
-        return mix.render(self.stems, spec, out), out
+        return mix.render(self.stems, spec, out, voices=voices), out
 
     def test_master_reaches_target_loudness_under_the_ceiling(self):
         # Quiet stems: without the master chain this mix sits near -30 LUFS.
@@ -121,21 +138,13 @@ class RenderTest(unittest.TestCase):
         self.assertAlmostEqual(report["lufs"], export.integrated_lufs(x, sr), delta=0.01)
 
     def bass_dips(self, duck):
-        """Per kick: how far the bass falls within 50 ms of the kick, against the 20 ms just
-        before it. The kick is the key but is not in the mix, so the output is the bass."""
+        """The bass's dip at each kick. The kick is the key but is not in the mix, so the
+        output is the bass."""
         write_stem(self.stems / "kick.wav", kick(6))
         write_stem(self.stems / "bass.wav", sine(6))
         spec = {"voices": {"kick": {"main": False}, "bass": {"duck": duck}}}
         _, out = self.render(spec, f"duck-{bool(duck)}.wav")
-        y = read_wav(out)[0][:, 0]
-        w = int(0.020 * SR)
-        dips = []
-        for k in range(1, 6):
-            s = int(k * KICK_EVERY * SR)
-            before = rms_db(y[s - w:s])
-            after = min(rms_db(y[a:a + w]) for a in range(s, s + int(0.050 * SR) - w + 1, w // 4))
-            dips.append(before - after)
-        return dips
+        return dips(read_wav(out)[0][:, 0], 6)
 
     def test_bass_ducks_under_the_kick(self):
         for dip in self.bass_dips({"amount_db": 6, "attack_ms": 5, "release_ms": 150}):
@@ -149,10 +158,39 @@ class RenderTest(unittest.TestCase):
         write_stem(self.stems / "bass.wav", sine(4))
         write_stem(self.stems / "pad.wav", np.zeros(4 * SR))
         spec = mix.default_spec({"bass": "sequenced-part-sub", "pad": "analog-voice"})
-        report, out = self.render(spec)
+        report, out = self.render(spec, voices=self.dir / "voices")
         self.assertIsNone(report["key"])
         self.assertIn('NAME "pad"', out.with_suffix(".rpp").read_text())
         self.assertAlmostEqual(report["lufs"], -14.0, delta=0.5)
+        # without a key every voice is still rendered; the silent one as silence
+        pad, sr = read_wav(self.dir / "voices" / "pad.wav")
+        self.assertEqual((sr, pad.shape), (SR, (4 * SR, 2)))
+        self.assertLess(float(abs(pad).max()), 1e-6)  # the filters leave only rounding noise
+        self.assertGreater(float(abs(read_wav(self.dir / "voices" / "bass.wav")[0]).max()), 0.1)
+
+    def test_post_fx_bass_ducks_under_the_kick_and_the_raw_stem_does_not(self):
+        write_stem(self.stems / "kick.wav", kick(6))
+        write_stem(self.stems / "bass.wav", sine(6))
+        spec = {"voices": {"bass": {"duck": {"amount_db": 6, "attack_ms": 5, "release_ms": 150}}}}
+        self.render(spec, voices=self.dir / "voices")
+        self.assertEqual(sorted(p.name for p in (self.dir / "voices").iterdir()), ["bass.wav", "kick.wav"])
+        for dip in dips(read_wav(self.dir / "voices" / "bass.wav")[0][:, 0], 6):
+            self.assertGreaterEqual(dip, 3.0)
+        for dip in dips(read_wav(self.stems / "bass.wav")[0][:, 0], 6):
+            self.assertLess(abs(dip), 1.0)
+
+    def test_post_fx_voices_carry_the_fader_and_pan_but_not_the_master(self):
+        write_stem(self.stems / "bass.wav", sine(2))
+        write_stem(self.stems / "pad.wav", sine(2, hz=440))
+        spec = {"voices": {"bass": {"level_db": -12, "sends": {"verb": 0}}, "pad": {"pan": -1}},
+                "buses": {"verb": {}}}
+        self.render(spec, voices=self.dir / "voices")
+        raw = read_wav(self.stems / "bass.wav")[0]
+        bass = read_wav(self.dir / "voices" / "bass.wav")[0]
+        self.assertAlmostEqual(rms_db(raw) - rms_db(bass), 12.0, delta=0.5)
+        pad = read_wav(self.dir / "voices" / "pad.wav")[0]
+        self.assertLess(rms_db(pad[:, 1]), rms_db(pad[:, 0]) - 40)
+        self.assertFalse((self.dir / "voices" / "verb.wav").exists())  # a bus is not a voice
 
     def test_every_track_renders_without_buffering_or_anticipative_fx(self):
         write_stem(self.stems / "kick.wav", kick(1))
@@ -168,10 +206,14 @@ class RenderTest(unittest.TestCase):
         write_stem(self.stems / "kick.wav", kick(4))
         write_stem(self.stems / "bass.wav", sine(4))
         spec = mix.default_spec({"kick": "drum-kit", "bass": "sequenced-part-sub"})
-        _, a = self.render(spec, "a.wav")
-        _, b = self.render(json.loads(json.dumps(spec)), "b.wav")
-        digest = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (a, b)]
-        self.assertEqual(digest[0], digest[1])
+        _, a = self.render(spec, "a.wav", voices=self.dir / "va")
+        _, b = self.render(json.loads(json.dumps(spec)), "b.wav", voices=self.dir / "vb")
+        self.assertEqual(sha(a), sha(b))
+        for v in ("kick.wav", "bass.wav"):
+            self.assertEqual(sha(self.dir / "va" / v), sha(self.dir / "vb" / v))
+        # rendering the voices leaves the mastered mix as it was without them
+        _, c = self.render(spec, "c.wav")
+        self.assertEqual(sha(a), sha(c))
 
 
 LOUD_MASTER = {"target_lufs": -14.0, "ceiling_dbtp": -1.0, "input_lufs": -20.0, "max_gr_db": 6.0}

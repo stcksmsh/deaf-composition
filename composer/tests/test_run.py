@@ -43,7 +43,8 @@ class FakeRunner:
     """Stands in for the compilers, kabl-render and REAPER (reaper()): records each command,
     writes what the real step would. A patch holding BAD fails to compile; render_timeout
     makes kabl-render time out on the bass stem; reaper_fail makes REAPER exit with status 1
-    and reaper_timeout makes it time out."""
+    and reaper_timeout makes it time out. Asked for stems, REAPER writes each voice's track
+    output quieter than its stem, and the bass's silent, as if the mix spec had muted it."""
 
     def __init__(self, render_timeout=False, reaper_fail=False, reaper_timeout=False):
         self.cmds = []
@@ -62,8 +63,14 @@ class FakeRunner:
             raise subprocess.TimeoutExpired(cmd, timeout, stderr=b"reaper hung")
         if self.reaper_fail:
             return subprocess.CompletedProcess(cmd, 1, "", "jackd: no server\nreaper: render failed\n")
-        out = re.search(r'RENDER_FILE "(.*)"', rpp.read_text()).group(1)
-        write_tone(out)
+        text = rpp.read_text()
+        out = re.search(r'RENDER_FILE "(.*)"', text).group(1)
+        if "RENDER_STEMS 1" in text:
+            write_tone(Path(out) / "Master.wav")
+            for v in ROSTER:
+                write_tone(Path(out) / f"{v}.wav", amp=0.0 if v == "bass" else 0.1)
+        else:
+            write_tone(out)
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     def __call__(self, cmd, timeout=None):
@@ -109,8 +116,14 @@ class FakeRunner:
 STEMS_AT_CRITIC = []
 
 
+def peak(path):
+    with wave.open(str(path)) as w:
+        return int(np.abs(np.frombuffer(w.readframes(w.getnframes()), "<i2")).max()) / 32767
+
+
 def fake_critic(_mix, _score, out, stems=None):
-    STEMS_AT_CRITIC.append(None if stems is None else sorted(p.name for p in Path(stems).glob("*.wav")))
+    STEMS_AT_CRITIC.append(None if stems is None else
+                           {p.name: round(peak(p), 2) for p in sorted(Path(stems).glob("*.wav"))})
     ev = {"summary": {"bars": 1}, "notes": [],
           "events": [{"type": "dropout", "bar": 0, "duration_bars": 1, "strength": 0.6}]}
     Path(out).write_text(json.dumps(ev))
@@ -141,7 +154,9 @@ class AttemptTest(unittest.TestCase):
         self.assertGreaterEqual(len(runner.stages()[5:]), 2)
         self.assertEqual(set(runner.stages()[5:]), {"reaper"})
         self.assertEqual(runner.stems_at_mix, ["bass.wav", "kick.wav"])
-        self.assertEqual(STEMS_AT_CRITIC[-1], ["bass.wav", "kick.wav"])  # per-voice features need them
+        # the critic measures each voice after its mix chain (the stub's quieter WAVs, the bass
+        # muted); the gate passes because its silent_stem check reads the raw stems
+        self.assertEqual(STEMS_AT_CRITIC[-1], {"bass.wav": 0.0, "kick.wav": 0.1})
         self.assertEqual([c["model"] for c in client.calls], [run.SONNET])
         self.assertEqual(client.calls[0]["run_id"], "phase1-first/techno/3")
         self.assertEqual(client.calls[0]["system"], run.system_block())
@@ -238,7 +253,12 @@ class HashRunner(FakeRunner):
             raise AssertionError("REAPER must run with its timeout")
         text = Path(cmd[-1]).read_text()
         out = re.search(r'RENDER_FILE "(.*)"', text).group(1)
-        Path(out).write_bytes(Path(re.search(r'^\s*FILE "(.*)"', text, re.MULTILINE).group(1)).read_bytes())
+        stems = [Path(f) for f in re.findall(r'^\s*FILE "(.*)"', text, re.MULTILINE)]
+        if "RENDER_STEMS 1" in text:  # each voice's track output is its stem
+            for f in stems:
+                (Path(out) / f.name).write_bytes(f.read_bytes())
+            out = Path(out) / "Master.wav"
+        Path(out).write_bytes(stems[0].read_bytes())
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
 
