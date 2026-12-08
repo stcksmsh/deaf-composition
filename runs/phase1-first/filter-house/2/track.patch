@@ -1,0 +1,81 @@
+# Filter house, 124 bpm, A minor.
+track filter-house
+tempo 124
+
+motif chop 0 . 0?75 . . 3 . 0 . . 7?50 . 0 . 3 .
+
+voice kick drum-kit level -8dB row kick
+  A x . . . x . . . x . . . x . . .
+  B x . . . x . . . x . . . x . . x?25
+  set kick-tune 50Hz
+  set kick-decay 350ms
+  set kick-drive 6dB
+
+voice clap drum-kit level -13dB row clap
+  A . . . . x . . . . . . . x . . .
+  set clap-level -2dB
+
+voice hat drum-kit level -17dB row chat
+  A . . x . . . x . . . x . . . x x?50
+  B . . x . . x?25 x . . . x . . x?25 x x?50
+  set hat-level -4dB
+
+voice bass sequenced-part-sub level -12dB
+  A 0 . 12 . 0 . 12 . 0 . 12 . 0 . 12 .
+  B 0 . 12 . 0 12?50 . 12 -2 . 10 . 0 . 12 12?75
+  set wave saw
+  set transpose -15st
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.6
+  set release 80ms
+  gate 40%
+
+voice chords analog-voice level -15dB
+  A motif chop
+  B 0 0?50 0 . . 3 . 0 3?50 . 7 . 0 . 3 7?50
+  set wave-1 saw
+  set wave-2 square
+  set octave-1 A3
+  set octave-2 E4
+  set mix-2 0.5
+  set unison 4
+  set detune 15ct
+  set resonance 0.15
+  set env-depth 0.2
+  set filter-attack 1ms
+  set filter-decay 250ms
+  set filter-sustain 0.2
+  set amp-attack 2ms
+  set amp-decay 120ms
+  set amp-sustain 0.2
+  set amp-release 80ms
+  gate 50%
+  snapshot soft amp-release 1200ms amp-decay 300ms amp-sustain 0.4
+  snapshot tight amp-release 80ms amp-decay 120ms amp-sustain 0.2
+
+macro m1 chords.cutoff 300Hz..18kHz bass.tone 200Hz..8kHz
+macro m2 space.echo 0%..35%
+
+bank groove chords B
+bank groove2 chords B
+bank groove3 chords B
+bank open chords B
+bank open2 chords B
+bank open2 bass B
+bank open2 kick B
+bank open2 hat B
+
+bus glue threshold -16dB
+bus glue ratio 3
+bus glue attack 20ms
+bus glue release 200ms
+bus glue trim -1dB
+
+bus space feedback 35%
+bus space tone 5kHz
+bus space room 15%
+bus space decay 2.5s
+bus space damp 5kHz
+bus space width 80%
+bus space predelay 15ms

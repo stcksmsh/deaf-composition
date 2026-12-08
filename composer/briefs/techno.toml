@@ -1,0 +1,11 @@
+# Owner-approved style row 1 (2026-12-07).
+id = "techno"
+tempo_bpm = 132
+key = "F minor"
+constraints = [
+  "four-on-the-floor kick",
+  "offbeat hats",
+  "rolling 16th bass",
+  "motif as a short stab",
+  "long macro filter builds",
+]

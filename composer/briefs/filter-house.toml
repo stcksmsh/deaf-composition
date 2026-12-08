@@ -1,0 +1,10 @@
+# Owner-approved style row 2 (2026-12-07).
+id = "filter-house"
+tempo_bpm = 124
+key = "A minor"
+constraints = [
+  "chopped chord loop under a slow low-pass sweep on a macro",
+  "octave bass",
+  "claps on 2 and 4",
+  "a section where the filter opens fully",
+]

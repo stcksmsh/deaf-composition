@@ -1,0 +1,46 @@
+{
+  "brief": "electro-acid",
+  "seed": 3,
+  "run_id": "phase1-first/electro-acid/3",
+  "repaired": false,
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "outcome": "first_try",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [
+    {
+      "bar": 1,
+      "duration_bars": 15,
+      "strength": 1.0,
+      "type": "freeze"
+    }
+  ],
+  "critic_counts": {
+    "freeze": 1,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 3,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/electro-acid/3/first/mix.wav",
+  "mix_sha256": "abb139e84a9529e5b30dacfb05c1a0ed849ffe6216f457c23449395289bd5619",
+  "render": {
+    "events_applied": {
+      "cue": 11,
+      "macro": 9,
+      "morph": 2
+    },
+    "frames": 12496271,
+    "realtime_factor": 16.20690263587482,
+    "render_seconds": 16.063462897,
+    "seconds": 260.33897916666666,
+    "sections": 6,
+    "seed": 3,
+    "warnings": []
+  }
+}

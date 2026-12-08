@@ -1,0 +1,9 @@
+# Owner-approved style row 3 (2026-12-07).
+id = "electro-acid"
+tempo_bpm = 118
+key = "E Phrygian"
+constraints = [
+  "distorted saw bass with an accent pattern",
+  "resonant acid line using per-step probability",
+  "hard, loud drum kit",
+]

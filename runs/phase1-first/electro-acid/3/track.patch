@@ -1,0 +1,94 @@
+# electro-acid: 118 bpm, E Phrygian
+track electro-acid
+tempo 118
+
+motif acid 0 0?75 12 . 1 0?50 3 . 0 7?60 . 13?40 0 . 10?70 1
+
+voice kick drum-kit level 0dB row kick
+  A x . . . x . . . x . . . x . . .
+  B x . . . x . . . x . . . x . . x
+  set kick-tune 48Hz
+  set kick-decay 380ms
+  set kick-drive 24dB
+
+voice snare drum-kit level 0dB row snare
+  A . . . . x . . . . . . . x . . .
+  B . . . . x . . . . . . . x . . x?50
+  set snare-decay 180ms
+  set snare-level +6dB
+
+voice chat drum-kit level -3dB row chat
+  A . . x . . . x . . . x . . . x .
+  B x?75 x?75 x x?75 x?75 x?75 x x?75 x?75 x?75 x x?75 x?75 x?75 x x?75
+  set hat-level +3dB
+  set bus-tone 9kHz
+
+voice bass analog-voice level -3dB
+  A 0 . 0 12 . 0 1 . 0 . 0 12 . 0 . 1
+  B 0 12 0 . 12 0 1 . 0 12 0 12 . 0 13 1
+  set wave-1 saw
+  set wave-2 saw
+  set octave-1 E1
+  set octave-2 E1
+  set mix-2 0.5
+  set unison 2
+  set detune 12ct
+  set cutoff 600Hz
+  set resonance 0.35
+  set env-depth 0.5
+  set filter-attack 1ms
+  set filter-decay 140ms
+  set filter-sustain 0
+  set amp-attack 2ms
+  set amp-decay 120ms
+  set amp-sustain 0.8
+  set amp-release 60ms
+  set level -6dB
+  gate 60%
+
+voice acid analog-voice level -4dB
+  A motif acid
+  set wave-1 saw
+  set octave-1 E2
+  set mix-2 0
+  set unison 1
+  set drive 9dB
+  set resonance 0.8
+  set env-depth 0.7
+  set filter-attack 1ms
+  set filter-decay 120ms
+  set filter-sustain 0
+  set amp-attack 1ms
+  set amp-decay 150ms
+  set amp-sustain 0.6
+  set amp-release 40ms
+  set level -8dB
+  gate 45%
+  snapshot squelch resonance 0.92 filter-decay 260ms
+  snapshot base resonance 0.8 filter-decay 120ms
+
+macro m1 acid.cutoff 350Hz..5kHz
+macro m2 bass.drive 12dB..32dB
+macro m3 space.echo 0%..60%
+
+bank drop kick B
+bank drop snare B
+bank drop2 kick B
+bank drop2 snare B
+bank drop2 chat B
+bank drop2 bass B
+
+bus glue threshold -14dB
+bus glue ratio 4
+bus glue attack 10ms
+bus glue release 150ms
+bus glue trim -6dB
+
+bus space time 381ms
+bus space feedback 40%
+bus space tone 4kHz
+bus space room 18%
+bus space decay 2.5s
+bus space damp 5kHz
+bus space width 80%
+bus space predelay 20ms

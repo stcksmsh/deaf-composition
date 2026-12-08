@@ -1,0 +1,113 @@
+{
+  "id": "techno",
+  "run_id": "phase1-first/techno",
+  "row": {
+    "id": "techno",
+    "tempo_bpm": 132,
+    "key": "F minor",
+    "constraints": [
+      "four-on-the-floor kick",
+      "offbeat hats",
+      "rolling 16th bass",
+      "motif as a short stab",
+      "long macro filter builds"
+    ]
+  },
+  "tempo_bpm": 132,
+  "key": "F minor",
+  "root": "F",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 16,
+      "plan": "kick and hat from bar 0. m1 (bass and stab cutoff) rests closed at 0.1. From bar 8, m1 ramps 0.1->0.35 over 8 bars exp, ending on bar 16."
+    },
+    {
+      "name": "build",
+      "bars": 16,
+      "plan": "Bass enters on bar 16 with its rolling 16ths, filter still mostly closed. Stab enters on bar 20 playing the motif. Long filter build: m1 ramps 0.35->0.8 over 16 bars exp, bars 16-31, ending on bar 32."
+    },
+    {
+      "name": "drop",
+      "bars": 32,
+      "plan": "Clap enters on bar 32 on beats 2 and 4. Full groove: kick, hat, bass, clap, stab. m2 (space echo on the stab) ramps 0.0->0.5 over 8 bars lin from bar 40. From bar 56, m1 ramps 0.8->0.3 over 8 bars log, closing the filter into the break on bar 64."
+    },
+    {
+      "name": "break",
+      "bars": 16,
+      "plan": "Only pad and stab sound; kick, hat, bass and clap leave on bar 64. Pad morphs to its 'wide' snapshot over 16 beats from bar 64. From bar 72, m3 (pad cutoff) ramps 0.2->0.9 over 8 bars exp, ending on bar 80."
+    },
+    {
+      "name": "build2",
+      "bars": 16,
+      "plan": "Kick and hat return on bar 80, bass on bar 84. Second long filter build: m1 ramps 0.3->1.0 over 16 bars exp, bars 80-95, ending on bar 96. Pad leaves on bar 88."
+    },
+    {
+      "name": "drop2",
+      "bars": 32,
+      "plan": "Clap returns on bar 96; peak groove with kick, hat, bass, clap and stab at full cutoff. Stab morphs to its 'open' snapshot over 16 beats from bar 104. From bar 104, m1 ramps 1.0->0.4 over 8 bars lin. From bar 120, m2 ramps 0.5->0.0 over 8 bars lin, ending on bar 128."
+    },
+    {
+      "name": "outro",
+      "bars": 16,
+      "plan": "Bass, clap and stab leave in stages: stab on bar 122, clap on bar 125, bass on bar 128. Kick and hat play out. From bar 136, m1 ramps 0.4->0.0 over 8 bars lin to the end at bar 144."
+    }
+  ],
+  "motif": {
+    "name": "stab",
+    "steps": "0 . . 0 . . 3 . . . 7 . . -2?50 . .",
+    "voice": "stab"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "Four-on-the-floor, a hit on every quarter note: x . . . x . . . x . . . x . . . at 1/16; kick-tune 44Hz, kick-decay 380ms."
+    },
+    {
+      "voice": "hat",
+      "composite": "drum-kit",
+      "row": "chat",
+      "part": "Closed hat on the offbeat 8ths only: . . x . . . x . . . x . . . x . at 1/16. Bank B adds ghost 16ths: . . x . . . x x?50 . . x . . . x x?25."
+    },
+    {
+      "voice": "clap",
+      "composite": "drum-kit",
+      "row": "clap",
+      "part": "Clap on beats 2 and 4: . . . . x . . . . . . . x . . . at 1/16; drop sections only."
+    },
+    {
+      "voice": "bass",
+      "composite": "analog-voice",
+      "part": "Rolling 16th bass on F1, saw wave, short amp decay, leaving the kick's downbeats empty: . 0 0 0 . 0 0 0 . 0 0 0 . 0 3 0 at 1/16. Cutoff on macro m1, resonance 0.35."
+    },
+    {
+      "voice": "stab",
+      "composite": "analog-voice",
+      "part": "Short chord-stab voice on F3, plays the motif at 1/16. Saw plus square, gate 20%, amp decay 120ms, sustain 0. Cutoff on macro m1. Snapshot 'open': higher cutoff and longer decay."
+    },
+    {
+      "voice": "pad",
+      "composite": "sequenced-part",
+      "part": "Sustained F minor root held across the break: 0 . . . . . . . 3 . . . . . . . at 1/4 rate, slow attack 800ms, release 2s. Tone on macro m3. Snapshot 'wide': more unison and detune."
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "bass cutoff 120Hz..3kHz, stab cutoff 300Hz..8kHz",
+      "use": "Long filter builds: 16 bars into the drop (16-32) and 16 bars into drop2 (80-96). Closes over 8 bars into the break and the outro."
+    },
+    {
+      "macro": "m2",
+      "target": "space echo 0%..45%",
+      "use": "Delay throws on the stab during the drops; pulled back out before the outro."
+    },
+    {
+      "macro": "m3",
+      "target": "pad tone 400Hz..6kHz",
+      "use": "8-bar opening of the pad through the break, preparing the return of the groove at bar 80."
+    }
+  ]
+}

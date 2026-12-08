@@ -1,0 +1,55 @@
+{
+  "brief": "techno",
+  "seed": 5,
+  "run_id": "phase1-first/techno/5",
+  "repaired": true,
+  "first": {
+    "stage": "meta",
+    "errors": [
+      "track.cue: line 27, field 'start_bar': overlap: section starts at bar 112, the previous one ends at 128 [S06]",
+      "track.cue: line 27, field 'bars': sections end at bar 128, the track has 144 bars [S06]"
+    ]
+  },
+  "outcome": "after_repair",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [
+    {
+      "bar": 2,
+      "duration_bars": 14,
+      "strength": 1.0,
+      "type": "freeze"
+    },
+    {
+      "bar": 129,
+      "duration_bars": 14,
+      "strength": 1.0,
+      "type": "freeze"
+    }
+  ],
+  "critic_counts": {
+    "freeze": 2,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 5,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/techno/5/repair/mix.wav",
+  "mix_sha256": "6253a26db7de2eb05b6051ccc2377aa256cdc5d16e1bfd789c6dbc35009932c4",
+  "render": {
+    "events_applied": {
+      "cue": 12,
+      "macro": 10,
+      "morph": 2
+    },
+    "frames": 12567273,
+    "realtime_factor": 17.64284048690947,
+    "render_seconds": 14.839911277,
+    "seconds": 261.8181875,
+    "sections": 7,
+    "seed": 5,
+    "warnings": []
+  }
+}

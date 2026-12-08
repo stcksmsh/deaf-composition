@@ -1,0 +1,11 @@
+# Owner-approved style row 4 (2026-12-07).
+id = "ambient-pulse"
+tempo_bpm = 80
+key = "D Dorian"
+constraints = [
+  "no kick",
+  "soft pulse",
+  "pads morphing between snapshots",
+  "a bell motif",
+  "slow sub",
+]

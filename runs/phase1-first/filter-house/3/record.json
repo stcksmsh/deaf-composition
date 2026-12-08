@@ -1,0 +1,39 @@
+{
+  "brief": "filter-house",
+  "seed": 3,
+  "run_id": "phase1-first/filter-house/3",
+  "repaired": false,
+  "first": {
+    "stage": "done",
+    "errors": []
+  },
+  "outcome": "first_try",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [],
+  "critic_counts": {
+    "freeze": 0,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 3,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/filter-house/3/first/mix.wav",
+  "mix_sha256": "19be6f83297ef35331e2b31a55f3a9a4c5c2af84290491653328d8bac4d3b322",
+  "render": {
+    "events_applied": {
+      "cue": 12,
+      "macro": 9,
+      "morph": 2
+    },
+    "frames": 11891613,
+    "realtime_factor": 21.822384596378814,
+    "render_seconds": 11.352651971,
+    "seconds": 247.7419375,
+    "sections": 6,
+    "seed": 3,
+    "warnings": []
+  }
+}

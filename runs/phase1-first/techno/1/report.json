@@ -1,0 +1,32 @@
+{
+  "gate": {
+    "pass": true,
+    "failures": [],
+    "failures_not_shown": 0
+  },
+  "bars": 144,
+  "counts": {
+    "freeze": 2,
+    "dropout": 0,
+    "jump": 0
+  },
+  "freeze_bars": 27,
+  "notes": [],
+  "notes_not_shown": 0,
+  "events": [
+    {
+      "type": "freeze",
+      "bar": 2,
+      "duration_bars": 14,
+      "strength": 1.0
+    },
+    {
+      "type": "freeze",
+      "bar": 130,
+      "duration_bars": 13,
+      "strength": 1.0
+    }
+  ],
+  "events_not_shown": 0,
+  "freeze_note": "freeze = N bars without change; intended or not is your call."
+}

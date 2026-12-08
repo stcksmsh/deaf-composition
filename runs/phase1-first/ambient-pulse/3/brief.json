@@ -1,0 +1,95 @@
+{
+  "id": "ambient-pulse",
+  "run_id": "phase1-first/ambient-pulse",
+  "row": {
+    "id": "ambient-pulse",
+    "tempo_bpm": 80,
+    "key": "D Dorian",
+    "constraints": [
+      "no kick",
+      "soft pulse",
+      "pads morphing between snapshots",
+      "a bell motif",
+      "slow sub"
+    ]
+  },
+  "tempo_bpm": 80,
+  "key": "D Dorian",
+  "root": "D",
+  "sections": [
+    {
+      "name": "dawn",
+      "bars": 16,
+      "plan": "drone alone on bank A from bar 0. From bar 12, pad morph to snapshot 'warm' over 16 beats as the lead-in to bar 16."
+    },
+    {
+      "name": "swell",
+      "bars": 32,
+      "plan": "pulse enters at bar 16 and pad at bar 24. m1 (pad cutoff) ramps 0.2->0.6 over 16 bars from bar 32 so the morph is heard opening. m3 (pulse tone) ramps 0.0->0.4 over 8 bars from bar 40 into bar 48."
+    },
+    {
+      "name": "bloom",
+      "bars": 32,
+      "plan": "bell enters at bar 48 playing the motif. At bar 52, pad morph to snapshot 'glass' over 16 beats. sub enters at bar 56 on 1/2-note steps. m2 (space room and echo) ramps 0.0->0.5 over 16 bars from bar 60. At bar 72, pad morph to snapshot 'dark' over 16 beats. bell switches to bank B, the motif with probability rests, from bar 64."
+    },
+    {
+      "name": "hush",
+      "bars": 16,
+      "plan": "staged thinning: bell exits at bar 74, sub exits at bar 77, pulse exits at bar 80. m1 ramps 0.6->0.3 over 12 bars from bar 80. pad holds snapshot 'dark' over the drone."
+    },
+    {
+      "name": "fade",
+      "bars": 16,
+      "plan": "hard cut at bar 96 to drone alone with the space tail. drone morph to snapshot 'warm' over 16 beats from bar 100. m2 ramps 0.5->0.2 over 8 bars from bar 104."
+    }
+  ],
+  "motif": {
+    "name": "bellmotif",
+    "steps": "0 . 7 . 10 . 9 . 12 . . 5?50 . 3 . .",
+    "voice": "bell"
+  },
+  "roster": [
+    {
+      "voice": "drone",
+      "composite": "analog-voice",
+      "part": "Held D2 root, one note per 16-step bar: '0 . . . . . . . . . . . . . . .'. Saw plus a sine second oscillator a fifth up, amp-attack 3s, amp-release 4s, low cutoff. Snapshot 'warm' raises cutoff and mix-2."
+    },
+    {
+      "voice": "pad",
+      "composite": "analog-voice",
+      "part": "Dorian chord tones at rate 1/2: '0 . 3 . 7 . 9 .', and bank B '-2 . 2 . 5 . 9 .'. Unison 6, detune 20ct, amp-attack 2s, amp-release 3s. Morphs between snapshots 'warm' (low cutoff, triangle), 'glass' (high cutoff, resonance 0.4, square wave-2) and 'dark' (cutoff 400Hz, filter-sustain 0.2). Cutoff on m1."
+    },
+    {
+      "voice": "pulse",
+      "composite": "sequenced-part",
+      "part": "Soft pulse at rate 1/8 on D3: '0 . 0 . 0 . 0 . 0 . 0 . 0?50 . 7?50 .'. Sine wave, attack 15ms, decay 180ms, sustain 0, gate 30%, level -12dB, tone on m3."
+    },
+    {
+      "voice": "bell",
+      "composite": "sequenced-part",
+      "part": "The bell motif on D5 at rate 1/16. Bank A is the motif. Bank B is the motif with steps at 50-75% probability: '0 . 7?75 . 10 . 9?50 . 12 . . 5?50 . 3?75 . .'. Triangle wave, attack 1ms, decay 900ms, sustain 0, release 1.5s, tone 6kHz."
+    },
+    {
+      "voice": "sub",
+      "composite": "sequenced-part-sub",
+      "part": "Slow sub on D1 at rate 1/2: '0 . . . -2 . -5 .' (D, C, A). Sine wave, attack 400ms, release 1.2s, gate 90%, tone 200Hz."
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "pad cutoff",
+      "use": "opens 0.2->0.6 over 16 bars through the swell, closes 0.6->0.3 over 12 bars in the hush"
+    },
+    {
+      "macro": "m2",
+      "target": "space room and space echo",
+      "use": "widens 0.0->0.5 over 16 bars in the bloom, falls 0.5->0.2 over 8 bars in the fade"
+    },
+    {
+      "macro": "m3",
+      "target": "pulse tone",
+      "use": "brightens the pulse 0.0->0.4 over 8 bars as the lead-in to the bell entry at bar 48"
+    }
+  ]
+}

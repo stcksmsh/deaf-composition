@@ -1,0 +1,90 @@
+# Ambient pulse, 80 bpm, D Dorian. No kick; drone, snapshot-morphing pad, soft pulse, bell motif, slow sub.
+track ambient-pulse
+tempo 80
+
+motif bellmotif 0 . 7 . 10 . 9 . 12 . . 5?50 . 3 . .
+
+voice drone analog-voice level -9dB
+  A 0 . . . . . . . . . . . . . . .
+  set wave-1 saw
+  set octave-1 D2
+  set wave-2 sine
+  set octave-2 A2
+  set mix-2 0.3
+  set cutoff 250Hz
+  set resonance 0.1
+  set env-depth 0.1
+  set amp-attack 3s
+  set amp-decay 500ms
+  set amp-sustain 1
+  set amp-release 4s
+  gate 100%
+  snapshot warm cutoff 900Hz mix-2 0.6
+
+voice pad analog-voice level -12dB
+  A 0 . 3 . 7 . 9 .
+  B -2 . 2 . 5 . 9 .
+  set octave-1 D3
+  set octave-2 D4
+  set unison 6
+  set detune 20ct
+  set amp-attack 2s
+  set amp-decay 1s
+  set amp-sustain 0.8
+  set amp-release 3s
+  rate 1/2
+  gate 90%
+  snapshot warm wave-1 triangle wave-2 sine mix-2 0.3 resonance 0.1 filter-sustain 0.5 env-depth 0.2
+  snapshot glass wave-1 saw wave-2 square mix-2 0.45 resonance 0.4 filter-sustain 0.7 env-depth 0.5
+  snapshot dark wave-1 triangle wave-2 sine mix-2 0.2 resonance 0.15 filter-sustain 0.2 env-depth 0.1
+
+voice pulse sequenced-part level -12dB
+  A 0 . 0 . 0 . 0 . 0 . 0 . 0?50 . 7?50 .
+  set wave sine
+  set transpose -10st
+  set attack 15ms
+  set decay 180ms
+  set sustain 0
+  rate 1/8
+  gate 30%
+
+voice bell sequenced-part level -14dB
+  A motif bellmotif
+  B 0 . 7?75 . 10 . 9?50 . 12 . . 5?50 . 3?75 . .
+  set wave triangle
+  set transpose 14st
+  set attack 1ms
+  set decay 900ms
+  set sustain 0
+  set release 1.5s
+  set tone 6kHz
+  rate 1/16
+  gate 50%
+
+voice sub sequenced-part-sub level -10dB
+  A 0 . . . -2 . -5 .
+  set wave sine
+  set transpose -22st
+  set attack 400ms
+  set sustain 1
+  set release 1.2s
+  set tone 200Hz
+  rate 1/2
+  gate 90%
+
+macro m1 pad.cutoff 300Hz..6kHz
+macro m2 space.room 15%..70% space.echo 10%..60%
+macro m3 pulse.tone 500Hz..12kHz
+
+bank subbed_b bell B
+bank subbed_b pad B
+
+bus glue trim -3dB
+bus glue threshold -20dB
+bus glue ratio 2
+bus space feedback 45%
+bus space decay 9s
+bus space tone 5kHz
+bus space damp 4kHz
+bus space width 90%
+bus space predelay 40ms

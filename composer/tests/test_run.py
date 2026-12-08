@@ -1,0 +1,229 @@
+import json
+import subprocess
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from types import MappingProxyType
+
+import numpy as np
+
+from composer import run
+
+ROSTER = ["kick", "bass"]
+BRIEF = {"id": "techno", "tempo_bpm": 240, "roster": [{"voice": v} for v in ROSTER]}
+GOOD = "```patch\ntrack t\n```\n\n```cue\ntempo 240\n```\n"
+BAD = "```patch\ntrack t\nBAD\n```\n\n```cue\ntempo 240\n```\n"
+SR = 48000
+
+
+def write_tone(path, seconds=1.0, amp=0.3):
+    t = np.arange(int(SR * seconds)) / SR
+    x = (amp * np.sin(2 * np.pi * 220 * t) * 32767).astype("<i2")
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(x.tobytes())
+
+
+class FakeClient:
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    def call(self, **kw):
+        self.calls.append(kw)
+        return self.answers.pop(0)
+
+
+class FakeRunner:
+    """Stands in for the compilers and kabl-render: records each command, writes what the
+    real step would. A patch holding BAD fails to compile; render_timeout makes kabl-render
+    time out on the mix."""
+
+    def __init__(self, render_timeout=False):
+        self.cmds = []
+        self.render_timeout = render_timeout
+
+    def __call__(self, cmd, timeout=None):
+        self.cmds.append(cmd)
+        arg = {cmd[i]: cmd[i + 1] for i in range(len(cmd) - 1)}
+        ok = subprocess.CompletedProcess(cmd, 0, "ok\n", "")
+        if cmd[1:3] == ["-m", "composer.cuescore"] and cmd[3] == "meta":
+            Path(arg["--out"]).write_text(json.dumps({"roster": ROSTER}))
+        elif cmd[1:3] == ["-m", "composer.patch"]:
+            if "BAD" in Path(cmd[4]).read_text():
+                return subprocess.CompletedProcess(cmd, 1, "", f"{cmd[4]}: line 3: unknown statement 'BAD'\n")
+            for v in ROSTER:
+                (Path(arg["--out"]) / "stems" / v).mkdir(parents=True, exist_ok=True)
+            (Path(arg["--out"]) / "binding.json").write_text("{}")
+        elif cmd[1:3] == ["-m", "composer.cuescore"]:
+            Path(arg["--out"]).write_text(json.dumps(
+                {"tempo_bpm": 240, "meter": [4, 4], "total_bars": 1, "seed": 3}))
+        else:
+            if timeout != run.RENDER_TIMEOUT:
+                raise AssertionError("kabl-render must run with the render timeout")
+            if self.render_timeout and cmd[1].endswith("patch"):
+                raise subprocess.TimeoutExpired(cmd, timeout, stderr=b"still rendering")
+            write_tone(arg["--out"])
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"frames": SR, "seed": 3}) + "\n", "")
+        return ok
+
+    def stages(self):
+        out = []
+        for c in self.cmds:
+            if c[1:3] == ["-m", "composer.cuescore"]:
+                out.append(f"cuescore {c[3]}")
+            elif c[1:3] == ["-m", "composer.patch"]:
+                out.append("patch compile")
+            else:
+                out.append("render mix" if c[1].endswith("patch") else f"render {Path(c[1]).name}")
+        return out
+
+
+def fake_critic(_mix, _score, out):
+    ev = {"summary": {"bars": 1}, "notes": [],
+          "events": [{"type": "dropout", "bar": 0, "duration_bars": 1, "strength": 0.6}]}
+    Path(out).write_text(json.dumps(ev))
+    return ev
+
+
+class AttemptTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.runs, self.data = root / "runs", root / "data"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def go(self, answers, runner):
+        client = FakeClient(answers)
+        rec = run.attempt(client, BRIEF, 3, runs=self.runs, data=self.data, kabl_pin="/k", kabl_render="/kr",
+                          runner=runner, critic=fake_critic)
+        return client, rec
+
+    def test_pipeline_order_and_record(self):
+        runner = FakeRunner()
+        client, rec = self.go([GOOD], runner)
+        self.assertEqual(runner.stages()[:3], ["cuescore meta", "patch compile", "cuescore compile"])
+        self.assertEqual(sorted(runner.stages()[3:]), ["render bass", "render kick", "render mix"])
+        self.assertEqual([c["model"] for c in client.calls], [run.SONNET])
+        self.assertEqual(client.calls[0]["run_id"], "phase1-first/techno/3")
+        self.assertEqual(client.calls[0]["system"], run.system_block())
+        self.assertEqual(rec["outcome"], "first_try")
+        for k in ("brief", "seed", "run_id", "repaired", "first", "final", "outcome", "gate", "events",
+                  "critic_counts", "score_seed", "mix", "mix_sha256", "render"):
+            self.assertIn(k, rec)
+        self.assertEqual(rec["gate"], [])
+        self.assertEqual(rec["critic_counts"], {"freeze": 0, "dropout": 1, "jump": 0})
+        self.assertEqual(rec["render"], {"frames": SR, "seed": 3})
+        self.assertEqual(rec["mix_sha256"], run.sha256(rec["mix"]))
+        d = self.runs / "techno" / "3"
+        on_disk = json.loads((d / "record.json").read_text())
+        self.assertEqual(on_disk, rec)
+        for f in ("track.patch", "track.cue", "brief.json", "gate.json", "report.json", "report.txt"):
+            self.assertTrue((d / f).is_file(), f)
+        self.assertFalse((d / "pre-repair").exists())
+        self.assertFalse(any(p.name.startswith("stem-") for p in self.data.rglob("*.wav")))
+
+    def test_repair_runs_exactly_once(self):
+        runner = FakeRunner()
+        client, rec = self.go([BAD, GOOD], runner)
+        self.assertEqual([c["model"] for c in client.calls], [run.SONNET, run.HAIKU])
+        self.assertIn("track.patch: line 3: unknown statement 'BAD'", client.calls[1]["user"])
+        self.assertIn("BAD", client.calls[1]["user"])
+        self.assertEqual(rec["outcome"], "after_repair")
+        self.assertEqual(rec["first"]["stage"], "patch")
+        self.assertEqual(rec["final"]["errors"], [])
+        d = self.runs / "techno" / "3"
+        self.assertIn("BAD", (d / "pre-repair" / "track.patch").read_text())
+        self.assertNotIn("BAD", (d / "track.patch").read_text())
+        self.assertEqual(runner.stages().count("patch compile"), 2)
+
+    def test_failed_repair_is_recorded_as_failed(self):
+        client, rec = self.go([BAD, BAD], FakeRunner())
+        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(rec["outcome"], "failed")
+        self.assertEqual(rec["final"]["stage"], "patch")
+        self.assertEqual(rec["final"]["errors"], ["track.patch: line 3: unknown statement 'BAD'"])
+        self.assertIsNone(rec["gate"])
+        self.assertEqual(json.loads((self.runs / "techno" / "3" / "record.json").read_text())["outcome"], "failed")
+
+    def test_unparseable_answer_goes_to_repair(self):
+        runner = FakeRunner()
+        _, rec = self.go(["no blocks here", GOOD], runner)
+        self.assertEqual(rec["first"], {"stage": "parse", "errors": ["answer: no ```patch block and no ```cue block"]})
+        self.assertEqual(rec["outcome"], "after_repair")
+        self.assertEqual((self.runs / "techno" / "3" / "pre-repair" / "answer.txt").read_text(), "no blocks here")
+
+    def test_render_timeout_is_a_render_failure(self):
+        _, rec = self.go([GOOD, GOOD], FakeRunner(render_timeout=True))
+        self.assertEqual(rec["outcome"], "failed")
+        checks = [f["check"] for f in rec["gate"]]
+        self.assertIn("render_failure", checks)
+        self.assertTrue(any("timed out after 300 s: still rendering" in e for e in rec["final"]["errors"]))
+
+
+class BlocksTest(unittest.TestCase):
+    def test_two_blocks(self):
+        self.assertEqual(run.blocks(GOOD, ["patch", "cue"]), {"patch": "track t\n", "cue": "tempo 240\n"})
+
+    def test_duplicate_block_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "more than one ```cue"):
+            run.blocks(GOOD + "```cue\nx\n```", ["patch", "cue"])
+
+
+class BriefTest(unittest.TestCase):
+    ROW = MappingProxyType({"id": "techno", "tempo_bpm": 132})
+
+    def brief(self, **kw):
+        b = {"tempo_bpm": 132, "sections": [{"name": "a", "bars": 32}, {"name": "b", "bars": 64}],
+             "motif": {"steps": "0 . 3 . 7 . . . 0 . 3 . 7 . . ."},
+             "roster": [{"voice": "kick", "composite": "drum-kit", "row": "kick"},
+                        {"voice": "bass", "composite": "analog-voice"},
+                        {"voice": "stab", "composite": "sequenced-part"},
+                        {"voice": "hat", "composite": "drum-kit", "row": "chat"}]}
+        b.update(kw)
+        return b
+
+    def test_valid_brief(self):
+        self.assertEqual(run.check_brief(self.brief(), self.ROW), [])
+
+    def test_rule_breaks_are_reported(self):
+        errs = run.check_brief(self.brief(tempo_bpm=120, sections=[{"bars": 10}],
+                                          roster=[{"voice": "kick", "composite": "drum-kit"}]), self.ROW)
+        text = "\n".join(errs)
+        for want in ("tempo_bpm 120", "multiple of 4", "not 64..160", "4 to 6 voices"):
+            self.assertIn(want, text)
+
+
+class SummaryTest(unittest.TestCase):
+    def test_k3_and_cost_come_from_records_and_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs, ledger = Path(tmp) / "runs", Path(tmp) / "ledger.jsonl"
+            outcomes = ["first_try", "after_repair", "failed", "first_try"]
+            for seed, outcome in enumerate(outcomes, 1):
+                d = runs / "techno" / str(seed)
+                d.mkdir(parents=True)
+                rec = {"brief": "techno", "seed": seed, "run_id": run.attempt_run_id("techno", seed),
+                       "outcome": outcome, "final": {"stage": "gate", "errors": []},
+                       "gate": [] if outcome != "failed" else [{"check": "silent_mix", "detail": "x"}],
+                       "critic_counts": {"freeze": 1, "dropout": 0, "jump": 2}}
+                (d / "record.json").write_text(json.dumps(rec))
+            rows = [{"run_id": "phase1-first/techno", "usd": 0.5}] + [
+                {"run_id": run.attempt_run_id("techno", s), "usd": 0.1 * s} for s in (1, 2, 3, 4)] + [
+                {"run_id": "elsewhere", "usd": 9.0}]
+            ledger.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            text = run.summary(runs, ledger)
+        self.assertIn("K3 (compile, validate and pass the hard gate after at most 1 repair): 3 of 4 (75 %)", text)
+        self.assertIn("FAIL", text)
+        # costs 0.2, 0.3, 0.4, 0.5 (a fifth of the brief's 0.5 each): median 0.35
+        self.assertIn("Median cost per attempt: $0.3500", text)
+        self.assertIn("Slice spend (every ledger line of a `phase1-first/` run id): $1.5000", text)
+        self.assertIn("| techno | 3 | failed | silent_mix | 1 | 0 | 2 | - | 0.4000 |", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

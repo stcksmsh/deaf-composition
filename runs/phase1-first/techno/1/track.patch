@@ -1,0 +1,102 @@
+track techno
+tempo 132
+
+motif stab 0 . . 0 . . 3 . . . 7 . . -2?50 . .
+
+voice kick drum-kit level -9dB row kick
+  A x . . . x . . . x . . . x . . .
+  B x . . . x . . . x . . . x . . x?25
+  set kick-tune 44Hz
+  set kick-decay 380ms
+  set kick-drive 8dB
+
+voice hat drum-kit level -17dB row chat
+  A . . x . . . x . . . x . . . x .
+  B . . x . . . x x?50 . . x . . . x x?25
+  set hat-level 0dB
+
+voice clap drum-kit level -15dB row clap
+  A . . . . x . . . . . . . x . . .
+  B . . . . x . . . . . . . x . . x?25
+
+voice bass analog-voice level -11dB
+  A . 0 0 0 . 0 0 0 . 0 0 0 . 0 3 0
+  B . 0 0?75 0 . 0 0 0?50 . 0 0 0 . 3 0?50 7?25
+  set wave-1 saw
+  set octave-1 F1
+  set wave-2 sine
+  set octave-2 F1
+  set mix-2 0.3
+  set unison 1
+  set drive 6dB
+  set resonance 0.35
+  set filter-attack 1ms
+  set filter-decay 150ms
+  set filter-sustain 0
+  set env-depth 0.3
+  set amp-attack 1ms
+  set amp-decay 110ms
+  set amp-sustain 0.2
+  set amp-release 60ms
+  gate 55%
+
+voice stab analog-voice level -15dB
+  A motif stab
+  B . . 0 . . 0 . . 3 . . . 7?75 . 0?50 .
+  set wave-1 saw
+  set octave-1 F3
+  set wave-2 square
+  set octave-2 F3
+  set mix-2 0.5
+  set unison 2
+  set detune 12ct
+  set resonance 0.2
+  set filter-attack 1ms
+  set filter-decay 180ms
+  set filter-sustain 0
+  set env-depth 0.3
+  set amp-attack 1ms
+  set amp-decay 120ms
+  set amp-sustain 0
+  set amp-release 120ms
+  gate 20%
+  snapshot open amp-decay 300ms amp-release 300ms filter-decay 400ms env-depth 0.7
+
+voice pad sequenced-part level -17dB
+  A 0 . . . . . . . 3 . . . . . . .
+  set wave saw
+  set transpose -7st
+  set unison 2
+  set detune 8ct
+  set attack 800ms
+  set decay 600ms
+  set sustain 0.8
+  set release 2s
+  rate 1/4
+  gate 90%
+  snapshot wide unison 6 detune 35ct
+
+macro m1 bass.cutoff 120Hz..3kHz stab.cutoff 300Hz..8kHz
+macro m2 space.echo 0%..45%
+macro m3 pad.tone 400Hz..6kHz
+
+bank full hat B
+bank peak kick B
+bank peak hat B
+bank peak clap B
+bank peak bass B
+bank peak stab B
+
+bus glue trim -3dB
+bus glue threshold -18dB
+bus glue ratio 3
+bus glue attack 20ms
+bus glue release 120ms
+bus space time 341ms
+bus space feedback 40%
+bus space tone 5kHz
+bus space room 20%
+bus space decay 2.5s
+bus space damp 6kHz
+bus space width 80%
+bus space predelay 20ms

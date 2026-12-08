@@ -1,0 +1,41 @@
+{
+  "brief": "filter-house",
+  "seed": 1,
+  "run_id": "phase1-first/filter-house/1",
+  "repaired": true,
+  "first": {
+    "stage": "patch",
+    "errors": [
+      "track.patch: line 14, field 'A': 15 steps; a pattern has 8 or 16 steps"
+    ]
+  },
+  "outcome": "after_repair",
+  "final": {
+    "stage": "done",
+    "errors": []
+  },
+  "gate": [],
+  "events": [],
+  "critic_counts": {
+    "freeze": 0,
+    "dropout": 0,
+    "jump": 0
+  },
+  "score_seed": 1,
+  "mix": "/secondary/deaf-composition-data/runs/phase1-first/filter-house/1/repair/mix.wav",
+  "mix_sha256": "9816fa3a3094ac1579637c81c844f5083680c387fc69680eff1adbd81d95d50b",
+  "render": {
+    "events_applied": {
+      "cue": 12,
+      "macro": 11,
+      "morph": 2
+    },
+    "frames": 11891613,
+    "realtime_factor": 25.860806391744752,
+    "render_seconds": 9.579822599,
+    "seconds": 247.7419375,
+    "sections": 6,
+    "seed": 1,
+    "warnings": []
+  }
+}
