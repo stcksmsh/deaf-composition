@@ -121,5 +121,17 @@ data, commit and the weights' sha256, checked on load). `--train-k2` made it and
 refuses to overwrite; `--train-k2 --k2-dir <dir>` retrains elsewhere, and the same
 seed gives the same sha256.
 
+With `--score`, `events.json` also holds `features` (`critic-features/1`, from
+`critic/features.py`). These are the mix's loudness, peaks, bands, centroid, width,
+onsets and spectral change per section and per 4 bars. With `--stems DIR` (one WAV per
+voice, `<voice>.wav` or `stem-<voice>.wav`), they also hold per-voice loudness, band
+shares, kick ducking, and entries and exits. `docs/critic-report.md` describes every
+number. `features.py` also runs on its own:
+
+```sh
+$V/bin/python critic/features.py mix.wav --score score.json [--stems DIR] --out features.json
+$V/bin/python -m unittest critic/tests/test_features.py
+```
+
 The composer calls this through a subprocess in this venv (`composer/report.py`
 `run_critic`), never by import.
