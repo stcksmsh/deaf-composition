@@ -621,6 +621,22 @@ class Automation(unittest.TestCase):
         self.assertIsNone(binding["macro"])
 
 
+class GlueTone(unittest.TestCase):
+    def tone(self, text):
+        (p, stems, _, _), diags = build(text)
+        self.assertEqual(diags, [])
+        glue = next(c for c in p.composites.values() if c["name"] == "Glue Bus")
+        ref = next(e["target"] for e in glue["controls"].values() if e["label"] == "Tone")
+        _, mid, param = kabl.ref_id(ref)
+        return [x.modules[mid]["params"][param] for x in [p, *stems.values()]]
+
+    def test_open_unless_the_patch_sets_it(self):
+        self.assertEqual(self.tone(mini()), [20000.0] * 3)
+        self.assertEqual(self.tone(mini() + "bus glue tone 8kHz\n"), [8000.0] * 3)
+        self.assertEqual(self.tone(mini().replace("macro m1 bass.drive 0dB..12dB", "macro m1 glue.tone 1kHz..4kHz")),
+                         [1000.0] * 3)
+
+
 class MacroTargets(unittest.TestCase):
     def test_a_macro_drives_up_to_16_params(self):
         def macro(n):

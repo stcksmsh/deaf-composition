@@ -10,6 +10,9 @@ from .parse import Diag, parse
 
 VOICE_COMPOSITES = ("analog-voice", "drum-kit", "sequenced-part", "sequenced-part-sub")
 BUSES = {"glue": "glue-bus", "space": "space", "sum": "stereo-sum"}
+# glue-bus's factory Tone is a 4-pole lowpass at 1600 Hz across the whole mix, which buried
+# every hat in Phase 1. A patch that does not set `bus glue tone` gets it fully open.
+GLUE_TONE_HZ = 20000.0
 DRUM_ROWS = ("kick", "snare", "clap", "chat", "ohat", "tom", "perc1", "perc2")
 DRUM_CHANCES = (100, 75, 50, 25)  # drum.grid's CHANCE table, by code index
 RATES = {"1/16": 1, "1/8": 2, "1/4": 4, "1/2": 8}  # clock.div of the 16th-note clock
@@ -682,6 +685,11 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
         macro_meta[mk] = entries
     for v, b in built:
         c.mirror_gate(b)
+    if "glue" in bus:
+        ref = bus["glue"][2]["tone"][1]["target"]
+        if kabl.ref_id(ref) not in c.owner:
+            _, mid, param = kabl.ref_id(ref)
+            p.modules[mid]["params"][param] = GLUE_TONE_HZ
 
     # ---- roster and cues ---------------------------------------------------------------
     roster_line, roster = meta_lines(meta_text, "roster")
@@ -733,7 +741,7 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
     for v, b in built:
         for snap in p.composites.get(b.composite, {}).get("snapshots", []):
             snap["clock"] = clock
-    lanes = automate(c, voices, built, meta, snap_targets, bus_y)
+    lanes = automate(c, voices, meta, snap_targets, bus_y)
 
     if diags:
         diags.sort()
@@ -772,7 +780,7 @@ def compile_source(text, meta_text, kabl_dir, kabl_commit, diags):
     return p, stems, binding, patch_meta
 
 
-def automate(c, voices, built, meta, snap_targets, y):
+def automate(c, voices, meta, snap_targets, y):
     """Give every voice the cue score ramps a lane macro: output m1 routed to its mixer level
     (fade), m2 to its tone control (tone). A fade scales the voice's level, 0 silent to 1 its
     `level`; a tone ramp sweeps the control's whole knob travel. Each knob rests at the

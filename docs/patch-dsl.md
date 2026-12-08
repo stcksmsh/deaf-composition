@@ -99,6 +99,11 @@ the `glue-bus`, `space` and `stereo-sum` composites in series, then `out`. The c
 every sequencer (through a `clock.div` per rate), the `space` delay's sync, and the `cues`
 module, whose cues follow the score: one cue per score cue, labelled with its name.
 
+The glue bus's `tone` is a 4-pole lowpass on the whole mix. Its factory value, 1600 Hz,
+dulls everything above it, so the compiler opens it to 20kHz unless a `bus glue tone`
+line or a macro sets it. Every stem passes through the same glue bus, so stems get the
+same default. Example: `bus glue tone 8kHz` darkens the mix on purpose.
+
 Level fades and tone moves are written in the cue score (`fade` and `tone`), not here, and
 spend none of `m1`..`m8`. For each voice the score ramps, the compiler adds a `macro`
 module after every other module: its `m1` drives the voice's mixer level, which then rests
