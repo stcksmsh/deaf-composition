@@ -132,6 +132,17 @@ class GateTest(unittest.TestCase):
         y, _ = gate.read_wav(p)
         self.assertAlmostEqual(float(np.max(np.abs(y))), 0.5, places=3)
 
+    def test_zero_bit_wav_is_a_render_failure(self):
+        mix, stems = self.render()
+        fmt = struct.pack("<HHIIHH", 3, 2, SR, 0, 0, 0)
+        body = np.zeros(16, np.float32).tobytes()
+        mix.write_bytes(b"RIFF" + struct.pack("<I", 4 + 8 + len(fmt) + 8 + len(body)) + b"WAVE"
+                        + b"fmt " + struct.pack("<I", len(fmt)) + fmt
+                        + b"data" + struct.pack("<I", len(body)) + body)
+        f = gate.check(mix, stems, SCORE, ROSTER)
+        self.assertEqual(self.checks(f), ["render_failure"])
+        self.assertIn("0 bits", f[0]["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -107,7 +107,18 @@ class ScoreTrackTest(unittest.TestCase):
         s.write_text(json.dumps({"tempo_bpm": BPM, "meter": [4, 4], "total_bars": 8}))
         out = self.dir / "events.json"
         st.main([str(p), "--score", str(s), "--out", str(out)])
-        self.assertEqual(json.loads(out.read_text())["schema"], "critic-events/1")
+        res = json.loads(out.read_text())
+        self.assertEqual(res["schema"], "critic-events/1")
+        self.assertEqual(res["features"]["schema"], "critic-features/1")
+        self.assertEqual(len(res["features"]["mix"]["blocks"]), 2)
+        self.assertIsNone(res["features"]["stems"])
+        stems = self.dir / "stems"
+        stems.mkdir()
+        sf.write(stems / "stem-kick.wav", music(8, seed=2), SR, subtype="FLOAT")
+        st.main([str(p), "--score", str(s), "--stems", str(stems), "--out", str(out)])
+        self.assertEqual(json.loads(out.read_text())["features"]["stems"]["voices"], ["kick"])
+        with self.assertRaises(SystemExit):
+            st.main([str(p), "--beats", str(s), "--stems", str(stems), "--out", str(out)])
 
 
 if __name__ == "__main__":
