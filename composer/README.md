@@ -39,6 +39,14 @@ source are in `composer/pricing.py`.
   least 512 tokens on these models to be cached. No retries: a failed call still
   writes a line (with the usage the error reported, if any) and re-raises.
 
+## Mix and master
+
+`composer.run` renders each voice as a stem, then `composer/mix` mixes and masters the
+stems in headless REAPER (`xvfb-run -a reaper -renderproject`) to -14 LUFS under a
+-1 dBTP ceiling; the gate and the critic judge that mastered mix. The spec format, the
+default spec and how to render by hand are in [docs/mix.md](../docs/mix.md). The mix tests
+render with the real REAPER, so `reaper` and `xvfb-run` must be on `PATH`.
+
 ## Known limits
 
 - The budget check and the ledger append are not atomic across processes: concurrent callers can overshoot by their in-flight calls.

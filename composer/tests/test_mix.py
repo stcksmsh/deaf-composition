@@ -1,0 +1,199 @@
+"""composer.mix: spec checks without REAPER, then real headless REAPER renders of synthetic stems."""
+import hashlib
+import json
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from composer import export, mix
+from composer.gate import read_wav, true_peak_dbtp
+
+SR = 48000
+KICK_EVERY = 1.0  # s; the bass has released fully before the next kick
+
+
+def write_stem(path, x):
+    """A 48 kHz stereo float32 WAV, the format kabl-render writes stems in."""
+    data = np.stack([x, x], 1).astype("<f4").tobytes()
+    body = (b"WAVE" + b"fmt " + struct.pack("<IHHIIHH", 16, 3, 2, SR, SR * 8, 8, 32)
+            + b"data" + struct.pack("<I", len(data)) + data)
+    Path(path).write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+
+
+def kick(seconds, amp=0.8):
+    x = np.zeros(int(SR * seconds))
+    t = np.arange(int(0.2 * SR)) / SR
+    hit = amp * np.sin(2 * np.pi * (50 * t + 100 / 30 * (1 - np.exp(-t * 30)))) * np.exp(-t * 15)
+    for k in range(int(seconds / KICK_EVERY)):
+        s = int(k * KICK_EVERY * SR)
+        x[s:s + len(hit)] = hit
+    return x
+
+
+def sine(seconds, hz=110.0, amp=0.3):
+    return amp * np.sin(2 * np.pi * hz * np.arange(int(SR * seconds)) / SR)
+
+
+def rms_db(x):
+    return 10 * np.log10(np.mean(x ** 2) + 1e-20)
+
+
+class SpecTest(unittest.TestCase):
+    def test_defaults_fill_and_absent_voices_are_neutral(self):
+        s = mix.check_spec({}, ["kick", "bass"])
+        self.assertEqual(s["key"], "kick")
+        self.assertEqual(s["voices"]["bass"]["level_db"], 0.0)
+        self.assertIsNone(s["voices"]["bass"]["duck"])
+        self.assertEqual(s["master"]["target_lufs"], -14.0)
+        self.assertEqual(s["master"]["ceiling_dbtp"], -1.0)
+
+    def test_rejects_bad_specs(self):
+        bad = [{"voices": {"bass": {"level": 1}}},                       # unknown key
+               {"voices": {"pad": {}}},                                  # no such stem
+               {"voices": {"bass": {"pan": True}}},                      # bool is not a number
+               {"voices": {"bass": {"pan": 2}}},                         # out of range
+               {"voices": {"bass": {"eq": [{"type": "notch", "freq_hz": 100, "gain_db": 0}]}}},
+               {"voices": {"bass": {"sends": {"verb": -6}}}},            # send to a missing bus
+               {"buses": {"bass": {}}},                                  # bus named like a voice
+               {"master": {"ceiling_dbtp": 1}}]
+        for spec in bad:
+            with self.subTest(spec=spec), self.assertRaises(mix.SpecError):
+                mix.check_spec(spec, ["kick", "bass"])
+
+    def test_default_spec_ducks_pitched_voices_under_the_kick(self):
+        spec = mix.default_spec({"kick": "drum-kit", "hats": "drum-kit", "bass": "sequenced-part-sub",
+                                 "stab": "analog-voice"})
+        self.assertEqual(spec["key"], "kick")
+        self.assertIsNone(spec["voices"]["hats"].get("duck"))
+        self.assertGreater(spec["voices"]["bass"]["duck"]["amount_db"], 0)
+        self.assertGreater(spec["voices"]["stab"]["duck"]["amount_db"], 0)
+        mix.check_spec(spec, ["kick", "hats", "bass", "stab"])
+
+    def test_default_spec_without_a_kick_has_no_key(self):
+        spec = mix.default_spec({"bass": "sequenced-part-sub", "pad": "analog-voice"})
+        self.assertIsNone(spec["key"])
+
+
+class RenderTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.stems = self.dir / "stems"
+        self.stems.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def render(self, spec, name="mix.wav"):
+        out = self.dir / name
+        return mix.render(self.stems, spec, out), out
+
+    def test_master_reaches_target_loudness_under_the_ceiling(self):
+        # Quiet stems: without the master chain this mix sits near -30 LUFS.
+        write_stem(self.stems / "kick.wav", kick(8, amp=0.1))
+        write_stem(self.stems / "bass.wav", sine(8, amp=0.03))
+        report, out = self.render({})
+        x, sr = read_wav(out)
+        self.assertEqual((sr, x.shape), (SR, (8 * SR, 2)))
+        self.assertAlmostEqual(export.integrated_lufs(x, sr), -14.0, delta=0.5)
+        self.assertLessEqual(true_peak_dbtp(x), -1.0)
+        self.assertEqual(report["shortfall_lu"], 0.0)
+        self.assertTrue(out.with_suffix(".rpp").exists())
+
+    def test_max_gain_reduction_leaves_the_mix_quieter_and_says_so(self):
+        # A quiet tone with loud 1 ms clicks: reaching -14 LUFS would take far more than
+        # 1 dB of limiting, so the stage stays quieter and records the shortfall.
+        x = sine(8, hz=220, amp=0.02)
+        for k in range(8):
+            x[k * SR:k * SR + SR // 1000] = 0.9
+        write_stem(self.stems / "click.wav", x)
+        report, out = self.render({"master": {"max_gr_db": 1}})
+        x, sr = read_wav(out)
+        self.assertLessEqual(true_peak_dbtp(x), -1.0)
+        self.assertTrue(report["limited_by_max_gr"])
+        self.assertGreater(report["shortfall_lu"], 0.5)
+        self.assertAlmostEqual(report["lufs"], export.integrated_lufs(x, sr), delta=0.01)
+
+    def bass_dips(self, duck):
+        """Per kick: how far the bass falls within 50 ms of the kick, against the 20 ms just
+        before it. The kick is the key but is not in the mix, so the output is the bass."""
+        write_stem(self.stems / "kick.wav", kick(6))
+        write_stem(self.stems / "bass.wav", sine(6))
+        spec = {"voices": {"kick": {"main": False}, "bass": {"duck": duck}}}
+        _, out = self.render(spec, f"duck-{bool(duck)}.wav")
+        y = read_wav(out)[0][:, 0]
+        w = int(0.020 * SR)
+        dips = []
+        for k in range(1, 6):
+            s = int(k * KICK_EVERY * SR)
+            before = rms_db(y[s - w:s])
+            after = min(rms_db(y[a:a + w]) for a in range(s, s + int(0.050 * SR) - w + 1, w // 4))
+            dips.append(before - after)
+        return dips
+
+    def test_bass_ducks_under_the_kick(self):
+        for dip in self.bass_dips({"amount_db": 6, "attack_ms": 5, "release_ms": 150}):
+            self.assertGreaterEqual(dip, 3.0)
+
+    def test_no_ducking_without_a_duck(self):
+        for dip in self.bass_dips(None):
+            self.assertLess(abs(dip), 1.0)
+
+    def test_no_kick_and_a_silent_stem_still_mix(self):
+        write_stem(self.stems / "bass.wav", sine(4))
+        write_stem(self.stems / "pad.wav", np.zeros(4 * SR))
+        spec = mix.default_spec({"bass": "sequenced-part-sub", "pad": "analog-voice"})
+        report, out = self.render(spec)
+        self.assertIsNone(report["key"])
+        self.assertIn('NAME "pad"', out.with_suffix(".rpp").read_text())
+        self.assertAlmostEqual(report["lufs"], -14.0, delta=0.5)
+
+    def test_same_stems_and_spec_give_the_same_bytes(self):
+        write_stem(self.stems / "kick.wav", kick(4))
+        write_stem(self.stems / "bass.wav", sine(4))
+        spec = mix.default_spec({"kick": "drum-kit", "bass": "sequenced-part-sub"})
+        _, a = self.render(spec, "a.wav")
+        _, b = self.render(json.loads(json.dumps(spec)), "b.wav")
+        digest = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (a, b)]
+        self.assertEqual(digest[0], digest[1])
+
+
+class FailureTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        (self.dir / "stems").mkdir()
+        write_stem(self.dir / "stems" / "bass.wav", sine(1))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_reaper_failure_carries_the_log_tail(self):
+        def runner(cmd, **_):
+            return subprocess.CompletedProcess(cmd, 1, "", "jack: no server\nreaper: cannot open project\n")
+
+        with self.assertRaisesRegex(mix.MixFailed, "status 1: reaper: cannot open project"):
+            mix.render(self.dir / "stems", {}, self.dir / "m.wav", runner=runner)
+
+    def test_reaper_timeout_is_a_failure(self):
+        def runner(cmd, timeout):
+            self.assertEqual(timeout, mix.REAPER_TIMEOUT)
+            raise subprocess.TimeoutExpired(cmd, timeout, stderr=b"stuck")
+
+        with self.assertRaisesRegex(mix.MixFailed, "timed out.*stuck"):
+            mix.render(self.dir / "stems", {}, self.dir / "m.wav", runner=runner)
+
+    def test_no_output_is_a_failure(self):
+        def runner(cmd, **_):
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with self.assertRaisesRegex(mix.MixFailed, "no output"):
+            mix.render(self.dir / "stems", {}, self.dir / "m.wav", runner=runner)
+
+
+if __name__ == "__main__":
+    unittest.main()
