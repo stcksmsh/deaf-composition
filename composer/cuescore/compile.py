@@ -1,7 +1,7 @@
 """Compile a valid cue score to score.json ("kabl-score/1") and its score.meta.json sidecar."""
 import json
 
-from .parse import Diagnostic
+from .parse import LANES, Diagnostic
 from .validate import activity, check
 
 SCHEMA = "kabl-score/1"
@@ -20,13 +20,36 @@ def load_binding(obj):
                 or not isinstance(entry.get("snapshots"), dict)
                 or not all(isinstance(v, str) for v in entry["snapshots"].values())):
             raise TypeError(f"binding 'morph.{voice}' must be {{\"composite\": str, \"snapshots\": {{name: str}}}}")
+    lanes = obj.get("automation", {})
+    if not isinstance(lanes, dict):
+        raise TypeError("binding 'automation' must be an object")
+    for voice, entry in lanes.items():
+        if (not isinstance(entry, dict) or not isinstance(entry.get("module"), str)
+                or not set(entry) - {"module"} <= set(LANES)
+                or not all(type(entry[k]) is int and 1 <= entry[k] <= 8 for k in set(entry) & set(LANES))):
+            raise TypeError(f"binding 'automation.{voice}' must be {{\"module\": str, \"fade\"/\"tone\": macro 1-8}}")
+    if lanes and not (obj.get("macro") is None or isinstance(obj["macro"], str)):
+        raise TypeError("binding 'macro' must be a module id string or null")
     return morph
 
 
+def automation(score):
+    """One entry per (voice, lane) the score ramps, in roster then lane order. `rest` is the
+    first ramp's `from`: the lane holds it until that ramp starts, so a voice that fades in
+    from silence does not sound before its fade."""
+    first = {}
+    for e in sorted(score.events, key=lambda e: (e.bar, e.line)):
+        if e.kind in LANES:
+            first.setdefault((e.voice, e.kind), e)
+    return [{"voice": v, "lane": k, "rest": float(first[v, k].start), "line": first[v, k].line}
+            for v in score.roster for k in LANES if (v, k) in first]
+
+
 def score_meta(score):
-    """The score.meta.json dict of a valid parsed score. Needs no binding."""
+    """The score.meta.json dict of a valid parsed score. Needs no binding. `automation` is
+    there only when the score has fade or tone ramps."""
     sections = sorted(score.sections, key=lambda x: x.start)
-    return {
+    meta = {
         "schema": META_SCHEMA,
         "roster": list(score.roster),
         "cues": [{"index": c.index, "name": c.name, "voices": list(c.voices)} for c in score.cues.values()],
@@ -37,6 +60,10 @@ def score_meta(score):
         "tempo_bpm": float(score.tempo),
         "first_cue": first_cue(score),
     }
+    lanes = automation(score)
+    if lanes:
+        meta["automation"] = lanes
+    return meta
 
 
 def first_cue(score):
@@ -56,8 +83,14 @@ def meta_only(text):
 def compile_score(text, binding):
     """Return (score dict, meta dict, []) or (None, None, diagnostics)."""
     morph = load_binding(binding)
+    lanes = binding.get("automation", {})
     score, diags = check(text)
     for e in score.events:
+        if e.kind in LANES and e.kind not in lanes.get(e.voice, {}):
+            diags.append(Diagnostic("B03", e.line, f"the binding has no {e.kind} lane for voice '{e.voice}'; "
+                                                   "compile the patch against this score's meta", "voice"))
+        if e.kind == "macro" and lanes and binding.get("macro") is None:
+            diags.append(Diagnostic("B03", e.line, f"the patch has no macro module for m{e.macro}", "macro"))
         if e.kind != "morph":
             continue
         if e.voice not in morph:
@@ -75,6 +108,12 @@ def compile_score(text, binding):
         elif e.kind == "macro":
             events.append({"bar": e.bar, "type": "macro", "macro": e.macro, "from": float(e.start),
                            "to": float(e.end), "bars": e.length, "curve": e.curve})
+            if lanes:  # the patch then has more than one macro module: name the knobs'
+                events[-1]["module"] = binding["macro"]
+        elif e.kind in LANES:
+            lane = lanes[e.voice]
+            events.append({"bar": e.bar, "type": "macro", "macro": lane[e.kind], "module": lane["module"],
+                           "from": float(e.start), "to": float(e.end), "bars": e.length, "curve": e.curve})
         elif e.kind == "morph":
             b = morph[e.voice]
             events.append({"bar": e.bar, "type": "morph", "composite": b["composite"],

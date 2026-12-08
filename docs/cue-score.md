@@ -83,11 +83,16 @@ Every event is `at <bar> <event>`, with `0 <= bar < bars`.
 |---|---|
 | `at 0 cue A1` | launch cue A1 on this downbeat |
 | `at 12 m1 0.2->0.8 over 4 bars exp` | ramp macro 1 (m1-m8) from 0.2 to 0.8 over bars 12-15; curve `lin`, `exp`, `log` or `smooth`; spaces around `->` are allowed |
+| `at 4 fade bass 0->1 over 4 bars lin` | ramp voice `bass`'s level: 0 is silent, 1 is the `level` its patch gives it; same values, curves and lengths as a macro ramp, no macro spent |
+| `at 8 tone bass 0.2->0.9 over 8 bars smooth` | ramp voice `bass`'s tone control along its whole knob travel, 0 at the bottom, 1 at the top: `cutoff` of an `analog-voice`, `tone` of a `sequenced-part`, `bus-tone` of a `drum-kit` (a raw voice has none) |
 | `at 24 morph pad bright over 8 beats` | morph voice `pad` to snapshot `bright` over 8 beats; at most 16 beats, kabl's longest morph |
 | `at 64 hard_cut "drop falls straight into the outro"` | mark an unprepared boundary on purpose; the reason is required |
 
 A ramp holds at its `to` value after it ends. Ramps on the same macro may not overlap
-(one may start on the bar the previous one ends). Ramps and morphs may not run past the
+(one may start on the bar the previous one ends); the same rule holds for each voice's
+`fade` and its `tone`, which are separate lanes (S10). Before a voice's first `fade` its
+level sits at that fade's `from`, so a fade in from 0 keeps the voice silent until it
+starts; the same goes for `tone`. A voice with no `fade` plays at its patch level. Ramps and morphs may not run past the
 last bar. The track needs a cue event at bar 0. Two cue events on the same bar launch in
 file order, so the last one decides which voices sound on that bar. `hard_cut` produces no
 event in `score.json`.
@@ -108,7 +113,7 @@ preparation to be written down.
 
 A lead-in **ends on bar b** when one of these holds:
 
-- (a) a macro ramp ends exactly on b (`start + bars = b`), lasts at least 2 bars, and moves by at least 0.2 (`|to - from| >= 0.2`, compared exactly as decimals);
+- (a) a ramp (macro, `fade` or `tone`) ends exactly on b (`start + bars = b`), lasts at least 2 bars, and moves by at least 0.2 (`|to - from| >= 0.2`, compared exactly as decimals);
 - (b) a morph ends exactly on b (`4 * start + beats = 4 * b`) and lasts at least 8 beats;
 - (c) a staged entry: voices enter or exit on at least 2 different bars in `b-8 .. b`, and the first of those bars is at most `b-2`.
 
@@ -167,7 +172,7 @@ Passes: add `at 18 m1 0.0->1.0 over 2 bars lin`, or `at 20 cue b` (one voice).
 - `R4a`: a multiple of 4 bars. Fails: `section main 16 10`. Passes: `section main 16 8`.
 - `R4b`: at least 8 bars. Fails: `section tag 16 4`.
 - `R4c`: at most 64 bars. Fails: `section endless 0 72`. Passes: `section long 0 64`.
-- `R4d`: a section over 32 bars needs a cue event or a macro-ramp start in every 16-bar
+- `R4d`: a section over 32 bars needs a cue event or a ramp start in every 16-bar
   window `[s, s+16)`, `[s+16, s+32)`, ...; the last window is clipped to the section end,
   so a 40-bar section's third window is its last 8 bars. Morphs do not count. Fails:
   `section long 0 48` with events only on 0 and 36 (nothing in bars 16-31). Passes: add
@@ -187,11 +192,12 @@ Passes: add `at 18 m1 0.0->1.0 over 2 bars lin`, or `at 20 cue b` (one voice).
 | `S07` | no cue event at bar 0 (reported on the first event line) |
 | `S08` | an event outside the track |
 | `S09` | a ramp or morph runs past the last bar |
-| `S10` | two ramps on the same macro overlap (reported on the later one) |
-| `S11` | an unknown name: a cue event naming no declared cue, a cue or morph naming a voice not in the roster |
+| `S10` | two ramps on the same macro, or two `fade`s or two `tone`s on the same voice, overlap (reported on the later one) |
+| `S11` | an unknown name: a cue event naming no declared cue, a cue, morph, `fade` or `tone` naming a voice not in the roster |
 | `S12` | a morph lasts more than 16 beats (kabl's `MAX_MORPH_BEATS`), on field `over` |
 | `B01` | compile only: the morph voice has no entry in the binding |
 | `B02` | compile only: the voice's binding has no such snapshot |
+| `B03` | compile only: the binding has no lane for a `fade` or `tone` (the patch was compiled against another score), or no macro module for an `mK` ramp |
 
 ## Output
 
@@ -203,8 +209,13 @@ Passes: add `at 18 m1 0.0->1.0 over 2 bars lin`, or `at 20 cue b` (one voice).
  "events": [
    {"bar": 0,  "type": "cue",   "cue": 1},
    {"bar": 12, "type": "macro", "macro": 1, "from": 0.2, "to": 0.8, "bars": 4, "curve": "exp"},
+   {"bar": 4,  "type": "macro", "macro": 1, "module": "41", "from": 0.0, "to": 1.0, "bars": 4, "curve": "lin"},
    {"bar": 24, "type": "morph", "composite": "<instance id>", "snapshot": "<snapshot id>", "beats": 8}]}
 ```
+
+A `fade` or `tone` compiles to a macro ramp on the voice's own macro module (`module`;
+output 1 drives the level, 2 the tone). When a score has any, the patch has more than one
+macro module, so its `mK` ramps name the patch's main one too.
 
 Sections are sorted by start bar, events by bar and then file order. Keys are sorted, the
 indent is 2 spaces and floats are written the shortest way that reads back exactly, so the
@@ -217,14 +228,32 @@ For the patch compiler and the critics: `roster`, `cues` (`index`, `name`, `voic
 DSL `line`), `hard_cuts` (`bar`, `reason`, `line`), `tempo_bpm`, which the patch
 compiler checks its own tempo against, and `first_cue`, the index of the cue launched at
 bar 0 (the last one in the file if several are), which sets the patch's startup banks.
-`meta` and `compile` write the same file.
+A score with `fade` or `tone` ramps adds `automation`: one `{"voice", "lane", "rest",
+"line"}` per voice and lane it ramps, where `rest` is the first ramp's `from`. The patch
+compiler builds the voice's macro module from it. `meta` and `compile` write the same file.
 
 ### binding.json
 
-Maps the DSL's morph names to patch ids. It comes from the patch compiler.
+Maps the DSL's morph names to patch ids. It comes from the patch compiler. A patch built
+for a score with `fade` or `tone` ramps adds `automation` (each voice's macro module and
+which output drives each lane) and `macro` (the patch's main macro module, or `null`).
 
 ```json
-{"morph": {"pad": {"composite": "pad-1", "snapshots": {"bright": "pad-1/bright"}}}}
+{"morph": {"pad": {"composite": "pad-1", "snapshots": {"bright": "pad-1/bright"}}},
+ "automation": {"bass": {"module": "41", "fade": 1, "tone": 2}}, "macro": "38"}
+```
+
+Example: bass fades in under the kick while its filter opens, then a second kick voice
+crossfades with the first.
+
+```
+roster kick kick2 bass
+cue all: kick kick2 bass
+at 0  cue all
+at 4  fade bass 0->1 over 4 bars lin
+at 4  tone bass 0.3->0.8 over 8 bars smooth
+at 8  fade kick 1->0 over 4 bars lin
+at 8  fade kick2 0->1 over 4 bars lin
 ```
 
 ## Example tracks

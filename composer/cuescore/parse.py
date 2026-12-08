@@ -18,6 +18,8 @@ TEMPO_RANGE = (Decimal(20), Decimal(300))
 MAX_VOICES = 8
 MAX_CUES = 32
 MAX_MACROS = 8
+# Per-voice automation lanes: `fade` moves the voice's mixer level, `tone` its tone control.
+LANES = ("fade", "tone")
 
 
 @dataclass(frozen=True)
@@ -51,7 +53,7 @@ class Section:
 @dataclass
 class Event:
     bar: int
-    kind: str  # cue | macro | morph | hard_cut
+    kind: str  # cue | macro | fade | tone | morph | hard_cut
     line: int
     cue: str | None = None
     macro: int | None = None
@@ -258,38 +260,62 @@ def _parse_event(args, n, err, int_arg, name_arg):
 
     m = MACRO.match(kind)
     if m:
-        usage = "expected 'at <bar> mK <from>-><to> over <n> bars <lin|exp|log|smooth>'"
-        if "over" not in rest:
-            err("S01", n, usage)
-            return None
-        k = rest.index("over")
-        tail = rest[k + 1:]
-        values = "".join(rest[:k]).split("->")
-        if len(values) != 2 or len(tail) != 3 or tail[1] not in ("bar", "bars"):
-            err("S01", n, usage)
-            return None
-        ok = True
         macro = int(m[1])
-        if not 1 <= macro <= MAX_MACROS:
-            err("S05", n, f"macros are m1-m{MAX_MACROS}, got {kind}", "macro")
-            ok = False
-        vals = []
-        for fld, v in zip(("from", "to"), values):
-            if not DEC.match(v):
-                err("S01", n, f"expected a number, got '{v}'", fld)
-                ok = False
-            elif not 0 <= Decimal(v) <= 1:
-                err("S05", n, f"macro values are 0-1, got {v}", fld)
-                ok = False
-            else:
-                vals.append(Decimal(v))
-        length = int_arg(tail[0], n, "over", lo=1)
-        if tail[2] not in CURVES:
-            err("S01", n, f"curve must be one of {', '.join(CURVES)}, got '{tail[2]}'", "curve")
-            ok = False
-        if not ok or length is None:
-            return None
-        return Event(bar, "macro", n, macro=macro, start=vals[0], end=vals[1], length=length, curve=tail[2])
 
-    err("S01", n, f"unknown event '{kind}' (cue, mK, morph, hard_cut)")
+        def in_range():
+            if not 1 <= macro <= MAX_MACROS:
+                err("S05", n, f"macros are m1-m{MAX_MACROS}, got {kind}", "macro")
+                return False
+            return True
+
+        ramp = _parse_ramp(rest, n, err, int_arg, "mK", "macro values", in_range)
+        if ramp is None:
+            return None
+        return Event(bar, "macro", n, macro=macro, **ramp)
+
+    if kind in LANES:
+        usage = f"expected 'at <bar> {kind} <voice> <from>-><to> over <n> bars <lin|exp|log|smooth>'"
+        if not rest:
+            err("S01", n, usage)
+            return None
+        voice = name_arg(rest[0], n, "voice")
+        ramp = _parse_ramp(rest[1:], n, err, int_arg, f"{kind} <voice>", f"{kind} values")
+        if voice is None or ramp is None:
+            return None
+        return Event(bar, kind, n, voice=voice, **ramp)
+
+    err("S01", n, f"unknown event '{kind}' (cue, mK, fade, tone, morph, hard_cut)")
     return None
+
+
+def _parse_ramp(rest, n, err, int_arg, what, values_are, check=lambda: True):
+    """'<from>-><to> over <n> bars <curve>' to Event fields, or None after reporting. `check`
+    runs once the shape is right and reports its own error."""
+    usage = f"expected 'at <bar> {what} <from>-><to> over <n> bars <lin|exp|log|smooth>'"
+    if "over" not in rest:
+        err("S01", n, usage)
+        return None
+    k = rest.index("over")
+    tail = rest[k + 1:]
+    values = "".join(rest[:k]).split("->")
+    if len(values) != 2 or len(tail) != 3 or tail[1] not in ("bar", "bars"):
+        err("S01", n, usage)
+        return None
+    ok = check()
+    vals = []
+    for fld, v in zip(("from", "to"), values):
+        if not DEC.match(v):
+            err("S01", n, f"expected a number, got '{v}'", fld)
+            ok = False
+        elif not 0 <= Decimal(v) <= 1:
+            err("S05", n, f"{values_are} are 0-1, got {v}", fld)
+            ok = False
+        else:
+            vals.append(Decimal(v))
+    length = int_arg(tail[0], n, "over", lo=1)
+    if tail[2] not in CURVES:
+        err("S01", n, f"curve must be one of {', '.join(CURVES)}, got '{tail[2]}'", "curve")
+        ok = False
+    if not ok or length is None:
+        return None
+    return {"start": vals[0], "end": vals[1], "length": length, "curve": tail[2]}
