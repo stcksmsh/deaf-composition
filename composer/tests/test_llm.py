@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import tempfile
@@ -12,19 +13,32 @@ FAKE_KEY = "sk-fake-0123456789-NOT-A-REAL-KEY"
 
 
 class FakeSdk:
-    """Stands in for anthropic.Anthropic; records every request."""
+    """Stands in for anthropic.Anthropic; records every request.
 
-    def __init__(self, usage=None, text="hello", exc=None):
+    Each stream answers with the next of `replies` (text, stop_reason, thinking tokens), the
+    last one repeating; `exc` is raised from the stream instead, as an interrupted one would.
+    """
+
+    def __init__(self, usage=None, text="hello", exc=None, replies=None):
         self.usage = usage or NS(input_tokens=1000, output_tokens=200,
                                  cache_creation_input_tokens=5000, cache_read_input_tokens=0)
-        self.text, self.exc, self.requests = text, exc, []
+        self.replies = list(replies or [(text, "end_turn", 0)])
+        self.exc, self.requests = exc, []
         self.messages = self
 
-    def create(self, **body):
+    @contextlib.contextmanager
+    def stream(self, **body):
         self.requests.append(body)
+        text, stop, thinking = self.replies[min(len(self.requests), len(self.replies)) - 1]
+        usage = NS(**vars(self.usage), output_tokens_details=NS(thinking_tokens=thinking))
+        content = [NS(type="thinking", thinking="...")] + ([NS(type="text", text=text)] if text else [])
+        final = NS(content=content, usage=usage, stop_reason=stop)
+        yield NS(get_final_message=lambda: self._final(final))
+
+    def _final(self, final):
         if self.exc:
             raise self.exc
-        return NS(content=[NS(type="text", text=self.text)], usage=self.usage, stop_reason="end_turn")
+        return final
 
 
 class Base(unittest.TestCase):
@@ -141,6 +155,72 @@ class TestBudget(Base):
         self.assertFalse(self.ledger.exists())
         self.call(FakeSdk())
         self.assertEqual(len(self.rows()), 1)
+
+
+class TestThinking(Base):
+    EMPTY = ("", "max_tokens", 1000)
+
+    def test_thinking_tokens_recorded_and_costed_once(self):
+        usage = NS(input_tokens=1000, output_tokens=1200, cache_creation_input_tokens=0,
+                   cache_read_input_tokens=0)
+        sdk = FakeSdk(usage=usage, replies=[("answer", "end_turn", 1000)])
+        self.assertEqual(self.call(sdk), "answer")
+        (row,) = self.rows()
+        self.assertEqual((row["thinking_tokens"], row["output_tokens"]), (1000, 1200))
+        # sonnet 5.5: thinking is inside output_tokens, so 1000*2 + 1200*10 = 14000 -> $0.014
+        self.assertAlmostEqual(row["usd"], 0.014, places=9)
+        self.assertNotIn("output_config", sdk.requests[0])
+
+    def test_no_answer_text_is_retried_with_less_thinking(self):
+        sdk = FakeSdk(replies=[self.EMPTY, ("answer", "end_turn", 300)])
+        self.assertEqual(self.call(sdk), "answer")
+        self.assertEqual(len(sdk.requests), 2)
+        self.assertNotIn("output_config", sdk.requests[0])
+        self.assertEqual(sdk.requests[1]["output_config"], {"effort": "low"})
+        first, second = self.rows()
+        self.assertEqual(first["error"], "no answer text (stop_reason max_tokens)")
+        self.assertEqual(first["stop_reason"], "max_tokens")
+        self.assertEqual(first["thinking_tokens"], 1000)
+        self.assertIsNone(first["response_path"])
+        self.assertGreater(first["usd"], 0)
+        self.assertNotIn("error", second)
+        self.assertEqual(second["thinking_tokens"], 300)
+        self.assertNotEqual(first["request_sha256"], second["request_sha256"])
+        self.assertEqual([p.name for p in (self.tmp / "responses").iterdir()], [second["request_sha256"] + ".json"])
+
+    def test_second_empty_answer_fails_with_its_stop_reason(self):
+        sdk = FakeSdk(replies=[self.EMPTY])
+        with self.assertRaisesRegex(llm.CallFailed, r"^no answer text \(stop_reason max_tokens\)$"):
+            self.call(sdk)
+        self.assertEqual(len(sdk.requests), 2)
+        rows = self.rows()
+        self.assertEqual([r["error"] for r in rows], ["no answer text (stop_reason max_tokens)"] * 2)
+        self.assertEqual([r["thinking_tokens"] for r in rows], [1000, 1000])
+        self.assertFalse((self.tmp / "responses").exists())
+
+    def test_whitespace_only_answer_counts_as_none(self):
+        sdk = FakeSdk(replies=[("\n  ", "end_turn", 0), ("ok", "end_turn", 0)])
+        self.assertEqual(self.call(sdk), "ok")
+        self.assertEqual(self.rows()[0]["error"], "no answer text (stop_reason end_turn)")
+
+    def test_budget_stop_before_the_retry(self):
+        # The first attempt spends enough that the retry's worst case no longer fits.
+        usage = NS(input_tokens=0, output_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+        sdk = FakeSdk(usage=usage, replies=[self.EMPTY])
+        with mock.patch.object(llm, "cost_usd", return_value=14.99), self.assertRaises(llm.BudgetExceeded):
+            self.call(sdk)
+        self.assertEqual(len(sdk.requests), 1)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_interrupted_stream_is_a_failed_call_without_retry(self):
+        sdk = FakeSdk(exc=ConnectionError("stream cut"), replies=[("partial", "end_turn", 0)])
+        with self.assertRaisesRegex(llm.CallFailed, "stream cut"):
+            self.call(sdk)
+        self.assertEqual(len(sdk.requests), 1)
+        (row,) = self.rows()
+        self.assertIsNone(row["response_path"])
+        self.assertNotIn("stop_reason", row)
+        self.assertFalse((self.tmp / "responses").exists())
 
 
 class TestKey(Base):
