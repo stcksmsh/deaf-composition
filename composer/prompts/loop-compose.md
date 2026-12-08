@@ -1,6 +1,6 @@
 Write the patch, the cue score, the intent table and the mix spec for this track brief.
 
-Your thinking and your answer share one limit of 20000 tokens; the answer alone takes about
+Keep your thinking and your answer together under 20000 tokens; the answer alone takes about
 6000. Keep your thinking under 8000 tokens: decide, do not draft the files in your thinking,
 then write them once. An answer cut off by the limit is lost.
 
@@ -22,8 +22,10 @@ Rules:
 - The intent table (the intent table reference above) says in numbers what the track does:
   which voices play in each section, where each voice enters and leaves and over how many
   bars, how loud and dense each section is, which band carries it, and what changes at the
-  payoff. Set every tolerance yourself. A critic measures the same numbers on the render and
-  you will get the gaps back. Numbers only: no artist names, no description of the track's
+  payoff. Set every tolerance yourself. This round sets the targets: the intent table is
+  fixed for the rest of the track, and later rounds change the patch, the cue score or the
+  mix spec only. A critic measures the same numbers on each render and you will get the gaps
+  against this table back. Numbers only: no artist names, no description of the track's
   concept, no mood adjectives anywhere in your answer.
 - The mix spec (the mix reference above) is merged over the default mix: give only what you
   change, or `{}`.

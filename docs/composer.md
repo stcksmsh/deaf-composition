@@ -121,18 +121,24 @@ repair. Every call uses the same cached system block: `prompts/system.md`, then
 - Round 0: one `claude-sonnet-5-5` call (`loop-compose.md`) writes ```patch, ```cue,
   ```intent (the intent table, docs/intent.md) and ```mix (a mix spec merged over the
   default, docs/mix.md; `{}` keeps the default), then `STATUS: done` or `STATUS: revise`.
+- Round 0 sets the targets: its intent table is frozen for the track (docs/intent.md,
+  "Frozen after round 0"). Revisions change the music only, and every round is measured
+  against round 0's table, so progress comes from the render moving toward a fixed target.
 - Each round is built as an attempt is (above), with two additions: after the compile the
-  intent table is checked against the score (sections, roster, bars), and the mix uses the
-  composer's spec. The critic gets the stems every round. `intent.gaps` gives the gap list
-  and `intent.summary` the gap count (outside tolerance) and total gap.
+  intent table is checked against the score (sections, roster, bars; in a revision a voice
+  of the table may be missing from the roster), and the mix uses the composer's spec. The
+  critic gets the stems every round. `intent.gaps` gives the gap list and `intent.summary`
+  the gap count (outside tolerance) and total gap.
 - An answer that does not parse (an intent table that is not valid included), fails the
   intent check, fails to compile or fails the gate gets one `claude-haiku-5-5` repair
   (`loop-repair.md`) in `.../r<k>/repair/`. If the repair fails too, the round has failed.
 - Rounds 1..3 (`loop-revise.md`) give the composer its previous answer, the full critic
   report, the gap list, the informational metrics and the last revision (its ```addressing
-  block, the diff of the four files, and whether each gap it named moved; none in round 1).
-  A revision starts with an ```addressing block naming the gap keys or listener notes it
-  addresses. Every call also lists the tools (`loop-tools.md`) and the listener notes
+  block, the diff of its files, and for each gap it named the frozen target, the measured
+  value before and after and whether it moved toward the target; none in round 1).
+  A revision answers with an ```addressing block naming the gap keys or listener notes it
+  addresses, then ```patch, ```cue and ```mix; an ```intent block in it is ignored and
+  recorded when it differs. Every call also lists the tools (`loop-tools.md`) and the listener notes
   (`loop-notes.md`), which are observations, not rules.
 - The cached system block is `run.system_block()` plus docs/intent.md and docs/mix.md.
 
@@ -143,16 +149,21 @@ The loop stops after the first of:
 | a | the composer declared done and every gap is within its tolerance | this round |
 | b | 3 revision rounds have run | round 3 |
 | c | a revision reduces neither the gap count nor the total gap, or fails after its repair | the previous round |
-| failed | round 0 fails after its repair | none |
+| failed | round 0 fails after its repair, or a revision's API call fails (`CallFailed`) | none, or the previous round |
 | cap | the track's ledger spend plus the worst case of the next call would pass $0.80, or the phase budget (`DC_BUDGET_USD`) refuses the call | the last round that was kept |
 
+A `CallFailed` in round 0 stops the command with nothing recorded. The record is written to
+`<i>.new/` and replaces the old `<i>/` only when complete, so a run that stops that way
+leaves the previous record as it was.
+
 Committed under `runs/phase1b-dry/<slate>/<i>/`: `brief.json`; `record.json` (the rounds
-table: outcome, repaired, stage, gaps outside, total gap, declared done, cost, mix sha256;
-the stop rule and why, the kept round, its tolerance flags, the informational metrics of
-round 0 and of the kept round, the track's ledger spend); and per round `r<k>/`: the raw
-`answer.txt` (and `pre-repair/answer.txt`), `track.patch`, `track.cue`, `intent.json`,
-`mix.json`, `addressing.txt`, `mix.spec.json` (the spec the mix used), `round.json`,
-`gaps.json`, `report.json` and `report.txt`. Every round's mix stays in
+table: outcome, repaired, stage, gaps outside, total gap, declared done, cost, mix sha256,
+intent edit ignored; the stop rule and why, the kept round, its tolerance flags, the
+informational metrics of round 0 and of the kept round, `moved_since_round0`, the track's
+ledger spend); and per round `r<k>/`: the raw `answer.txt` (and `pre-repair/answer.txt`),
+`track.patch`, `track.cue`, `intent.json` (round 0's table in every round), `mix.json`,
+`addressing.txt`, `mix.spec.json` (the spec the mix used), `round.json` (with `moved` and
+`intent_edit`), `gaps.json`, `report.json` and `report.txt`. Every round's mix stays in
 `/secondary/deaf-composition-data/runs/phase1b-dry/<slate>/<i>/r<k>/{first,repair}/`.
 `rerender-loop <slate> <i> <round>` renders a round's committed files again and stores
 `{sha256, match}` in its `round.json`.

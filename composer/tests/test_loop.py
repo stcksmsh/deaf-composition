@@ -15,12 +15,15 @@ BRIEF = {"id": "s9-2", "slate": "s9", "index": 2, "tempo_bpm": 124}
 INTENT = re.search(r"```json\n(.*?)```", test_intent.DOC, re.DOTALL).group(1)
 
 
-def answer(late=0, done=False, addressing=None, it=INTENT, mix="{}", bad=False):
-    """A model answer whose render (see critic below) has the bass `late` bars late; with the
-    documented intent, late 0 puts every gap within tolerance."""
+def answer(late=0, done=False, addressing=None, it=INTENT, mix="{}", bad=False, drop=None):
+    """A model answer whose render (see critic below) has the bass `late` bars late and no
+    voice `drop`; with the documented intent, late 0 puts every gap within tolerance. it=None
+    leaves out the intent block, as a revision should."""
     parts = [] if addressing is None else [f"```addressing\n{addressing}\n```"]
-    parts += [f"```patch\ntrack t\n# late {late}\n{'BAD' if bad else ''}\n```", "```cue\ntempo 124\n```",
-              f"```intent\n{it}```", f"```mix\n{mix}\n```"]
+    parts += [f"```patch\ntrack t\n# late {late}\n{'BAD' if bad else ''}\n```",
+              "```cue\ntempo 124\n" + (f"# drop {drop}\n" if drop else "") + "```"]
+    parts += [] if it is None else [f"```intent\n{it}```"]
+    parts += [f"```mix\n{mix}\n```"]
     return "\n\n".join(parts) + ("\nSTATUS: done\n" if done else "\nSTATUS: revise\n")
 
 
@@ -50,8 +53,10 @@ class LoopRunner(HashRunner):
         arg = {cmd[i]: cmd[i + 1] for i in range(len(cmd) - 1)}
         if cmd[1:4] == ["-m", "composer.cuescore", "meta"]:
             self.cmds.append(cmd)
+            drop = re.findall(r"# drop (\w+)", Path(cmd[4]).read_text())
             Path(arg["--out"]).write_text(json.dumps(
-                {"roster": ROSTER, "sections": [{"name": n, "start_bar": s, "bars": b}
+                {"roster": [v for v in ROSTER if v not in drop],
+                 "sections": [{"name": n, "start_bar": s, "bars": b}
                                                 for n, s, b in test_intent.SECTIONS]}))
             return subprocess.CompletedProcess(cmd, 0, "", "")
         p = super().__call__(cmd, timeout)
@@ -76,6 +81,9 @@ class Critic:
         late = int(re.search(r"# late (\d+)", (Path(mix).parent / "track.patch").read_text()).group(1))
         f = test_intent.features()
         f["stems"]["entries"]["bass"] = [test_intent.run(16 + late, 48, rise=4.0)]
+        for v in re.findall(r"# drop (\w+)", (Path(mix).parent / "track.cue").read_text()):
+            del f["stems"]["entries"][v]
+            f["stems"]["voices"].remove(v)
         f["bands_hz"] = {b: [0, 1] for b in test_intent.intent.BANDS}  # what the report text needs besides
         for s in f["stems"]["sections"]:
             s["voices"] = {v: {"lufs": None} for v in ROSTER}
@@ -138,7 +146,7 @@ class LoopTest(unittest.TestCase):
         # round 2 sees what round 1 changed and how the gaps it named moved
         user = client.calls[2]["user"]
         self.assertIn("-# late 12\n+# late 8", user)
-        self.assertIn("- bass/run1/enter_bar: gap 12 -> 8, moved closer", user)
+        self.assertIn("- bass/run1/enter_bar: target 16, measured 28 -> 24, gap 12 -> 8, moved toward the target", user)
         self.assertIn("Listener notes you named: L1", user)
         for k in range(4):
             d = self.runs / "s9" / "2" / f"r{k}"
@@ -153,6 +161,78 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.rows(rec), [(0, "scored", 2, 1.5), (1, "scored", 2, 3.5)])
         self.assertEqual(rec["metrics"]["kept"]["sharpness"]["bass"][0]["on"], 20)
         self.assertEqual(rec["metrics"]["round0"]["sharpness"]["bass"][0]["on"], 20)
+
+    def round_json(self, k):
+        return json.loads((self.runs / "s9" / "2" / f"r{k}" / "round.json").read_text())
+
+    def test_editing_the_intent_toward_the_render_closes_no_gap(self):
+        # the bass enters 4 bars late; the revision moves its target to the render and widens
+        # the plays tolerance instead of moving the bass
+        to_render = intent_with(lambda d: (d["voices"][2]["runs"][0].update(enter=20), d["tolerance"].update(plays=4)))
+        _, rec = self.go([answer(late=4), answer(late=4, addressing="bass/run1/enter_bar", it=to_render)])
+        self.assertEqual((rec["stop"]["rule"], rec["kept_round"]), ("c", 0))
+        self.assertEqual(self.rows(rec), [(0, "scored", 2, 1.5), (1, "scored", 2, 1.5)])
+        self.assertEqual([r["intent_edit_ignored"] for r in rec["rounds"]], [False, True])
+        r1 = self.round_json(1)
+        self.assertEqual(r1["intent_edit"], ["tolerance.plays: 1 -> 4", "voices[2].runs[0].enter: 16 -> 20"])
+        self.assertEqual(json.loads((self.runs / "s9" / "2" / "r1" / "intent.json").read_text()), json.loads(INTENT))
+        moved = {d["key"]: d for d in r1["moved"]}
+        self.assertEqual(moved["bass/run1/enter_bar"], {"key": "bass/run1/enter_bar", "target": 16,
+                                                        "measured": [20, 20], "gap": [4, 4], "state": "did not move"})
+
+    def test_moving_the_music_toward_the_frozen_target_closes_gaps(self):
+        # round 1 also moves its target onto the render, which is ignored: the gap is
+        # measured against round 0's bar 16
+        to_render = intent_with(lambda d: d["voices"][2]["runs"][0].update(enter=18))
+        client, rec = self.go([answer(late=4), answer(late=2, addressing="bass/run1/enter_bar", it=to_render),
+                               answer(late=2, addressing="bass/run1/enter_bar", it=None)])
+        self.assertEqual((rec["stop"]["rule"], rec["kept_round"]), ("c", 1))
+        self.assertEqual(self.rows(rec), [(0, "scored", 2, 1.5), (1, "scored", 2, 0.5), (2, "scored", 2, 0.5)])
+        self.assertEqual([r["intent_edit_ignored"] for r in rec["rounds"]], [False, True, False])
+        want = {"key": "bass/run1/enter_bar", "target": 16, "measured": [20, 18], "gap": [4, 2],
+                "state": "moved toward the target"}
+        self.assertIn(want, self.round_json(1)["moved"])
+        self.assertIn(want, rec["moved_since_round0"])
+        self.assertIn({"key": "bass/run1/exit_bar", "target": 48, "measured": [48, 48], "gap": [0, 0],
+                       "state": "within"}, rec["moved_since_round0"])
+        self.assertIsNone(self.round_json(0)["moved"])
+        self.assertIn("- bass/run1/enter_bar: target 16, measured 20 -> 18, gap 4 -> 2, moved toward the target",
+                      client.calls[2]["user"])
+        self.assertIn("Do not write an ```intent block", client.calls[1]["user"])
+
+    def test_a_voice_dropped_from_the_score_keeps_its_gaps(self):
+        _, rec = self.go([answer(late=0), answer(late=0, addressing="x", it=None, drop="stab")])
+        self.assertEqual((rec["stop"]["rule"], rec["kept_round"]), ("c", 0))
+        self.assertEqual(self.rows(rec)[1][:3], (1, "scored", 5))
+        gaps = json.loads((self.runs / "s9" / "2" / "r1" / "gaps.json").read_text())
+        stab = [(g["key"], g["measured"], g["within"]) for g in gaps if g["voice"] == "stab"]
+        self.assertEqual(stab, [("drop/stab/plays", None, False)] + [
+            (f"stab/run1/{q}", None, False) for q in ("enter_bar", "exit_bar", "rise_bars", "fall_bars")])
+
+    def test_call_failed_in_a_revision_keeps_the_previous_round(self):
+        class Flaky(LedgerClient):
+            def call(self, **kw):
+                if len(self.calls) == 1:
+                    self.calls.append(kw)
+                    raise loop.CallFailed("overloaded")
+                return super().call(**kw)
+        client = Flaky([answer(late=4)], self.root / "ledger.jsonl")
+        rec = loop.loop(client, BRIEF, "s9", 2, critic=self.critic, **self.kw)
+        self.assertEqual(rec, json.loads((self.runs / "s9" / "2" / "record.json").read_text()))
+        self.assertEqual((rec["stop"]["rule"], rec["kept_round"]), ("failed", 0))
+        self.assertEqual(rec["stop"]["reason"], "round 1: the API call failed (overloaded); round 0 kept")
+        self.assertEqual(self.rows(rec), [(0, "scored", 2, 1.5)])
+
+    def test_call_failed_in_round_0_leaves_the_previous_record(self):
+        _, old = self.go([answer(late=0, done=True)])
+
+        class Down(LedgerClient):
+            def call(self, **_kw):
+                raise loop.CallFailed("overloaded")
+        with self.assertRaises(loop.CallFailed):
+            loop.loop(Down([], self.root / "ledger.jsonl"), BRIEF, "s9", 2, critic=self.critic, **self.kw)
+        self.assertEqual(json.loads((self.runs / "s9" / "2" / "record.json").read_text()), old)
+        self.assertEqual(sorted(p.name for p in (self.runs / "s9").iterdir()), ["2"])
 
     def test_failed_revision_after_its_repair_counts_as_no_improvement(self):
         client, rec = self.go([answer(late=4), answer(bad=True, addressing="x"), answer(bad=True, addressing="x")])
@@ -231,17 +311,39 @@ class LoopTest(unittest.TestCase):
 
 class AnswerTest(unittest.TestCase):
     def test_blocks_and_status(self):
-        a = loop.parse_answer(answer(late=3, done=True, addressing="L2"), revision=True)
+        r0 = loop.parse_answer(answer())
+        a = loop.parse_answer(answer(late=3, done=True, addressing="L2", it=None), r0)
         self.assertTrue(a["done"])
         self.assertEqual(a["mix"], {})
         self.assertEqual(a["raw"]["addressing"], "L2\n")
-        self.assertFalse(loop.parse_answer(answer().replace("STATUS: revise", "status: done later"), False)["done"])
+        self.assertIs(a["intent"], r0["intent"])
+        self.assertEqual(a["raw"]["intent"], r0["raw"]["intent"])
+        self.assertIsNone(a["intent_edit"])
+        self.assertFalse(loop.parse_answer(answer().replace("STATUS: revise", "status: done later"))["done"])
 
     def test_bad_answers(self):
-        for text, why in ((answer(), "no ```addressing block"), (answer(mix="[1]", addressing="x"), "JSON object"),
+        r0 = loop.parse_answer(answer())
+        for text, why in ((answer(it=None), "no ```addressing block"),
+                          (answer(mix="[1]", addressing="x"), "JSON object"),
                           (answer(mix="{", addressing="x"), "not JSON")):
             with self.subTest(why=why), self.assertRaisesRegex((ValueError, TypeError), re.escape(why)):
-                loop.parse_answer(text, revision=True)
+                loop.parse_answer(text, r0)
+        with self.assertRaisesRegex(ValueError, "no ```intent block"):
+            loop.parse_answer(answer(it=None))
+
+    def test_intent_in_a_revision_is_ignored_and_summarised(self):
+        r0 = loop.parse_answer(answer())
+        same = loop.parse_answer(answer(addressing="x", it=json.dumps(json.loads(INTENT))), r0)
+        self.assertIsNone(same["intent_edit"])  # the same table, written differently
+        moved = intent_with(lambda d: (d["voices"][2]["runs"][0].update(enter=20), d["tolerance"].update(plays=8),
+                                       d["sections"][1]["voices"].remove("bass")))
+        a = loop.parse_answer(answer(addressing="x", it=moved), r0)
+        self.assertEqual(a["intent"], json.loads(INTENT))
+        self.assertEqual(a["intent_edit"], ['sections[1].voices[2]: "bass" -> -', "tolerance.plays: 1 -> 8",
+                                            "voices[2].runs[0].enter: 16 -> 20"])
+        bad = loop.parse_answer(answer(addressing="x", it="{not json\n"), r0)
+        self.assertEqual(len(bad["intent_edit"]), 1)
+        self.assertTrue(bad["intent_edit"][0].startswith("not a valid intent table: intent: not JSON"))
 
     def test_load_brief(self):
         b = loop.load_brief("s1", 6)

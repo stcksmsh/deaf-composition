@@ -9,7 +9,7 @@ from composer.tests.test_run import good_brief
 
 DRUMS = {"kick": ("drum-kit", "kick"), "kick2": ("drum-kit", "kick"),
          "hat": ("drum-kit", "chat"), "clap": ("drum-kit", "clap"),
-         "snare": ("drum-kit", "snare"), "perc": ("drum-kit", "perc1")}
+         "snare": ("drum-kit", "snare"), "perc": ("drum-kit", "tom")}
 SYNTHS = {"bass": "analog-voice", "pad": "analog-voice", "lead": "sequenced-part", "sub": "sequenced-part-sub",
           "arp": "sequenced-part"}
 
@@ -84,8 +84,21 @@ class DistanceTest(unittest.TestCase):
     def test_committed_slate_passes(self):
         briefs = json.loads((slate.RUNS / "s1" / "slate.json").read_text())
         self.assertEqual(len(briefs), 8)
-        self.assertEqual([run.check_brief(b) for b in briefs], [[]] * 8)
+        # s1 was written while perc1 and perc2 were allowed; the patch compiler has rejected
+        # them since #22, so the three voices on them now fail the check and nothing else does
+        row = f"a drum-kit voice needs a row in {run.DRUM_ROWS}"
+        self.assertEqual([run.check_brief(b) for b in briefs],
+                         [[], [], [], [], [f"voice 'perc': {row}"], [], [f"voice 'cowbell': {row}"],
+                          [f"voice 'perc': {row}"]])
         self.assertGreaterEqual(min(slate.matrix(briefs).values()), slate.TOO_CLOSE)
+
+    def test_unwired_drum_rows_are_rejected(self):
+        for r in ("perc1", "perc2"):
+            b = distinct_slate()[2]
+            b["roster"][4]["row"] = r
+            with self.subTest(row=r):
+                self.assertEqual(run.check_brief(b),
+                                 [f"voice 'perc': a drum-kit voice needs a row in {run.DRUM_ROWS}"])
 
     def test_every_valid_key_has_a_distance(self):
         a = distinct_slate()[0]
