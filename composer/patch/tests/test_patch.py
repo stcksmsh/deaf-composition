@@ -620,6 +620,42 @@ class Automation(unittest.TestCase):
                           (binding["automation"]["bass"]["module"], 0.0, 1.0)])
         self.assertIsNone(binding["macro"])
 
+    def test_drum_kit_tone_lane_at_0_stays_at_its_floor(self):
+        (p, _, _, pm), _, errs = self.compile(TWO_KICKS, "0 tone bass 0->1 over 8 bars lin")
+        self.assertEqual(errs, [])
+        tone = p.cables[pm["automation"]["bass"]["tone"]]
+        rid, param = tone["to"]["Param"]["id"], tone["to"]["Param"]["param"]
+        lo, hi, _, _, taper = KINDS[p.modules[rid]["kind"]]["params"][param]
+        self.assertEqual((param, lo, hi), ("cutoff_hz", 20.0, 20000.0))
+        # lane 0 leaves the bus lowpass at 4 kHz, not 20 Hz; lane 1 still reaches the top
+        self.assertEqual(p.modules[rid]["params"][param], 4000.0)
+        floor = units.to_norm(4000.0, lo, hi, taper)
+        self.assertAlmostEqual(floor, 0.7670, places=4)
+        self.assertEqual(tone["params"]["amount"], f32(1.0 - floor))
+        self.assertAlmostEqual(floor + tone["params"]["amount"], 1.0, places=6)
+
+
+class UnwiredRows(unittest.TestCase):
+    def test_the_pinned_drum_kit_cables_no_voice_to_perc1_or_perc2(self):
+        pkg = json.loads((KABL / "composites" / "drum-kit" / "v1.json").read_text(encoding="utf-8"))
+        grid = next(m for m, e in pkg["patch"]["modules"].items() if e["kind"] == "drum.grid")
+        cables = pkg["patch"]["cables"]
+        rows = {c["from"]["Module"]["port"] for c in (cables.values() if isinstance(cables, dict) else cables)
+                if c["from"].get("Module", {}).get("id") == int(grid)}
+        self.assertEqual(rows, {"kick", "snare", "clap", "chat", "ohat", "tom"})
+
+    def test_perc_rows_are_rejected(self):
+        for row in ("perc1", "perc2"):
+            with self.subTest(row=row):
+                out, diags = build(TWO_KICKS.replace("bass drum-kit level -6dB row kick", f"bass drum-kit level -6dB row {row}"))
+                self.assertIsNone(out)
+                self.assertEqual([(d.line, d.field) for d in diags], [(5, "row")])
+                self.assertIn(f"row {row} has no drum voice in the drum-kit composite and would render silence",
+                              diags[0].reason)
+        out, diags = build(TWO_KICKS.replace("bass drum-kit level -6dB row kick", "bass drum-kit level -6dB row tom"))
+        self.assertEqual(diags, [])
+        self.assertIsNotNone(out)
+
 
 class GlueTone(unittest.TestCase):
     def tone(self, text):
