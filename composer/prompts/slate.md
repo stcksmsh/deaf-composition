@@ -14,7 +14,8 @@ Rules for every brief:
   mode one of `major minor dorian phrygian lydian mixolydian aeolian locrian`. `root`: the
   same root alone. Use different roots and at least four different modes across the slate.
 - `sections`: they tile the track, 64 to 160 bars in all, each a multiple of 4 bars, 8 to 64
-  bars long. Vary the section count (from 3 to 8) and the lengths across the slate.
+  bars long. Section and motif names are labels: one lowercase word or two joined by `-`, at
+  most 16 characters (`intro`, `drop-2`). Vary the section count (from 3 to 8) and the lengths across the slate.
 - `motif`: one recurring step pattern of 8 or 16 steps in the patch DSL's melodic step syntax
   (semitones from the voice root, `.` for a rest, `n?p` for a step played with p %
   probability), and the voice that plays it.
@@ -23,9 +24,9 @@ Rules for every brief:
   row (`kick snare clap chat ohat tom perc1 perc2`); several drum rows are several voices.
   Two drum-kit voices may both play row `kick` (for example a short and a long kick that the
   score crossfades). A `beatless` track has no kick. Vary the rosters across the slate.
-- `macros`: what each macro moves and when.
-- The fields above and nothing else. The prose fields (`sections[].plan`, `roster[].part`,
-  `macros[].use`) state concrete musical facts only: what plays, on which steps or bars, which
+- `macros`: what each macro (`m1` to `m8`) moves and when.
+- The fields above and nothing else. The words (section and motif names, `sections[].plan`,
+  `roster[].part`, `macros[].target` and `.use`) state concrete musical facts only: what plays, on which steps or bars, which
   parameter moves from where to where. No artist names, no mood adjectives (dark, dreamy,
   euphoric, hypnotic ...) in place of a constraint, no concept, story, image or philosophy.
 

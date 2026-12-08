@@ -16,7 +16,8 @@ Write a new brief {{INDEX}} that is at least {{THRESHOLD}} away from every other
 slate. Same rules: tempo 60 to 150, groove one of `four-on-the-floor shuffled-house
 electro-break broken-idm beatless`, `key` as `<root> <mode>` and `root`, sections 8 to 64
 bars each in multiples of 4 and 64 to 160 bars in all, an 8- or 16-step motif, 4 to 6
-voices, macros, and nothing else. No artist names, no mood adjectives, no concept text, no
+voices, macros `m1` to `m8`, section and motif names one lowercase word or two joined by `-`,
+and nothing else. No artist names, no mood adjectives, no concept text, no
 hip-hop beats, no drum and bass.
 
 Answer with that one brief as a JSON object in a ```json fenced block and nothing else.

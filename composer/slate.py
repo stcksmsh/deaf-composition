@@ -92,9 +92,13 @@ def parse(text):
     return got, []
 
 
-def _ask(client, user, purpose, sid):
-    return client.call(system=run.system_block(), user=user, model=run.OPUS, max_tokens=run.MAX_TOKENS,
-                       purpose=purpose, run_id=f"phase1b-slate/{sid}")
+def _ask(client, user, purpose, out, name):
+    """One Opus call; its answer is saved as <out>/<name>.answer.txt at once, so nothing that
+    fails later can lose a paid answer."""
+    text = client.call(system=run.system_block(), user=user, model=run.OPUS, max_tokens=run.MAX_TOKENS,
+                       purpose=purpose, run_id=f"phase1b-slate/{out.name}")
+    (out / f"{name}.answer.txt").write_text(text, encoding="utf-8")
+    return text
 
 
 def _checked(client, sid, briefs):
@@ -102,13 +106,13 @@ def _checked(client, sid, briefs):
     return {i + 1: run.check_brief(b, client, f"phase1b-slate/{sid}/{i + 1}") for i, b in enumerate(briefs)}
 
 
-def _first_valid(client, sid, rec):
+def _first_valid(client, out, rec):
     """The slate call and at most one repair; the N briefs, or None with the errors in rec."""
     prompt = run.fill("slate", PREVIOUS="")
-    text = _ask(client, prompt, "slate", sid)
+    text = _ask(client, prompt, "slate", out, "slate")
     for attempt in ("first", "repair"):
         briefs, errs = parse(text)
-        checks = _checked(client, sid, briefs) if briefs else {}
+        checks = _checked(client, out.name, briefs) if briefs else {}
         rec["calls"].append({"call": attempt, "errors": errs, "checks": checks})
         bad = errs + [f"brief {i}: {e}" for i, es in checks.items() for e in es]
         if not bad:
@@ -117,10 +121,10 @@ def _first_valid(client, sid, rec):
             return None
         prev = ("Your previous answer:\n\n" + text + "\n\nIt was refused for these errors:\n"
                 + "\n".join(f"- {e}" for e in bad) + f"\n\nAnswer again with all {N} briefs, fixing every error.")
-        text = _ask(client, run.fill("slate", PREVIOUS=prev), "slate-repair", sid)
+        text = _ask(client, run.fill("slate", PREVIOUS=prev), "slate-repair", out, "slate-repair")
 
 
-def _retry_close(client, sid, briefs, rec):
+def _retry_close(client, out, briefs, rec):
     """Write each brief that is too close to an earlier one again, once."""
     for i in range(1, len(briefs)):
         near = close_to_earlier(briefs, i)
@@ -129,14 +133,15 @@ def _retry_close(client, sid, briefs, rec):
         j, d = near
         slate_json = json.dumps(briefs, indent=2)
         text = _ask(client, run.fill("brief", SLATE=slate_json, INDEX=str(i + 1), CLOSE=str(j + 1),
-                                     DISTANCE=json.dumps(d), THRESHOLD=str(TOO_CLOSE)), "slate-retry", sid)
+                                     DISTANCE=json.dumps(d), THRESHOLD=str(TOO_CLOSE)),
+                    "slate-retry", out, f"retry-{i + 1}")
         retry = {"index": i + 1, "close_to": j + 1, "distance": d, "old": briefs[i]}
         try:
             new = json.loads(run.blocks(text, ["json"])["json"])
             errs = [] if isinstance(new, dict) else ["the JSON is not one brief object"]
         except ValueError as e:
             new, errs = None, [f"answer is not one parseable ```json block: {e}"]
-        errs = errs or run.check_brief(new, client, f"phase1b-slate/{sid}/{i + 1}")
+        errs = errs or run.check_brief(new, client, f"phase1b-slate/{out.name}/{i + 1}")
         retry["new"], retry["errors"] = new, errs
         if not errs:
             briefs[i] = new
@@ -150,27 +155,33 @@ def _retry_close(client, sid, briefs, rec):
 
 def make_slate(client, sid, runs=RUNS):
     """Write and check one slate; returns the record (status "ok" or "failed"), also written
-    to <runs>/<sid>/checks.json, with the briefs in slate.json when the slate is valid."""
+    to <runs>/<sid>/checks.json, with the briefs in slate.json when the slate is valid. Each
+    Opus answer is saved as it arrives, and a valid slate before its distances are computed."""
     out = runs / sid
     if out.exists():
         raise FileExistsError(f"{out} exists: slate ids are not reused")
+    out.mkdir(parents=True)
     rec = {"slate": sid, "run_id": f"phase1b-slate/{sid}", "too_close": TOO_CLOSE, "calls": [], "retries": []}
-    briefs = _first_valid(client, sid, rec)
+    briefs = _first_valid(client, out, rec)
+    rec["status"] = "failed" if briefs is None else "ok"
     if briefs is not None:
+        _write_briefs(out, briefs)
         rec["distances_first"] = matrix(briefs)
-        _retry_close(client, sid, briefs, rec)
+        _retry_close(client, out, briefs, rec)
         rec["distances"] = matrix(briefs)
         rec["close_pairs"] = {k: d for k, d in rec["distances"].items() if d < TOO_CLOSE}
-    rec["status"] = "failed" if briefs is None else "ok"
-    out.mkdir(parents=True)
-    if briefs is not None:
-        briefs = [{"id": f"{sid}-{i + 1}", "slate": sid, "index": i + 1,
-                   "run_id": f"phase1b-slate/{sid}/{i + 1}",
-                   **{k: v for k, v in b.items() if k not in run.RECORD_KEYS}} for i, b in enumerate(briefs)]
-        (out / "slate.json").write_text(json.dumps(briefs, indent=2) + "\n", encoding="utf-8")
+        briefs = _write_briefs(out, briefs)
     (out / "checks.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
     rec["briefs"] = briefs
     return rec
+
+
+def _write_briefs(out, briefs):
+    sid = out.name
+    briefs = [{"id": f"{sid}-{i + 1}", "slate": sid, "index": i + 1, "run_id": f"phase1b-slate/{sid}/{i + 1}",
+               **{k: v for k, v in b.items() if k not in run.RECORD_KEYS}} for i, b in enumerate(briefs)]
+    (out / "slate.json").write_text(json.dumps(briefs, indent=2) + "\n", encoding="utf-8")
+    return briefs
 
 
 def report(rec):

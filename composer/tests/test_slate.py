@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from composer import run, slate
 from composer.tests.test_run import good_brief
@@ -86,6 +87,19 @@ class DistanceTest(unittest.TestCase):
         self.assertEqual([run.check_brief(b) for b in briefs], [[]] * 8)
         self.assertGreaterEqual(min(slate.matrix(briefs).values()), slate.TOO_CLOSE)
 
+    def test_every_valid_key_has_a_distance(self):
+        a = distinct_slate()[0]
+        seen = 0
+        for letter in "ABCDEFGH":
+            for acc in ("", "#", "b", "B", "x"):
+                for mode in run.MODES + ("Dorian", "MINOR"):
+                    for root in (letter + acc, (letter + acc).lower()):
+                        b = dict(a, key=f"{root} {mode}", root=root)
+                        if run.check_brief(b) == []:
+                            seen += 1
+                            self.assertLessEqual(slate.distance(a, b)["key"], 1.0)
+        self.assertEqual(seen, 7 * 3 * (len(run.MODES) + 2))
+
     def test_components(self):
         a = brief(120, "four-on-the-floor", "C minor", [32, 32], ["kick", "hat", "bass", "lead"])
         b = brief(135, "beatless", "F# major", [32, 16, 16], ["pad", "hat", "bass", "lead"])
@@ -168,6 +182,20 @@ class MakeSlateTest(unittest.TestCase):
         self.assertEqual(rec["status"], "ok")
         self.assertIn("brief 3: roster[0].part: hip-hop or drum and bass amen break", client.calls[-9]["user"])
         self.assertEqual(rec["calls"][0]["checks"][3], ["roster[0].part: hip-hop or drum and bass amen break"])
+
+    def test_answer_and_slate_survive_a_crash_after_the_call(self):
+        client = SlateClient([answer(distinct_slate())])
+        with mock.patch.object(slate, "matrix", side_effect=RuntimeError("boom")), \
+                self.assertRaises(RuntimeError):
+            slate.make_slate(client, "s1", runs=self.runs)
+        self.assertEqual(json.loads((self.runs / "s1" / "slate.answer.txt").read_text()[8:-5]), distinct_slate())
+        self.assertEqual(len(json.loads((self.runs / "s1" / "slate.json").read_text())), 8)
+
+    def test_every_opus_answer_is_saved(self):
+        client = SlateClient([answer(distinct_slate()[:7]), "no json here"])
+        slate.make_slate(client, "s1", runs=self.runs)
+        self.assertEqual((self.runs / "s1" / "slate-repair.answer.txt").read_text(), "no json here")
+        self.assertTrue((self.runs / "s1" / "slate.answer.txt").exists())
 
     def test_slate_id_is_not_reused(self):
         (self.runs / "s1").mkdir()

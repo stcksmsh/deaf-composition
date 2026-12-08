@@ -28,7 +28,10 @@ Written to `runs/phase1b-slate/<S>/` (S is the first unused `s1`, `s2`, ... unle
 `phase1b-slate/<S>/<i>`, so attempts made from a brief later get their own run ids under it;
 and `checks.json`: each call's parse errors and per-brief `check_brief` errors, the pairwise
 distances before and after the retries, every retry (old brief, new brief, its errors, which
-was kept, any distance still under the threshold), `close_pairs` and `status`. The Opus calls
+was kept, any distance still under the threshold), `close_pairs` and `status`; and each raw
+Opus answer as it arrives (`slate.answer.txt`, `slate-repair.answer.txt`, `retry-<i>.answer.txt`).
+A valid `slate.json` is written before the distances are computed and again after the
+retries, so a crash after a paid call loses nothing. The Opus calls
 are in the ledger under run id `phase1b-slate/<S>`, the Haiku checks under
 `phase1b-slate/<S>/<i>`.
 
@@ -36,10 +39,13 @@ are in the ledger under run id `phase1b-slate/<S>`, the Haiku checks under
 
 `tempo_bpm` (whole number, 60..150: drum and bass lives at 160-180), `groove` (one of
 `four-on-the-floor`, `shuffled-house`, `electro-break`, `broken-idm`, `beatless`), `key`
-(`<root> <mode>`, mode one of major, minor, ionian, dorian, phrygian, lydian, mixolydian,
-aeolian, locrian) and `root` (the key's root), `sections` (name, bars, plan), `motif`
-(name, 8 or 16 steps, voice), `roster` (voice, composite, drum-kit row, part), `macros`
-(macro, target, use). Any other field is refused.
+(`<root> <mode>`: the root spelled exactly, `A`-`G` with an optional `#` or `b`, so `a`,
+`BB` or `bb` are refused; the mode, in any case, one of major, minor, ionian, dorian,
+phrygian, lydian, mixolydian, aeolian, locrian) and `root` (the key's root), `sections`
+(name, bars, plan), `motif` (name, 8 or 16 steps, voice), `roster` (voice, composite,
+drum-kit row, part), `macros` (macro, target, use). Section and motif names are labels: one
+lowercase word or two joined by `-`, at most 16 characters; `macro` is `m1`..`m8`. Any other
+field is refused.
 
 ### Distance
 
@@ -63,14 +69,24 @@ apart scores 0.13; a different groove family alone adds 0.2.
 - the fields and ranges above; sections a multiple of 4 bars in 8..64, 64..160 bars in all;
   an 8- or 16-step motif; 4-6 voices with distinct lowercase names, known composites, a
   drum row for each `drum-kit` voice. Two `drum-kit` voices may both play row `kick`.
-- a denylist (`run.DENY`), matched case-insensitively as whole words: artist names, mood
-  adjectives (dark, dreamy, euphoric, hypnotic, ...) and hip-hop or drum and bass words
-  (hip hop, boom bap, trap, drum and bass, dnb, jungle, amen break, ...). It reads only the
-  free-text fields `sections[].plan`, `roster[].part` and `macros[].use`, plus the `groove`
-  value, never names or DSL values, so a `dark` motif name or a later `warm` patch setting
-  is not affected.
+- a denylist (`run.DENY`): artist names, mood adjectives and hip-hop or drum and bass
+  words. It reads the brief's words: `sections[].name` and `.plan`, `motif.name`,
+  `roster[].part`, `macros[].target` and `.use`, plus the `groove` value; never voice names
+  or DSL values, so a `dark` voice or a later `warm` patch setting is not affected. Choices
+  that keep false positives low in that prose:
+  - mood words match by stem, case-insensitively (`dark` catches darker and darkly, `dream`
+    dreamy and dreamily, `hypnoti`, `melanchol`, ...); words whose stem starts ordinary
+    musical words are whole words with their inflections instead (serene but not serenade,
+    energetic but not energy, happy but not happen, atmospheric).
+  - artist names that are also ordinary words (Justice, Orbital, Eno, Burial, Underworld,
+    Stardust, Cassius, SebastiAn) match only capitalised, exactly; the rest (Daft Punk,
+    Aphex, Autechre, ...) in any case.
+  - `trap` and `drill` alone are not matched (a trap kit, a drill pattern); `trap beat`,
+    `trap hats` and `trap drums` are. Hip hop, boom bap, drum and bass, dnb, jungle, amen
+    break and the like are whole words.
 - with a client and no other error, the concept check: one `claude-haiku-5-5` call on the
-  same free-text fields asks whether any of them is concept or philosophy text (a story,
+  same fields, inside a `<brief_fields>` block that the prompt calls data to classify, not
+  instructions (a `brief_fields>` inside the text is defused), asks whether any of them is concept or philosophy text (a story,
   theme, image, feeling to evoke, metaphor) and answers `{"concept": bool, "quote": ...}`.
   `true` refuses the brief with the quote; an answer that is not that JSON fails the check
   with the raw text in the error.
