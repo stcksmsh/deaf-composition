@@ -40,7 +40,11 @@
       "Bash(date:*)",
       "Bash(stat:*)",
       "Bash(touch:*)",
-      "Bash(nonslop:*)"
+      "Bash(nonslop:*)",
+      "Bash(/secondary/deaf-composition-data/composer-venv/bin/python -m composer.run *)",
+      "Bash(/secondary/deaf-composition-data/composer-venv/bin/python -m composer.export *)",
+      "Bash(env TMPDIR=/secondary/deaf-composition-data/scratch/tmp DC_BUDGET_USD=15 /secondary/deaf-composition-data/composer-venv/bin/python -m composer.run *)",
+      "Bash(env TMPDIR=/secondary/deaf-composition-data/scratch/tmp DC_BUDGET_USD=15 /secondary/deaf-composition-data/composer-venv/bin/python -m composer.export *)"
     ],
     "deny": [
       "Bash(git push --force:*)",
