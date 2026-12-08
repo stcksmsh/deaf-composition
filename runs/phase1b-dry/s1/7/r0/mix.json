@@ -1,0 +1,6 @@
+{
+  "voices": {
+    "cowbell": {"pan": -0.3},
+    "lead": {"pan": 0.2}
+  }
+}

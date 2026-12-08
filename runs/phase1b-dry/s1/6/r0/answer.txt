@@ -1,0 +1,27 @@
+STATUS: complete (all four blocks rewritten; the previous answer had none)
+
+```patch
+# s1-6: four-on-the-floor, B minor, 124 bpm
+track s1-6
+tempo 124
+
+motif stab 0 . 3 . . 7 . 3 . . 10 . 7 . . .
+
+voice kick drum-kit level -6dB row kick
+  set kick-decay 300ms
+  A x . . . x . . . x . . . x . . .
+
+voice clap drum-kit level -10dB row clap
+  A . . . . x . . . . . . . x . . .
+
+voice chat drum-kit level -14dB row chat
+  A . . x . . . x . . . x . . . x .
+
+voice stab sequenced-part level -8dB
+  set wave saw
+  set unison 4
+  set detune 20ct
+  A motif stab 0
+  B motif stab 2
+
+voice bass analog-vo

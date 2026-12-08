@@ -1,0 +1,19 @@
+{
+  "key": "kick",
+  "key_threshold_db": -18,
+  "voices": {
+    "kick": {"level_db": 0, "hp_hz": 30, "eq": [{"type": "peak", "freq_hz": 250, "gain_db": -2, "q": 1}]},
+    "ohat": {"level_db": -2, "pan": 0.3, "hp_hz": 400},
+    "perc": {"level_db": -4, "pan": -0.3, "hp_hz": 300},
+    "tom": {"level_db": -3, "pan": 0.2, "hp_hz": 120},
+    "bass": {"level_db": -2, "hp_hz": 30, "eq": [{"type": "peak", "freq_hz": 250, "gain_db": -2, "q": 1}],
+             "duck": {"amount_db": 6, "attack_ms": 3, "release_ms": 120}},
+    "seq": {"level_db": -3, "pan": -0.2, "hp_hz": 150,
+            "duck": {"amount_db": 4, "attack_ms": 5, "release_ms": 160},
+            "sends": {"verb": -12}}
+  },
+  "buses": {"verb": {"level_db": 0, "hp_hz": 200}},
+  "master": {"hp_hz": 25, "lp_hz": 0, "eq": [],
+             "comp": {"threshold_db": -14, "ratio": 2, "attack_ms": 30, "release_ms": 150, "knee_db": 6},
+             "input_lufs": -20, "target_lufs": -14, "ceiling_dbtp": -1, "max_gr_db": 6}
+}

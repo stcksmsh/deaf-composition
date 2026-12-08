@@ -1,0 +1,57 @@
+track s1-5
+tempo 120
+motif loop 0 . . 0 . . 7 . . 0 . . 10 . 7 .
+
+voice kick drum-kit level -4dB row kick
+  A x . . . x . . . x . . . x . . .
+  set kick-tune 52Hz
+  set kick-decay 300ms
+  set kick-drive 6dB
+  set bus-tone 12kHz
+
+voice ohat drum-kit level -10dB row ohat
+  A . . x x?50 . . x x?50 . . x x?50 . . x x?50
+  set hat-level -4dB
+
+voice perc drum-kit level -10dB row perc1
+  A . . . . . x . . . . . . . x . .
+  set bus-tone 10kHz
+
+voice chord analog-voice level -9dB
+  A motif loop
+  B motif loop 5
+  set wave-1 saw
+  set wave-2 saw
+  set octave-1 A3
+  set octave-2 E4
+  set mix-2 0.7
+  set resonance 0.4
+  set amp-attack 5ms
+  set amp-decay 300ms
+  set amp-sustain 0.4
+  set amp-release 120ms
+  gate 55%
+  snapshot bright drive 8dB
+
+voice bass sequenced-part-sub level -6dB
+  A . . 0 . . . 0 . . . 10 . . . 7 .
+  set wave sine
+  set transpose -3st
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.2
+  set release 80ms
+  gate 70%
+
+macro m1 chord.cutoff 250Hz..6kHz
+macro m2 glue.duck -6dB..-24dB
+
+bank c_return2 chord B
+
+bus glue threshold -20dB
+bus glue ratio 3
+bus space echo 12%
+bus space time 375ms
+bus space feedback 35%
+bus space room 18%
+bus space decay 2.5s

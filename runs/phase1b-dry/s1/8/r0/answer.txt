@@ -1,0 +1,168 @@
+The previous answer had only the ```patch block. The cue, intent and mix blocks were missing, and the cue block was cut off mid-line. I've added all three and left the patch unchanged. The previous answer had no `STATUS:` line, so none is added here.
+
+```patch
+track s1_8
+tempo 146
+
+motif drill 0 . 0 12 . 0 . 7 0 . 0 . 3?50 . 0 .
+
+voice kick drum-kit level -4dB row kick
+  A x . . . x . . . x . . . x . . .
+  set kick-tune 45Hz
+  set kick-decay 600ms
+  set kick-drive 6dB
+
+voice ohat drum-kit level -14dB row ohat
+  A . . . x . . . x . . . x . . . x
+  set hat-level -4dB
+
+voice perc drum-kit level -14dB row perc1
+  A . . x?50 . . . . . . . x?50 . x?50 . . .
+
+voice tom drum-kit level -10dB row tom
+  A . . . . . . . x . . . . . . . x
+  set tom-tune 110Hz
+  set tom-level -2dB
+
+voice bass analog-voice level -8dB
+  A . 0 0 0 . 0 0 0 . 0 0 0 . 0 0 0
+  set wave-1 saw
+  set octave-1 F1
+  set wave-2 square
+  set octave-2 F1
+  set mix-2 0.35
+  set drive 12dB
+  set amp-attack 1ms
+  set amp-decay 150ms
+  set amp-sustain 0.5
+  set amp-release 60ms
+  set filter-attack 1ms
+  set filter-decay 200ms
+  set filter-sustain 0.2
+  set env-depth 0.3
+  snapshot grit resonance 0.4
+
+voice seq sequenced-part-sub level -12dB
+  A motif drill
+  B 3 . 3 15 . 3 . 10 3 . 3 . 6?50 . 3 .
+  set wave saw
+  set transpose 5st
+  set attack 2ms
+  set decay 200ms
+  set sustain 0.4
+  set release 120ms
+  gate 60%
+  snapshot wide unison 4 detune 30ct
+  snapshot thick unison 6 detune 45ct
+
+macro m1 bass.cutoff 150Hz..1.5kHz
+macro m2 space.room 10%..60%
+macro m3 seq.tone 500Hz..7kHz
+
+bank pkb seq B
+
+bus space echo 12%
+bus space feedback 35%
+bus space tone 6kHz
+bus space damp 6kHz
+bus space decay 2.5s
+bus space predelay 20ms
+```
+
+```cue
+# s1_8: 146 bpm, 160 bars
+tempo 146
+meter 4/4
+bars 160
+seed 1
+roster kick ohat perc tom bass seq
+
+cue c_a: kick
+cue c_b: kick ohat
+cue c_c: kick ohat bass
+cue c_d: kick ohat bass perc
+cue c_e: kick ohat bass perc seq
+cue c_f: kick ohat bass perc seq tom
+cue brk: ohat perc tom seq
+cue pk:  kick ohat perc tom bass seq
+cue pkb: kick ohat perc tom bass seq
+cue o1:  kick ohat perc bass
+cue o2:  kick ohat bass
+
+section intro  0   16
+section rumble 16  32
+section seq    48  32
+section break  80  16
+section peak   96  48
+section outro  144 16
+
+at 0   cue c_a
+at 8   cue c_b                              # ohat enters
+at 12  tone kick 0.7->1.0 over 4 bars smooth  # lead-in to bass entry
+at 16  cue c_c                              # bass enters
+at 24  cue c_d                              # perc enters
+at 40  m1 0.0->1.0 over 8 bars exp          # bass cutoff 150Hz to 1.5kHz, ends on 48
+at 48  cue c_e                              # seq enters
+at 64  cue c_f                              # tom enters
+at 72  fade bass 1->0 over 8 bars lin       # bass fades into the break
+at 80  cue brk                              # kick and bass exit
+at 80  m2 0.1->0.6 over 8 bars lin          # space room 10% to 60%
+at 88  m3 0.0->1.0 over 8 bars exp          # seq tone opens into the peak
+at 96  cue pk                               # kick and bass re-enter
+at 112 cue pkb                              # seq switches to bank B
+at 128 m1 1.0->0.0 over 8 bars lin          # bass cutoff drops back
+at 136 fade seq 1->0 over 8 bars lin        # seq fades before the outro
+at 144 cue o1                               # seq and tom exit
+at 152 cue o2                               # perc exits
+```
+
+```intent
+{
+  "sections": [
+    {"name": "intro", "voices": ["kick"], "loudness_lu": -4, "density": 6, "emphasis": "low"},
+    {"name": "rumble", "voices": ["kick", "ohat", "bass"], "loudness_lu": -1, "density": 18, "emphasis": "sub"},
+    {"name": "seq", "voices": ["kick", "ohat", "bass", "perc", "seq"], "loudness_lu": 0, "density": 26, "emphasis": "low"},
+    {"name": "break", "voices": ["ohat", "perc", "tom", "seq"], "loudness_lu": -3, "density": 14, "emphasis": "lowmid"},
+    {"name": "peak", "voices": ["kick", "ohat", "perc", "tom", "bass", "seq"], "loudness_lu": 1.5, "density": 28, "emphasis": "sub"},
+    {"name": "outro", "voices": ["kick", "ohat", "bass"], "loudness_lu": -2, "density": 20, "emphasis": "low"}
+  ],
+  "voices": [
+    {"voice": "kick", "runs": [
+      {"enter": 0, "exit": 80, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 96, "exit": 160, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "ohat", "runs": [{"enter": 8, "exit": 160, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "perc", "runs": [{"enter": 24, "exit": 152, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "tom", "runs": [{"enter": 64, "exit": 144, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "bass", "runs": [
+      {"enter": 16, "exit": 80, "rise_bars": 0, "fall_bars": 8},
+      {"enter": 96, "exit": 160, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "seq", "runs": [{"enter": 48, "exit": 144, "rise_bars": 0, "fall_bars": 8}]}
+  ],
+  "payoff": {"bar": 96, "loudness_lu": 4, "density": 12, "band": "sub", "band_db": 6},
+  "tolerance": {"plays": 1, "loudness_lu": 1.5, "density": 2, "emphasis_db": 3, "enter_bar": 1,
+                "exit_bar": 1, "rise_bars": 1, "fall_bars": 1, "payoff_lu": 1, "payoff_density": 2,
+                "payoff_band_db": 3}
+}
+```
+
+```mix
+{
+  "key": "kick",
+  "key_threshold_db": -18,
+  "voices": {
+    "kick": {"level_db": 0, "hp_hz": 30, "eq": [{"type": "peak", "freq_hz": 250, "gain_db": -2, "q": 1}]},
+    "ohat": {"level_db": -2, "pan": 0.3, "hp_hz": 400},
+    "perc": {"level_db": -4, "pan": -0.3, "hp_hz": 300},
+    "tom": {"level_db": -3, "pan": 0.2, "hp_hz": 120},
+    "bass": {"level_db": -2, "hp_hz": 30, "eq": [{"type": "peak", "freq_hz": 250, "gain_db": -2, "q": 1}],
+             "duck": {"amount_db": 6, "attack_ms": 3, "release_ms": 120}},
+    "seq": {"level_db": -3, "pan": -0.2, "hp_hz": 150,
+            "duck": {"amount_db": 4, "attack_ms": 5, "release_ms": 160},
+            "sends": {"verb": -12}}
+  },
+  "buses": {"verb": {"level_db": 0, "hp_hz": 200}},
+  "master": {"hp_hz": 25, "lp_hz": 0, "eq": [],
+             "comp": {"threshold_db": -14, "ratio": 2, "attack_ms": 30, "release_ms": 150, "knee_db": 6},
+             "input_lufs": -20, "target_lufs": -14, "ceiling_dbtp": -1, "max_gr_db": 6}
+}
+```

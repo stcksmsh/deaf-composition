@@ -86,7 +86,7 @@ apart scores 0.13; a different groove family alone adds 0.2.
     break and the like are whole words.
 - with a client and no other error, the concept check: one `claude-haiku-5-5` call on the
   same fields, inside a `<brief_fields>` block that the prompt calls data to classify, not
-  instructions (a `brief_fields>` inside the text is defused), asks whether any of them is concept or philosophy text (a story,
+  instructions (a `brief_fields>` inside the text, in any case and with any spacing before the `>`, is defused), asks whether any of them is concept or philosophy text (a story,
   theme, image, feeling to evoke, metaphor) and answers `{"concept": bool, "quote": ...}`.
   `true` refuses the brief with the quote; an answer that is not that JSON fails the check
   with the raw text in the error.
@@ -100,15 +100,62 @@ Per attempt (seeds 1-5): one `claude-sonnet-5-5` call (`compose.md`) writes a ``
 2. `python -m composer.patch compile --kabl $KABL_PIN --force`
 3. `python -m composer.cuescore compile --binding`
 4. `kabl-render` of the mix and of every voice's stem patch, in parallel, 5-minute timeout each
-5. `composer.gate.check` (a crash or timeout is a `render_failure` with the stderr tail);
-   stem WAVs are deleted once gated
-6. `composer.report.run_critic` (critic venv) and `composer.report.build`
+5. `composer.mix` mixes and masters the stems in REAPER (docs/mix.md), then
+   `composer.gate.check` (a crash or timeout is a `render_failure` with the stderr tail)
+6. `composer.report.run_critic` (critic venv) with the stems, for the per-voice features,
+   and `composer.report.build`; the stem WAVs are deleted after it, or after the gate when
+   the gate fails
 
 An answer that is not exactly one block of each, or any error in steps 1-5, goes with the
 errors to one `claude-haiku-5-5` repair call (`repair.md`), and the pipeline runs once more
 in `.../repair/`. If that fails too, the attempt is recorded as failed; there is no second
 repair. Every call uses the same cached system block: `prompts/system.md`, then
 `docs/patch-dsl.md`, then `docs/cue-score.md`.
+
+## Critic loop (Phase 1b)
+
+`python -m composer.run loop <slate> <i>` (`composer/loop.py`) makes one track from brief
+`<i>` of `runs/phase1b-slate/<slate>/slate.json` and revises it against the critic. Run id
+`phase1b-dry/<slate>/<i>`, seed 1.
+
+- Round 0: one `claude-sonnet-5-5` call (`loop-compose.md`) writes ```patch, ```cue,
+  ```intent (the intent table, docs/intent.md) and ```mix (a mix spec merged over the
+  default, docs/mix.md; `{}` keeps the default), then `STATUS: done` or `STATUS: revise`.
+- Each round is built as an attempt is (above), with two additions: after the compile the
+  intent table is checked against the score (sections, roster, bars), and the mix uses the
+  composer's spec. The critic gets the stems every round. `intent.gaps` gives the gap list
+  and `intent.summary` the gap count (outside tolerance) and total gap.
+- An answer that does not parse (an intent table that is not valid included), fails the
+  intent check, fails to compile or fails the gate gets one `claude-haiku-5-5` repair
+  (`loop-repair.md`) in `.../r<k>/repair/`. If the repair fails too, the round has failed.
+- Rounds 1..3 (`loop-revise.md`) give the composer its previous answer, the full critic
+  report, the gap list, the informational metrics and the last revision (its ```addressing
+  block, the diff of the four files, and whether each gap it named moved; none in round 1).
+  A revision starts with an ```addressing block naming the gap keys or listener notes it
+  addresses. Every call also lists the tools (`loop-tools.md`) and the listener notes
+  (`loop-notes.md`), which are observations, not rules.
+- The cached system block is `run.system_block()` plus docs/intent.md and docs/mix.md.
+
+The loop stops after the first of:
+
+| rule | when | kept round |
+|---|---|---|
+| a | the composer declared done and every gap is within its tolerance | this round |
+| b | 3 revision rounds have run | round 3 |
+| c | a revision reduces neither the gap count nor the total gap, or fails after its repair | the previous round |
+| failed | round 0 fails after its repair | none |
+| cap | the track's ledger spend plus the worst case of the next call would pass $0.80, or the phase budget (`DC_BUDGET_USD`) refuses the call | the last round that was kept |
+
+Committed under `runs/phase1b-dry/<slate>/<i>/`: `brief.json`; `record.json` (the rounds
+table: outcome, repaired, stage, gaps outside, total gap, declared done, cost, mix sha256;
+the stop rule and why, the kept round, its tolerance flags, the informational metrics of
+round 0 and of the kept round, the track's ledger spend); and per round `r<k>/`: the raw
+`answer.txt` (and `pre-repair/answer.txt`), `track.patch`, `track.cue`, `intent.json`,
+`mix.json`, `addressing.txt`, `mix.spec.json` (the spec the mix used), `round.json`,
+`gaps.json`, `report.json` and `report.txt`. Every round's mix stays in
+`/secondary/deaf-composition-data/runs/phase1b-dry/<slate>/<i>/r<k>/{first,repair}/`.
+`rerender-loop <slate> <i> <round>` renders a round's committed files again and stores
+`{sha256, match}` in its `round.json`.
 
 ## Commands
 
@@ -123,6 +170,8 @@ $V -m composer.run $K attempt techno 1     # one attempt (refused if already rec
 $V -m composer.run $K all                  # every unrecorded attempt, briefs in order
 $V -m composer.run $K rerender techno 1    # render the committed DSL again, compare sha256
 $V -m composer.run summary                 # runs/phase1-first/summary.md
+$V -m composer.run $K loop s1 6            # critic loop on brief 6 of slate s1
+$V -m composer.run $K rerender-loop s1 6 2 # render round 2 again, compare sha256
 $V -m composer.export                      # 10 blind-listen files + key.json
 $V -m composer.export --single techno/1 --name early-techno.wav
 ```

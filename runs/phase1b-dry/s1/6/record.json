@@ -1,0 +1,31 @@
+{
+  "slate": "s1",
+  "index": 6,
+  "brief": "s1-6",
+  "run_id": "phase1b-dry/s1/6",
+  "cap_usd": 0.8,
+  "rounds": [
+    {
+      "round": 0,
+      "outcome": "failed",
+      "repaired": true,
+      "stage": "parse",
+      "gaps_outside": null,
+      "gap_total": null,
+      "done_declared": false,
+      "usd": 0.263894,
+      "mix_sha256": null
+    }
+  ],
+  "stop": {
+    "rule": "failed",
+    "reason": "round 0 failed after its repair (parse: answer: no ```patch block and no ```cue block and no ```intent block and no ```mix block); there is no round to keep"
+  },
+  "kept_round": null,
+  "tolerance_flags": null,
+  "metrics": {
+    "round0": null,
+    "kept": null
+  },
+  "spend_usd": 0.263894
+}

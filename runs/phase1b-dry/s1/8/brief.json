@@ -1,0 +1,100 @@
+{
+  "id": "s1-8",
+  "slate": "s1",
+  "index": 8,
+  "run_id": "phase1b-slate/s1/8",
+  "tempo_bpm": 146,
+  "groove": "four-on-the-floor",
+  "key": "F minor",
+  "root": "F",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 16,
+      "plan": "kick every quarter from bar 0; ohat enters at bar 8 on offbeats"
+    },
+    {
+      "name": "rumble",
+      "bars": 32,
+      "plan": "bass enters at bar 16 on 16ths; perc enters at bar 24; m1 raises bass cutoff over bars 40-47"
+    },
+    {
+      "name": "seq",
+      "bars": 32,
+      "plan": "seq enters at bar 48 playing the motif; tom enters at bar 64 on steps 7 and 15"
+    },
+    {
+      "name": "break",
+      "bars": 16,
+      "plan": "kick and bass exit at bar 80; m2 raises space room over bars 80-87; m3 raises seq tone over bars 88-95"
+    },
+    {
+      "name": "peak",
+      "bars": 48,
+      "plan": "kick and bass re-enter at bar 96; seq switches to bank B at bar 112; m1 drops bass cutoff over bars 128-135"
+    },
+    {
+      "name": "outro",
+      "bars": 16,
+      "plan": "seq and tom exit at bar 144; perc exits at bar 152; kick ends at bar 160"
+    }
+  ],
+  "motif": {
+    "name": "drill",
+    "steps": "0 . 0 12 . 0 . 7 0 . 0 . 3?50 . 0 .",
+    "voice": "seq"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "every quarter note, kick-tune 45Hz, kick-decay 600ms"
+    },
+    {
+      "voice": "ohat",
+      "composite": "drum-kit",
+      "row": "ohat",
+      "part": "steps 3, 7, 11, 15"
+    },
+    {
+      "voice": "perc",
+      "composite": "drum-kit",
+      "row": "perc1",
+      "part": "steps 2, 10 and 12 at 50%"
+    },
+    {
+      "voice": "tom",
+      "composite": "drum-kit",
+      "row": "tom",
+      "part": "steps 7 and 15, tom-tune 110Hz"
+    },
+    {
+      "voice": "bass",
+      "composite": "analog-voice",
+      "part": "16ths on F1 except the kick steps, cutoff on m1, drive 12dB"
+    },
+    {
+      "voice": "seq",
+      "composite": "sequenced-part-sub",
+      "part": "plays the motif, saw, tone on m3; bank B shifts it up 3 semitones"
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "bass cutoff",
+      "use": "150Hz to 1.5kHz over bars 40-47; back to 200Hz over bars 128-135"
+    },
+    {
+      "macro": "m2",
+      "target": "space room",
+      "use": "10% to 60% over bars 80-87"
+    },
+    {
+      "macro": "m3",
+      "target": "seq tone",
+      "use": "500Hz to 7kHz over bars 88-95"
+    }
+  ]
+}

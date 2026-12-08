@@ -1,0 +1,89 @@
+{
+  "id": "s1-5",
+  "slate": "s1",
+  "index": 5,
+  "run_id": "phase1b-slate/s1/5",
+  "tempo_bpm": 120,
+  "groove": "shuffled-house",
+  "key": "A mixolydian",
+  "root": "A",
+  "sections": [
+    {
+      "name": "intro",
+      "bars": 16,
+      "plan": "kick every quarter from bar 0; ohat enters at bar 8 on offbeat 8ths"
+    },
+    {
+      "name": "filter",
+      "bars": 16,
+      "plan": "chord enters at bar 16 with cutoff at 250Hz; m1 opens chord cutoff over bars 16-31"
+    },
+    {
+      "name": "groove",
+      "bars": 32,
+      "plan": "bass enters at bar 32; perc enters at bar 40; m2 raises glue duck depth over bars 48-55"
+    },
+    {
+      "name": "breakdown",
+      "bars": 16,
+      "plan": "kick and bass exit at bar 64; m1 closes chord cutoff to 400Hz over bars 64-71 and reopens over bars 72-79"
+    },
+    {
+      "name": "return",
+      "bars": 24,
+      "plan": "kick and bass re-enter at bar 80; chord switches to bank B at bar 88"
+    },
+    {
+      "name": "outro",
+      "bars": 16,
+      "plan": "chord exits at bar 104; perc exits at bar 108; kick ends at bar 120"
+    }
+  ],
+  "motif": {
+    "name": "loop",
+    "steps": "0 . . 0 . . 7 . . 0 . . 10 . 7 .",
+    "voice": "chord"
+  },
+  "roster": [
+    {
+      "voice": "kick",
+      "composite": "drum-kit",
+      "row": "kick",
+      "part": "steps 1, 5, 9, 13"
+    },
+    {
+      "voice": "ohat",
+      "composite": "drum-kit",
+      "row": "ohat",
+      "part": "steps 3, 7, 11, 15 plus ghost hits on 4, 8, 12, 16 at 50%"
+    },
+    {
+      "voice": "perc",
+      "composite": "drum-kit",
+      "row": "perc1",
+      "part": "steps 6 and 14 at 75%"
+    },
+    {
+      "voice": "chord",
+      "composite": "analog-voice",
+      "part": "two saws 7 semitones apart play the motif, cutoff on m1, resonance 0.4; bank B shifts it up 5 semitones"
+    },
+    {
+      "voice": "bass",
+      "composite": "sequenced-part-sub",
+      "part": "notes on steps 3, 7, 11, 15: 0, 0, 10, 7, sine, decay 200ms"
+    }
+  ],
+  "macros": [
+    {
+      "macro": "m1",
+      "target": "chord cutoff",
+      "use": "250Hz to 6kHz over bars 16-31; 6kHz to 400Hz over bars 64-71; back to 6kHz over bars 72-79"
+    },
+    {
+      "macro": "m2",
+      "target": "glue duck",
+      "use": "-6dB to -24dB over bars 48-55"
+    }
+  ]
+}

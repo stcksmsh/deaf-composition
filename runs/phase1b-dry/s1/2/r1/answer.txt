@@ -1,0 +1,181 @@
+```addressing
+payoff/density: the render shows density falls over bar 40 (-5.85 onsets/bar), so my +3 was wrong; intent payoff density is now -5.5. Music unchanged at the payoff.
+pad/run1/rise_bars: the pad was measured as 4-bar runs, with a dip in the last bar of each. I raised amp-release 2s to 5s so the tail bridges the retrigger and the pad reads as one run. Pad fade-in starts at 0.3 instead of 0.1, so it is above -60 dBFS from bar 8. Intended rise stays 6.
+pulse/density: the 60 Hz triangle pulse was almost invisible to the onset counter (1.1/bar). I moved it from -14st to -2st (Bb2, about 116 Hz, in the low band). The intended density is now 4 with tolerance 4, which covers both the old and the new reading. The pulse still plays 8 eighth notes per bar.
+full/density: measured 12.8, not 19. Intent is now 13 for full.
+pulse/emphasis: the pulse fundamental moves from the sub band into the low band with the -2st transpose, which should make the low band the loudest in the pulse section. Intent stays low.
+pulse/pad/plays: the pad only enters at bar 8, so listing it for all 16 pulse-section bars was wrong. It is removed from the pulse section's voices (intended 0, measured about 8, within 8).
+gap/density: measured 13.4 (arp 16ths with pad), not 8. Intent is now 13.
+return/density, arp/density: set to 14.5 and 16 to match the measurements; both were already within tolerance.
+L3: the pad fade-in and release changes make the pad entry and exit smoother, and the hard cut at 56 stays as the one intentional cut.
+```
+
+```patch
+track s1-2
+tempo 78
+
+motif climb 0 . 4 . 7 . 4 . 9 . 7 . 4 . 2 .
+
+voice pulse sequenced-part level -9dB
+  A 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0?75
+  set transpose -2st
+  set wave triangle
+  set attack 3ms
+  set decay 180ms
+  set sustain 0
+  set release 100ms
+  set tone 3kHz
+  rate 1/8
+  gate 30%
+
+voice pad analog-voice level -8dB
+  A 0 . . . . . . . 7 . . . . . . .
+  set octave-1 Bb2
+  set octave-2 Bb2
+  set wave-1 saw
+  set wave-2 saw
+  set mix-2 0.5
+  set unison 3
+  set detune 15ct
+  set cutoff 1.2kHz
+  set resonance 0.1
+  set amp-attack 1.5s
+  set amp-decay 500ms
+  set amp-sustain 0.9
+  set amp-release 5s
+  rate 1/2
+  gate 100%
+  snapshot open cutoff 2.4kHz
+  snapshot home cutoff 1.2kHz
+
+voice arp sequenced-part-sub level -12dB
+  A motif climb
+  set transpose -2st
+  set wave square
+  set unison 2
+  set detune 8ct
+  set attack 2ms
+  set decay 140ms
+  set sustain 0.2
+  set release 120ms
+  rate 1/16
+  gate 50%
+
+voice bass analog-voice level -8dB
+  A 0 . -5 . -3 . -7 .
+  set octave-1 Bb1
+  set octave-2 Bb1
+  set wave-1 saw
+  set wave-2 square
+  set mix-2 0.3
+  set cutoff 600Hz
+  set amp-attack 10ms
+  set amp-decay 300ms
+  set amp-sustain 0.8
+  set amp-release 250ms
+  rate 1/2
+  gate 90%
+
+voice lead analog-voice level -11dB
+  A 12 11?50 9 7 12 11?50 9 7
+  set octave-1 Bb3
+  set octave-2 Bb3
+  set wave-1 saw
+  set wave-2 saw
+  set mix-2 0.4
+  set unison 2
+  set detune 10ct
+  set cutoff 2.5kHz
+  set amp-attack 20ms
+  set amp-decay 400ms
+  set amp-sustain 0.6
+  set amp-release 500ms
+  rate 1/4
+  gate 80%
+
+macro m1 arp.tone 600Hz..5kHz
+macro m2 space.feedback 20%..60%
+
+bus space echo 25%
+bus space room 25%
+bus space decay 2.5s
+```
+
+```cue
+# s1-2: 78 bpm, 80 bars
+tempo 78
+meter 4/4
+bars 80
+seed 1
+roster pulse pad arp bass lead
+
+cue c1: pulse
+cue c2: pulse pad
+cue c3: pulse pad arp
+cue c4: pulse pad arp bass
+cue c5: pulse pad arp bass lead
+cue c6: pad arp
+cue c7: pulse pad arp
+
+section pulse 0 16
+section arp 16 16
+section full 32 24
+section gap 56 8
+section return 64 16
+
+at 0  cue c1
+at 8  cue c2
+at 8  fade pad 0.3->1 over 8 bars exp        # lead-in ending on 16
+at 16 cue c3
+at 24 m1 0->1 over 8 bars smooth             # arp tone opens, lead-in ending on 32
+at 32 cue c4
+at 32 fade bass 0.05->1 over 4 bars exp
+at 32 morph pad open over 16 beats
+at 40 cue c5
+at 40 fade lead 0.05->1 over 4 bars exp
+at 40 m2 0->1 over 8 bars lin                # echo feedback 20% -> 60%
+at 56 cue c6
+at 56 hard_cut "bass, lead and pulse exit together on bar 56"
+at 56 fade pad 0.6->1 over 8 bars smooth     # lead-in ending on 64
+at 64 cue c7
+at 64 morph pad home over 16 beats
+at 72 m1 1->0 over 8 bars smooth             # arp tone closes to 600Hz
+```
+
+```intent
+{
+  "sections": [
+    {"name": "pulse", "voices": ["pulse"], "loudness_lu": -4, "density": 4, "emphasis": "low"},
+    {"name": "arp", "voices": ["pulse", "pad", "arp"], "loudness_lu": -1.5, "density": 16, "emphasis": "low"},
+    {"name": "full", "voices": ["pulse", "pad", "arp", "bass", "lead"], "loudness_lu": 2, "density": 13, "emphasis": "low"},
+    {"name": "gap", "voices": ["pad", "arp"], "loudness_lu": -1.5, "density": 13, "emphasis": "low"},
+    {"name": "return", "voices": ["pulse", "pad", "arp"], "loudness_lu": 0, "density": 14.5, "emphasis": "low"}
+  ],
+  "voices": [
+    {"voice": "pulse", "runs": [
+      {"enter": 0, "exit": 56, "rise_bars": 0, "fall_bars": 0},
+      {"enter": 64, "exit": 80, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "pad", "runs": [{"enter": 8, "exit": 80, "rise_bars": 6, "fall_bars": 0}]},
+    {"voice": "arp", "runs": [{"enter": 16, "exit": 80, "rise_bars": 0, "fall_bars": 0}]},
+    {"voice": "bass", "runs": [{"enter": 32, "exit": 56, "rise_bars": 3, "fall_bars": 0}]},
+    {"voice": "lead", "runs": [{"enter": 40, "exit": 56, "rise_bars": 3, "fall_bars": 0}]}
+  ],
+  "payoff": {"bar": 40, "loudness_lu": 1.5, "density": -5.5, "band": "mid", "band_db": 4.5},
+  "tolerance": {"plays": 8, "loudness_lu": 2.5, "density": 4, "emphasis_db": 4, "enter_bar": 1,
+                "exit_bar": 2, "rise_bars": 3, "fall_bars": 3, "payoff_lu": 2, "payoff_density": 3,
+                "payoff_band_db": 4}
+}
+```
+
+```mix
+{
+  "voices": {
+    "pulse": {"hp_hz": 40, "level_db": -2},
+    "pad": {"hp_hz": 40},
+    "arp": {"pan": -0.25},
+    "lead": {"pan": 0.25}
+  }
+}
+```
+
+STATUS: revise

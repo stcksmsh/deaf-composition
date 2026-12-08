@@ -1,0 +1,8 @@
+{
+  "voices": {
+    "ohat": {"pan": 0.2, "hp_hz": 300},
+    "perc": {"pan": -0.25},
+    "chord": {"duck": {"amount_db": 5, "attack_ms": 5, "release_ms": 160}},
+    "bass": {"duck": {"amount_db": 8, "attack_ms": 3, "release_ms": 120}}
+  }
+}
